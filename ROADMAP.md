@@ -1803,6 +1803,11 @@ High-level only — issue lists live on the milestones.
   report that was failing every PR (#1110, #1112); routine dependency updates
   across all languages
 
+**v0.92.4 — Go budget enforcement fix (patch)**
+- Go `BudgetLimiter` recorded $0 for Bedrock, Anthropic and Gemini responses; current
+  Claude and Bedrock model IDs priced, unknown-model policy for hard caps (#1114).
+  Other languages tracked in #1131
+
 **v0.93.0 — Graph/Framework-Builder Support** ([milestone #98](https://github.com/scttfrdmn/agenkit/milestone/98))
 - Durable interrupt/resume contract in `agenkit.checkpointing`, wired to
   `HumanInLoopAgent` and `minilanggraph` (#934, #932); HITL gating/escalation (#935)

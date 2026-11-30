@@ -7,6 +7,50 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.92.3] - 2026-11-29
+
+Maintenance release: Go security fixes, a CI unblock, and a month of
+dependency updates. No API changes.
+
+### Security
+
+- **Go 1.26.10 → 1.26.11** for GO-2026-6859 (`net/http`): `go` directive,
+  CI `go-version`, Dockerfiles and docs (#1110).
+- **`gorilla/websocket` v1.5.3 → v1.5.4-0.20240701034025-d67f41855da4**
+  for GO-2026-6278, which made v1.5.3 use a weak PRNG for WebSocket mask
+  keys. The fix exists only on the upstream main branch; this release moves
+  forward to that commit rather than back to v1.5.2 (#1110).
+- **`andybalholm/brotli` v1.2.7** in the aws-lambda Go example for
+  GO-2026-6888 (#1110).
+
+### Fixed
+
+- **Every PR's Python smoke job failed from 2026-11-06** because
+  `test-parity-report.json` had passed the 90-day limit enforced by
+  `test_parity_report_is_current`. Regenerated the report. Python's count
+  rose 2229 → 2952, mostly from the Python-only conformance suite, so the
+  other languages' parity floors were lowered below their current ratios.
+  No language lost tests. The recurring timer is tracked in #1112 (#1110).
+
+### Dependencies
+
+- **Go:** aws-sdk-go-v2, quic-go 0.65, `x/net` 0.62, `x/text` 0.44,
+  google api 0.314 and grpc, with `go mod tidy` across the example modules
+  (#1107 via #1110).
+- **Python:** opentelemetry 1.45.2, litellm 1.100.4, pylint 4.1.5,
+  pyasn1 0.6.5; ruff 0.17.3 with the pre-commit pin bumped to match; docs
+  requirements: mkdocs-material, mkdocstrings, glightbox,
+  git-revision-date (#1111).
+- **TypeScript:** npm minor/patch group of 25, including
+  `@anthropic-ai/sdk` 1.12 and OpenTelemetry JS 3.1 (#1109).
+- **Rust:** tokio 1.54, tonic, prost, uuid, redis 1.8 (#1108); rustls
+  0.23.46 (#1074).
+- **C#:** `Microsoft.Extensions.Logging.Abstractions` 11.0.0, which ships a
+  `net10.0` build, and `xunit.runner.visualstudio` 4.0.1 (#1104, #1105).
+- **Java:** jackson-databind 2.23 and surefire 3.6.1 (#1102). **Actions:**
+  cosign-installer, codeql-action, setup-java (#1096). **wasm:**
+  `@types/node` (#1086).
+
 ## [v0.92.2] - 2026-10-25
 
 Patch release: the Go, Rust, Zig, and C++ Anthropic adapters stop sending

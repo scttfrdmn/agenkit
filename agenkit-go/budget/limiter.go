@@ -2,6 +2,7 @@ package budget
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"sync"
@@ -17,6 +18,34 @@ type BudgetExceededError struct {
 func (e *BudgetExceededError) Error() string {
 	return e.Message
 }
+
+// UnknownModelError is returned by a BudgetLimiter with UnknownModelPolicy
+// "error" when a response comes from a model with no known price. The call's
+// usage has already been recorded at the highest known rates (MaxRates), so
+// the budget stays conservative; set the model's price with
+// CostTracker.Pricing().SetRates to clear the error.
+type UnknownModelError struct {
+	Model string
+}
+
+func (e *UnknownModelError) Error() string {
+	return fmt.Sprintf("budget: no price for model %q; set one with CostTracker.Pricing().SetRates "+
+		"or choose another UnknownModelPolicy (its usage was recorded at the highest known rates)", e.Model)
+}
+
+// UnknownModelPolicy says how to price a response from a model with no known price.
+const (
+	// UnknownModelErrorPolicy records the usage at the highest known rates and
+	// fails the call with *UnknownModelError. Default when Action is "error".
+	UnknownModelErrorPolicy = "error"
+	// UnknownModelDefaultPrice records the usage at the "default" rates and
+	// logs a warning. Default otherwise; this was the only behaviour before
+	// v0.92.4.
+	UnknownModelDefaultPrice = "default_price"
+	// UnknownModelMaxKnownPrice records the usage at the highest known rates
+	// and logs a warning.
+	UnknownModelMaxKnownPrice = "max_known_price"
+)
 
 // ModelSwitcher is a function that switches models when budget is exceeded.
 type ModelSwitcher func(currentModel string) string
@@ -51,6 +80,7 @@ type BudgetLimiter struct {
 	action            string
 	modelSwitcher     ModelSwitcher
 	agentNameOverride string
+	unknownModel      string
 }
 
 // BudgetLimiterConfig specifies configuration for budget limiter.
@@ -61,6 +91,11 @@ type BudgetLimiterConfig struct {
 	Action        string        // "error", "warning", "switch_model"
 	ModelSwitcher ModelSwitcher // Function to switch models (for switch_model action)
 	AgentName     string        // Override agent name for tracking
+
+	// UnknownModelPolicy: "error", "default_price" or "max_known_price".
+	// Empty means "error" when Action is "error" (a hard cap must not
+	// silently price a model at near zero) and "default_price" otherwise.
+	UnknownModelPolicy string
 }
 
 // NewBudgetLimiter creates a new budget limiter.
@@ -85,6 +120,11 @@ func NewBudgetLimiter(tracker *CostTracker, config *BudgetLimiterConfig) (*Budge
 		return nil, fmt.Errorf("model_switcher required when action='switch_model'")
 	}
 
+	policy, err := resolveUnknownModelPolicy(config.UnknownModelPolicy, config.Action == "error")
+	if err != nil {
+		return nil, err
+	}
+
 	return &BudgetLimiter{
 		tracker:           tracker,
 		sessionBudget:     config.SessionBudget,
@@ -93,7 +133,22 @@ func NewBudgetLimiter(tracker *CostTracker, config *BudgetLimiterConfig) (*Budge
 		action:            config.Action,
 		modelSwitcher:     config.ModelSwitcher,
 		agentNameOverride: config.AgentName,
+		unknownModel:      policy,
 	}, nil
+}
+
+func resolveUnknownModelPolicy(policy string, hardCap bool) (string, error) {
+	switch policy {
+	case "":
+		if hardCap {
+			return UnknownModelErrorPolicy, nil
+		}
+		return UnknownModelDefaultPrice, nil
+	case UnknownModelErrorPolicy, UnknownModelDefaultPrice, UnknownModelMaxKnownPrice:
+		return policy, nil
+	default:
+		return "", fmt.Errorf("unknown_model_policy must be 'error', 'default_price' or 'max_known_price', got: %s", policy)
+	}
 }
 
 // Wrap wraps an agent with budget enforcement.
@@ -156,7 +211,11 @@ func (a *budgetLimitedAgent) Process(ctx context.Context, message *agenkit.Messa
 	}
 
 	// Record cost after processing
-	if err := a.limiter.recordCost(ctx, sessionID, agentName, *response); err != nil {
+	if err := recordResponseCost(ctx, a.limiter.tracker, a.limiter.unknownModel, sessionID, agentName, response); err != nil {
+		var unknown *UnknownModelError
+		if errors.As(err, &unknown) {
+			return nil, err
+		}
 		log.Printf("WARNING: Failed to record cost: %v", err)
 	}
 
@@ -227,49 +286,56 @@ func (l *BudgetLimiter) handleBudgetExceeded(message, sessionID, agentName strin
 	}
 }
 
-func (l *BudgetLimiter) recordCost(ctx context.Context, sessionID, agentName string, response agenkit.Message) error {
-	// Check if response has usage metadata
-	if response.Metadata == nil {
-		return nil
-	}
-
-	usage, ok := response.Metadata["usage"].(map[string]interface{})
+// recordResponseCost records the cost of a response's token usage.
+//
+// Usage is read through agenkit.UsageFromMessage, which accepts both key
+// conventions (prompt_tokens/completion_tokens and input_tokens/output_tokens)
+// and any integer or float value type. Before v0.92.4 this read only
+// prompt_tokens/completion_tokens as int or float64, so Bedrock and Gemini
+// (int32) and native Anthropic (input_tokens) responses all recorded $0
+// (#1114). Prompt-cache reads and writes are priced too.
+//
+// It returns *UnknownModelError, after recording, when policy is "error" and
+// the model has no known price.
+func recordResponseCost(ctx context.Context, tracker *CostTracker, policy, sessionID, agentName string, response *agenkit.Message) error {
+	usage, ok := agenkit.UsageFromMessage(response)
 	if !ok {
 		log.Printf("DEBUG: No usage metadata in response, skipping cost recording")
 		return nil
 	}
 
 	model := "unknown"
-	if m, ok := response.Metadata["model"].(string); ok {
+	if m, ok := response.Metadata["model"].(string); ok && m != "" {
 		model = m
 	}
 
-	// Extract token counts
-	promptTokens := 0
-	completionTokens := 0
-
-	if pt, ok := usage["prompt_tokens"].(int); ok {
-		promptTokens = pt
-	} else if pt, ok := usage["prompt_tokens"].(float64); ok {
-		promptTokens = int(pt)
-	}
-
-	if ct, ok := usage["completion_tokens"].(int); ok {
-		completionTokens = ct
-	} else if ct, ok := usage["completion_tokens"].(float64); ok {
-		completionTokens = int(ct)
-	}
-
-	// Record cost
-	metadata := map[string]interface{}{
-		"model": model,
-	}
+	metadata := map[string]interface{}{"model": model}
 	if msgID, ok := response.Metadata["message_id"]; ok {
 		metadata["message_id"] = msgID
 	}
 
-	_, err := l.tracker.RecordCost(ctx, sessionID, agentName, model, promptTokens, completionTokens, 0, metadata)
-	return err
+	pricing := tracker.Pricing()
+	rates, known := pricing.Rates(model)
+	if !known {
+		metadata["unknown_model_policy"] = policy
+		switch policy {
+		case UnknownModelErrorPolicy, UnknownModelMaxKnownPrice:
+			rates = pricing.MaxRates()
+		default:
+			rates = pricing.DefaultRates()
+		}
+		if policy != UnknownModelErrorPolicy {
+			log.Printf("WARNING: Unknown model '%s', recording cost with %s pricing", model, policy)
+		}
+	}
+
+	if _, err := tracker.recordUsageAt(ctx, sessionID, agentName, model, usage, rates, metadata); err != nil {
+		return err
+	}
+	if !known && policy == UnknownModelErrorPolicy {
+		return &UnknownModelError{Model: model}
+	}
+	return nil
 }
 
 // GetRemainingBudget returns remaining budget(s).
@@ -346,6 +412,7 @@ type BudgetWarning struct {
 	globalBudget      *float64
 	warningThresholds []float64
 	agentNameOverride string
+	unknownModel      string
 	mu                sync.RWMutex
 	sessionWarnings   map[string]map[float64]bool
 	agentWarnings     map[string]map[float64]bool
@@ -359,10 +426,24 @@ type BudgetWarningConfig struct {
 	GlobalBudget      *float64
 	WarningThresholds []float64 // [0.5, 0.75, 0.9]
 	AgentName         string
+
+	// UnknownModelPolicy: "default_price" (default) or "max_known_price".
+	// "error" is not accepted: BudgetWarning never fails a call.
+	UnknownModelPolicy string
 }
 
-// NewBudgetWarning creates a new budget warning middleware.
+// NewBudgetWarning creates a new budget warning middleware. An
+// UnknownModelPolicy other than "default_price" or "max_known_price" falls
+// back to "default_price" with a logged warning.
 func NewBudgetWarning(tracker *CostTracker, config *BudgetWarningConfig) *BudgetWarning {
+	policy := config.UnknownModelPolicy
+	if policy != UnknownModelMaxKnownPrice {
+		if policy != "" && policy != UnknownModelDefaultPrice {
+			log.Printf("WARNING: BudgetWarning ignores UnknownModelPolicy %q; using default_price", policy)
+		}
+		policy = UnknownModelDefaultPrice
+	}
+
 	thresholds := config.WarningThresholds
 	if thresholds == nil {
 		thresholds = []float64{0.5, 0.75, 0.9}
@@ -375,6 +456,7 @@ func NewBudgetWarning(tracker *CostTracker, config *BudgetWarningConfig) *Budget
 		globalBudget:      config.GlobalBudget,
 		warningThresholds: thresholds,
 		agentNameOverride: config.AgentName,
+		unknownModel:      policy,
 		sessionWarnings:   make(map[string]map[float64]bool),
 		agentWarnings:     make(map[string]map[float64]bool),
 		globalWarnings:    make(map[float64]bool),
@@ -433,32 +515,8 @@ func (a *budgetWarnedAgent) Process(ctx context.Context, message *agenkit.Messag
 	}
 
 	// Record cost
-	if response.Metadata != nil {
-		if usage, ok := response.Metadata["usage"].(map[string]interface{}); ok {
-			model := "unknown"
-			if m, ok := response.Metadata["model"].(string); ok {
-				model = m
-			}
-
-			promptTokens := 0
-			completionTokens := 0
-
-			if pt, ok := usage["prompt_tokens"].(int); ok {
-				promptTokens = pt
-			} else if pt, ok := usage["prompt_tokens"].(float64); ok {
-				promptTokens = int(pt)
-			}
-
-			if ct, ok := usage["completion_tokens"].(int); ok {
-				completionTokens = ct
-			} else if ct, ok := usage["completion_tokens"].(float64); ok {
-				completionTokens = int(ct)
-			}
-
-			if _, err := a.warning.tracker.RecordCost(ctx, sessionID, agentName, model, promptTokens, completionTokens, 0, nil); err != nil {
-				log.Printf("WARNING: Failed to record cost: %v", err)
-			}
-		}
+	if err := recordResponseCost(ctx, a.warning.tracker, a.warning.unknownModel, sessionID, agentName, response); err != nil {
+		log.Printf("WARNING: Failed to record cost: %v", err)
 	}
 
 	return response, nil

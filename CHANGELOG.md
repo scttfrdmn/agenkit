@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.92.4] - 2026-11-30
+
+Patch release: Go budget enforcement fix. `BudgetLimiter` recorded $0 for
+Bedrock, Anthropic and Gemini responses, so hard caps never fired (#1114).
+
 ### Fixed
 
 - **Go: `BudgetLimiter` and `BudgetWarning` recorded $0 for Bedrock,

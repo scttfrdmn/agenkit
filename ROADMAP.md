@@ -1798,6 +1798,11 @@ High-level only — issue lists live on the milestones.
   (rejected by API version 2026-10-21) and warn instead; Python and TS already did
   this in v0.92.1 (#1071)
 
+**v0.92.3 — Security and dependency maintenance (patch)**
+- Go 1.26.11 plus `gorilla/websocket` and `brotli` CVE fixes; refreshed the stale parity
+  report that was failing every PR (#1110, #1112); routine dependency updates
+  across all languages
+
 **v0.93.0 — Graph/Framework-Builder Support** ([milestone #98](https://github.com/scttfrdmn/agenkit/milestone/98))
 - Durable interrupt/resume contract in `agenkit.checkpointing`, wired to
   `HumanInLoopAgent` and `minilanggraph` (#934, #932); HITL gating/escalation (#935)

@@ -59,7 +59,7 @@ cd agenkit/agenkit-go
 go mod download
 ```
 
-**Requirements:** Go 1.26.10+
+**Requirements:** Go 1.26.11+
 
 ### TypeScript
 

@@ -20,26 +20,30 @@ import pytest
 # regressions without breaking on Python test growth. When Python's total
 # rises, every other language's percentage falls mechanically — recalibrate
 # floors (not the implementations) and refresh the baselines below.
-# Baselines reflect the 2026-08 regenerated report (Python total = 2117).
+# Baselines reflect the 2026-11 regenerated report (Python total = 2952).
+# The 2117 -> 2952 jump is mostly tests/conformance (592 parametrized,
+# Python-only structural checks added after the 2026-08 report) -- no other
+# language lost tests. Whether Python-only meta-suites belong in the baseline
+# at all is tracked separately; until then the floors follow the ratio.
 #
 # Zig's floor was raised from 10.0 in #757. `zig build test` prints no aggregate
 # count, so the old parse never matched and the script fell back to a hardcoded
 # "214" on every run -- Zig's real total is 496, understated by 2.3x. The floor
 # had been calibrated against the fabricated number.
 TOTAL_PARITY_THRESHOLDS = {
-    "go": 50.0,  # Currently 59.8% (1265/2117)
-    "cpp": 40.0,  # Currently 50.8% (1076/2117)
-    "rust": 35.0,  # Currently 60.2% (1274/2117)
-    "typescript": 25.0,  # Currently 45.7% (968/2117)
-    "zig": 20.0,  # Currently 23.4% (496/2117)
+    "go": 44.0,  # Currently 46.6% (1377/2952)
+    "cpp": 37.0,  # Currently 40.1% (1184/2952)
+    "rust": 35.0,  # Currently 46.5% (1372/2952)
+    "typescript": 25.0,  # Currently 35.5% (1048/2952)
+    "zig": 20.0,  # Currently 23.0% (679/2952)
     # C#/Java/Scala had no floor at all before #757, and were absent from the
     # report entirely, so test_total_parity_threshold skipped them -- they could
     # have lost every test without failing anything. They trail the older
     # implementations because they are newer (v0.71.0-v0.73.0), not because they
     # are less complete: all three are full-parity on features (#753).
-    "csharp": 10.0,  # Currently 12.8% (272/2117)
-    "java": 14.0,  # Currently 16.9% (358/2117)
-    "scala": 14.0,  # Currently 17.1% (363/2117)
+    "csharp": 8.0,  # Currently 9.3% (276/2952)
+    "java": 11.0,  # Currently 12.3% (362/2952)
+    "scala": 11.0,  # Currently 12.4% (367/2952)
 }
 
 # Category-specific thresholds (percentage of Python category tests)
@@ -56,7 +60,7 @@ CATEGORY_THRESHOLDS = {
     "cpp": {
         "patterns": 65.0,  # 70.0% (310/443) - strong pattern implementation
         "techniques": 9.0,  # 48.3% (116/240) - growing area
-        "adapters": 33.0,  # 35.5% (50/141) - good coverage in integration tests
+        "adapters": 27.0,  # 29.6% (50/169) - Python adapters grew 141 -> 169; C++ unchanged at 50
     },
     "rust": {
         "patterns": 30.0,  # 30.0% (133/443) - solid pattern coverage
@@ -485,15 +489,15 @@ def test_parity_report_is_current(parity_report: dict[str, Any]) -> None:
 def test_go_parity_no_regression(parity_report: dict[str, Any]) -> None:
     """Verify Go maintains parity above historical minimum.
 
-    Go has been the strongest non-Python implementation.
-    It should never drop below 50% parity.
+    Go has been the strongest non-Python implementation. Recalibrated from 50%
+    to 44% in 2026-11 when Python's baseline grew (see TOTAL_PARITY_THRESHOLDS);
+    Go itself grew 1265 -> 1377 tests over the same period.
     """
     python_total = parity_report["languages"]["python"]["total"]
     go_total = parity_report["languages"]["go"]["total"]
     go_parity = (go_total / python_total) * 100
 
-    # Historical minimum from v0.44.0+
-    historical_minimum = 50.0
+    historical_minimum = 44.0
 
     assert go_parity >= historical_minimum, (
         f"Go parity ({go_parity:.1f}%) regressed below historical minimum "

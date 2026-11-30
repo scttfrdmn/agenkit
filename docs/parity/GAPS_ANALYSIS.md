@@ -1,5 +1,5 @@
 # Feature Gap Analysis
-Generated: 2026-09-05 01:13:43 UTC
+Generated: 2026-11-30 04:38:13 UTC
 
 This report shows features present in Python (baseline) but missing in other languages.
 

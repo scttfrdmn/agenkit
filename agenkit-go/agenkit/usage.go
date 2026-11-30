@@ -1,5 +1,7 @@
 package agenkit
 
+import "encoding/json"
+
 // Usage is a normalized, typed view of the token usage an LLM adapter records
 // on a response. It exists so cost-metering, budgeting, and routing layers can
 // consume a single struct instead of re-parsing the per-provider
@@ -51,7 +53,7 @@ type UsageReporter interface {
 //   - prompt_tokens / completion_tokens (OpenAI, Bedrock, Gemini, Ollama, LiteLLM, ...)
 //   - input_tokens / output_tokens      (Anthropic native)
 //
-// and the value types in use (int and int32). cache_read_tokens /
+// and any integer or float value type (see toInt). cache_read_tokens /
 // cache_creation_tokens are read when present.
 //
 // ok is false when the message is nil or carries no usage metadata. When
@@ -91,19 +93,46 @@ func UsageFromMessage(m *Message) (Usage, bool) {
 	return u, true
 }
 
-// toInt coerces the numeric types adapters store in usage metadata (int, int32,
-// int64, and the float64 produced by JSON round-trips) to int. Unknown types
-// yield 0.
+// toInt coerces the numeric types adapters store in usage metadata to int:
+// every signed and unsigned integer kind (the Bedrock and Gemini SDKs report
+// int32), float32/float64 (JSON round-trips produce float64), and
+// json.Number. Unknown types yield 0.
 func toInt(v interface{}) int {
 	switch n := v.(type) {
 	case int:
 		return n
+	case int8:
+		return int(n)
+	case int16:
+		return int(n)
 	case int32:
 		return int(n)
 	case int64:
 		return int(n)
+	case uint:
+		return int(n)
+	case uint8:
+		return int(n)
+	case uint16:
+		return int(n)
+	case uint32:
+		return int(n)
+	case uint64:
+		return int(n)
+	case float32:
+		return int(n)
 	case float64:
 		return int(n)
+	case json.Number:
+		i, err := n.Int64()
+		if err != nil {
+			f, ferr := n.Float64()
+			if ferr != nil {
+				return 0
+			}
+			return int(f)
+		}
+		return int(i)
 	default:
 		return 0
 	}

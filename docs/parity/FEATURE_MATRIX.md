@@ -1,6 +1,6 @@
 # Feature Parity Matrix
 
-**Generated**: 2026-09-05 01:13:43 UTC
+**Generated**: 2026-11-30 04:38:13 UTC
 
 This matrix shows feature implementation status across all 9 Agenkit language implementations.
 
@@ -14,15 +14,15 @@ This matrix shows feature implementation status across all 9 Agenkit language im
 
 | Language | Total Features | Parity % | Test Coverage |
 |----------|----------------|----------|---------------|
-| python     | 58 | 100.0% | 2229 tests |
-| go         | 54 | 93.1% | 1341 tests |
-| cpp        | 49 | 84.5% | 1133 tests |
-| rust       | 49 | 84.5% | 1352 tests |
-| typescript | 47 | 81.0% | 976 tests |
-| zig        | 45 | 77.6% | 671 tests |
-| csharp     | 33 | 56.9% | 272 tests |
-| java       | 33 | 56.9% | 358 tests |
-| scala      | 33 | 56.9% | 363 tests |
+| python     | 58 | 100.0% | 2952 tests |
+| go         | 54 | 93.1% | 1377 tests |
+| cpp        | 49 | 84.5% | 1184 tests |
+| rust       | 49 | 84.5% | 1372 tests |
+| typescript | 47 | 81.0% | 1048 tests |
+| zig        | 45 | 77.6% | 679 tests |
+| csharp     | 33 | 56.9% | 276 tests |
+| java       | 33 | 56.9% | 362 tests |
+| scala      | 33 | 56.9% | 367 tests |
 
 ---
 
@@ -235,15 +235,15 @@ See `GAPS_ANALYSIS.md` for features present in the reference implementation
 
 
 ## Test Coverage Highlights
-- **Python**: 2229 tests
-- **Go**: 1341 tests
-- **Cpp**: 1133 tests
-- **Rust**: 1352 tests
-- **Typescript**: 976 tests
-- **Zig**: 671 tests
-- **Csharp**: 272 tests
-- **Java**: 358 tests
-- **Scala**: 363 tests
+- **Python**: 2952 tests
+- **Go**: 1377 tests
+- **Cpp**: 1184 tests
+- **Rust**: 1372 tests
+- **Typescript**: 1048 tests
+- **Zig**: 679 tests
+- **Csharp**: 276 tests
+- **Java**: 362 tests
+- **Scala**: 367 tests
 
 
 ---

@@ -1,13 +1,13 @@
 {
-  "generated_at": "2026-08-08T07:05:56Z",
+  "generated_at": "2026-11-30T04:28:59Z",
   "languages": {
     "python": {
-      "total": 2229,
+      "total": 2952,
       "categories": {
-        "patterns": 443,
-        "techniques": 268,
+        "patterns": 449,
+        "techniques": 269,
         "safety": 162,
-        "adapters": 141,
+        "adapters": 169,
         "evaluation": 134,
         "middleware": 92,
         "memory": 101,
@@ -15,19 +15,19 @@
         "chaos": 58,
         "property": 37,
         "budget": 51,
-        "observability": 48,
+        "observability": 60,
         "integration": 96,
         "tools": 32,
         "composition": 40
       }
     },
     "go": {
-      "total": 1341,
+      "total": 1377,
       "categories": {
-        "patterns": 376,
+        "patterns": 384,
         "techniques": 120,
         "safety": 94,
-        "adapters": 90,
+        "adapters": 97,
         "evaluation": 163,
         "middleware": 92,
         "memory": 18,
@@ -35,15 +35,15 @@
         "chaos": 0,
         "property": 0,
         "tools": 17,
-        "observability": 44,
+        "observability": 54,
         "composition": 16
       }
     },
     "cpp": {
-      "total": 1133,
+      "total": 1184,
       "note": "C++ counts individual TEST() macros",
       "categories": {
-        "patterns": 310,
+        "patterns": 311,
         "techniques": 156,
         "unit": 147,
         "integration": 65,
@@ -55,13 +55,13 @@
       }
     },
     "rust": {
-      "total": 1352,
+      "total": 1372,
       "categories": {
-        "patterns": 135,
+        "patterns": 136,
         "techniques": 95,
-        "adapters": 54,
+        "adapters": 71,
         "evaluation": 105,
-        "observability": 72,
+        "observability": 74,
         "safety": 60,
         "routing": 0,
         "chaos": 0,
@@ -69,19 +69,19 @@
       }
     },
     "zig": {
-      "total": 671,
+      "total": 679,
       "note": "Counted from the summary line of zig build test --summary all; in-code tests have no clear category separation",
       "categories": {}
     },
     "typescript": {
-      "total": 976,
-      "test_files": 122,
+      "total": 1048,
+      "test_files": 131,
       "note": "Counts may be estimated from test files",
       "categories": {
         "patterns": 16,
         "techniques": 229,
         "safety": 135,
-        "adapters": 79,
+        "adapters": 91,
         "evaluation": 101,
         "routing": 0,
         "chaos": 61,
@@ -90,7 +90,7 @@
       }
     },
     "csharp": {
-      "total": 272,
+      "total": 276,
       "note": "Counted from [Fact]/[Theory] annotations; a [Theory] expands to multiple cases at runtime, so this slightly undercounts",
       "categories": {
         "patterns": 87,
@@ -108,7 +108,7 @@
       }
     },
     "java": {
-      "total": 358,
+      "total": 362,
       "note": "Counted from @Test/@ParameterizedTest/@Property annotations (jqwik + JUnit 5)",
       "categories": {
         "patterns": 135,
@@ -126,7 +126,7 @@
       }
     },
     "scala": {
-      "total": 363,
+      "total": 367,
       "note": "Counted from munit test(...) / ScalaCheck property(...) declarations",
       "categories": {
         "patterns": 135,

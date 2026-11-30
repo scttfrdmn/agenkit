@@ -579,15 +579,15 @@ implemented.
 <!-- GENERATED:language-support-table:start -->
 | Language | Patterns implemented | LLM Adapters | Tests | Depth |
 |----------|----------------------|--------------|-------|-------|
-| **Python** | 18/18 | 7 | 2229 | Reference — all subsystems |
-| **Go** | 18/18 | 7 (+vLLM, SGLang) | 1341 | Complete — incl. reasoning memory, skills |
-| **TypeScript** | 18/18 | 7 | 976 | Broad — no skills / reasoning memory |
-| **Rust** | 18/18 | 6 | 1352 | Complete — incl. skills |
-| **C++** | 18/18 | 5 | 1133 | Broad — `safety/` not yet implemented |
-| **Zig** | 18/18 | 8 | 671 | Broad — no skills |
-| **C# (.NET)** | 17/18 (missing `AgentsAsTools`) | 2 (+mock) | 272 | Newer — no skills |
-| **Java** | 17/18 (missing `AgentsAsTools`) | 2 (+mock) | 358 | Newer — no skills |
-| **Scala** | 17/18 (missing `AgentsAsTools`) | mock only | 363 | Newest — LLM adapters are stubs |
+| **Python** | 18/18 | 7 | 2952 | Reference — all subsystems |
+| **Go** | 18/18 | 7 (+vLLM, SGLang) | 1377 | Complete — incl. reasoning memory, skills |
+| **TypeScript** | 18/18 | 7 | 1048 | Broad — no skills / reasoning memory |
+| **Rust** | 18/18 | 6 | 1372 | Complete — incl. skills |
+| **C++** | 18/18 | 5 | 1184 | Broad — `safety/` not yet implemented |
+| **Zig** | 18/18 | 8 | 679 | Broad — no skills |
+| **C# (.NET)** | 17/18 (missing `AgentsAsTools`) | 2 (+mock) | 276 | Newer — no skills |
+| **Java** | 17/18 (missing `AgentsAsTools`) | 2 (+mock) | 362 | Newer — no skills |
+| **Scala** | 17/18 (missing `AgentsAsTools`) | mock only | 367 | Newest — LLM adapters are stubs |
 <!-- GENERATED:language-support-table:end -->
 
 <!-- GENERATED:pattern-list:start -->

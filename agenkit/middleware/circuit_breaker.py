@@ -169,10 +169,12 @@ class CircuitBreakerDecorator(Agent):
             # Failed during recovery test, reopen circuit
             await self._change_state(CircuitState.OPEN)
             self._success_count = 0
-        elif self._state == CircuitState.CLOSED:
-            if self._failure_count >= self._config.failure_threshold:
-                # Too many failures, open circuit
-                await self._change_state(CircuitState.OPEN)
+        elif (
+            self._state == CircuitState.CLOSED
+            and self._failure_count >= self._config.failure_threshold
+        ):
+            # Too many failures, open circuit
+            await self._change_state(CircuitState.OPEN)
 
     async def process(self, message: Message) -> Message:
         """Process message with circuit breaker protection.

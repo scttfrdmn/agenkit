@@ -1061,12 +1061,11 @@ def execute_test(
                 output_message.metadata["execution_order"] = execution_order
                 output_message.metadata["agent_count"] = len(sub_agents)
             # Parallel pattern - extract agent names from the agents list
-            elif "parallel_agents" in output_message.metadata:
-                # For parallel, we need to get agent names from the pattern instance
-                # This is a workaround since parallel doesn't track individual agent names in metadata
-                if hasattr(agent, "_agents"):
-                    sub_agents = [a.name for a in agent._agents]
-                    output_message.metadata["agent_count"] = len(sub_agents)
+            # For parallel, get agent names from the pattern instance: parallel
+            # doesn't track individual agent names in metadata.
+            elif "parallel_agents" in output_message.metadata and hasattr(agent, "_agents"):
+                sub_agents = [a.name for a in agent._agents]
+                output_message.metadata["agent_count"] = len(sub_agents)
 
             # Reflection pattern - use reflection_iterations for turns
             # Each iteration involves generation + critique, so turns = iterations * 2

@@ -24,9 +24,9 @@ public class AnthropicAdapter : ILlmClient, IDisposable
 
     /// <summary>Creates an Anthropic adapter.</summary>
     /// <param name="apiKey">Anthropic API key.</param>
-    /// <param name="model">Model name, e.g. "claude-3-5-sonnet-20241022".</param>
+    /// <param name="model">Model name; defaults to "claude-sonnet-5-5".</param>
     /// <param name="httpClient">Optional custom HttpClient.</param>
-    public AnthropicAdapter(string apiKey, string model = "claude-3-5-sonnet-20241022", HttpClient? httpClient = null)
+    public AnthropicAdapter(string apiKey, string model = "claude-sonnet-5-5", HttpClient? httpClient = null)
     {
         if (string.IsNullOrWhiteSpace(apiKey))
             throw new ArgumentException("api key cannot be empty", nameof(apiKey));

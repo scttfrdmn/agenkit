@@ -39,6 +39,12 @@ public enum UnknownModelPolicy
 /// <see cref="CostTracker.Model"/>, else <c>"unknown"</c>. Only when a response carries no
 /// usage are tokens estimated from the request text. The limiter used to estimate every
 /// call and price unknown models at $0, so the budget never tripped (#1131).
+/// A free response (<see cref="ModelPricing.IsFree"/>: its
+/// <see cref="ModelPricing.GenAiSystemMetadataKey"/> metadata is <c>ollama</c> or
+/// <c>ollama_chat</c>, or its model is a LiteLLM <c>ollama/</c> ID) records its tokens at
+/// $0 and never raises
+/// <see cref="UnknownModelException"/> (#1148), unless <see cref="ModelPricing.SetRates"/>
+/// priced its model: explicit rates come first, then the free rule, then the built-in table.
 /// </remarks>
 public partial class BudgetLimiter : IAgent
 {
@@ -129,7 +135,9 @@ public partial class BudgetLimiter : IAgent
         var model = ResolveModel(response);
         var pricing = _tracker.Pricing;
 
-        if (pricing.TryGetRates(model, out var rates))
+        // Rates set with SetRates, then $0 for a free response, then the built-in table.
+        var system = MetadataString(response, ModelPricing.GenAiSystemMetadataKey);
+        if (pricing.TryGetResponseRates(model, system, out var rates))
         {
             _tracker.RecordAt(model, usage, rates, unknownModelPolicy: null);
             return;
@@ -154,19 +162,25 @@ public partial class BudgetLimiter : IAgent
 
     private string ResolveModel(Message response)
     {
-        if (response.Metadata is not null && response.Metadata.TryGetValue("model", out var raw))
-        {
-            var id = raw switch
-            {
-                string s => s,
-                JsonElement { ValueKind: JsonValueKind.String } json => json.GetString(),
-                _ => null
-            };
-            if (!string.IsNullOrWhiteSpace(id))
-                return id;
-        }
+        var id = MetadataString(response, "model");
+        if (!string.IsNullOrWhiteSpace(id))
+            return id;
 
         return string.IsNullOrWhiteSpace(_tracker.Model) ? UnknownModel : _tracker.Model;
+    }
+
+    /// <summary>Reads a string metadata value, also from a remote agent's JSON; null otherwise.</summary>
+    private static string? MetadataString(Message response, string key)
+    {
+        if (response.Metadata is null || !response.Metadata.TryGetValue(key, out var raw))
+            return null;
+
+        return raw switch
+        {
+            string s => s,
+            JsonElement { ValueKind: JsonValueKind.String } json => json.GetString(),
+            _ => null
+        };
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Unknown model '{Model}', recording cost with {Policy} pricing")]

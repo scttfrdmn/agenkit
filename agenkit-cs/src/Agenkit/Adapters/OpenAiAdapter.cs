@@ -24,7 +24,7 @@ public class OpenAiAdapter : ILlmClient, IDisposable
 
     /// <summary>Creates an OpenAI adapter.</summary>
     /// <param name="apiKey">OpenAI API key.</param>
-    /// <param name="model">Model name, e.g. "gpt-4o".</param>
+    /// <param name="model">Model name; defaults to "gpt-4o".</param>
     /// <param name="httpClient">Optional custom HttpClient.</param>
     public OpenAiAdapter(string apiKey, string model = "gpt-4o", HttpClient? httpClient = null)
     {

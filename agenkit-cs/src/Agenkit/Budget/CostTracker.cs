@@ -76,8 +76,10 @@ public class CostTracker
 
     /// <summary>
     /// Records the cost of one response's token usage, including prompt-cache reads and
-    /// writes. An unknown model is priced at <see cref="ModelPricing.DefaultRates"/>;
-    /// <see cref="BudgetLimiter"/> applies its <see cref="UnknownModelPolicy"/> instead.
+    /// writes. A free model (<see cref="ModelPricing.IsFree"/>) costs $0 unless
+    /// <see cref="ModelPricing.SetRates"/> priced it, and an unknown model is priced at
+    /// <see cref="ModelPricing.DefaultRates"/>; <see cref="BudgetLimiter"/> applies its
+    /// <see cref="UnknownModelPolicy"/> instead.
     /// </summary>
     /// <param name="usage">Usage, typically from <see cref="TokenUsage.FromMessage"/>.</param>
     /// <param name="model">Model ID; <see cref="Model"/> when null or empty.</param>
@@ -87,8 +89,7 @@ public class CostTracker
         ArgumentNullException.ThrowIfNull(usage);
 
         var id = string.IsNullOrEmpty(model) ? Model : model;
-        var rates = Pricing.TryGetRates(id, out var known) ? known : Pricing.DefaultRates;
-        return RecordAt(id, usage, rates, unknownModelPolicy: null);
+        return RecordAt(id, usage, Pricing.RatesOrDefault(id), unknownModelPolicy: null);
     }
 
     /// <summary>Records usage priced at the given rates.</summary>

@@ -60,8 +60,35 @@ public class OpenAiAdapter : ILlmClient, IDisposable
             .GetProperty("content")
             .GetString() ?? "";
 
-        return Message.NewMessage("assistant", text);
+        // Report the configured model, the ID the caller chose and priced, rather than the
+        // response's dated snapshot ID ("gpt-4o-2024-08-06").
+        var message = Message.NewMessage("assistant", text).WithMetadata("model", _model);
+
+        // Surface token usage so metering layers can read it via TokenUsage.FromMessage.
+        // prompt_tokens already includes cached prompt tokens
+        // (usage.prompt_tokens_details.cached_tokens), so no cache count is reported:
+        // budget pricing treats cache tokens as additional to prompt tokens.
+        if (doc.RootElement.TryGetProperty("usage", out var usage) &&
+            usage.ValueKind == JsonValueKind.Object)
+        {
+            var promptTokens = ReadCount(usage, "prompt_tokens") ?? 0;
+            var completionTokens = ReadCount(usage, "completion_tokens") ?? 0;
+            message = message.WithMetadata("usage", new Dictionary<string, object>
+            {
+                ["prompt_tokens"] = promptTokens,
+                ["completion_tokens"] = completionTokens,
+                ["total_tokens"] = ReadCount(usage, "total_tokens") ?? promptTokens + completionTokens
+            });
+        }
+
+        return message;
     }
+
+    /// <summary>Reads an integer count, or null when it is absent, null or not a number.</summary>
+    private static long? ReadCount(JsonElement usage, string key) =>
+        usage.TryGetProperty(key, out var el) && el.ValueKind == JsonValueKind.Number && el.TryGetInt64(out var n)
+            ? n
+            : null;
 
     /// <inheritdoc />
     public void Dispose()

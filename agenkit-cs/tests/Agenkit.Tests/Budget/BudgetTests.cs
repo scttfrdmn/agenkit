@@ -14,17 +14,27 @@ public class ModelPricingTests
     }
 
     [Fact]
-    public void CalculateCost_UnknownModel_ReturnsZero()
+    public void CalculateCost_KnownModel_UsesPerMillionRates()
     {
+        // gpt-4o: $5 input, $15 output per 1M tokens.
+        ModelPricing.CalculateCost("gpt-4o", 1000, 500).Should().Be(0.0125m);
+    }
+
+    [Fact]
+    public void CalculateCost_UnknownModel_UsesDefaultPrice()
+    {
+        // The "default" rate, $0.01 per 1M tokens; unknown models used to cost $0.
         var cost = ModelPricing.CalculateCost("unknown-model", 1000, 500);
-        cost.Should().Be(0m);
+        cost.Should().Be(1500 * 0.01m / 1_000_000);
     }
 
     [Fact]
     public void KnownModels_ContainsExpectedModels()
     {
         ModelPricing.KnownModels.Should().Contain("gpt-4o");
-        ModelPricing.KnownModels.Should().Contain("claude-3-5-sonnet-20241022");
+        ModelPricing.KnownModels.Should().Contain("claude-sonnet-5");
+        ModelPricing.KnownModels.Should().Contain("claude-opus-5-5");
+        ModelPricing.KnownModels.Should().NotContain("default");
     }
 }
 
@@ -79,9 +89,11 @@ public class BudgetLimiterTests
         tracker.Record(100000, 100000); // exhaust budget
         var limiter = new BudgetLimiter(new MockAgent("ok"), tracker, 0.001m);
 
-        await limiter.Invoking(l => l.ProcessAsync(Message.NewMessage("user", "test")))
-            .Should().ThrowAsync<InvalidOperationException>()
+        var thrown = await limiter.Invoking(l => l.ProcessAsync(Message.NewMessage("user", "test")))
+            .Should().ThrowAsync<BudgetExceededException>()
             .WithMessage("*budget*");
+        thrown.Which.Should().BeAssignableTo<InvalidOperationException>("callers catching the old type keep working");
+        thrown.Which.SpentUsd.Should().Be(2.00m);
     }
 
     [Fact]

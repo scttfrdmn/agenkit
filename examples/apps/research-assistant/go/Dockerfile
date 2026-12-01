@@ -10,9 +10,8 @@
 # Must be >= the `go` directive in go.mod (1.26.11); this used to pin
 # golang:1.21-alpine, which could not build the module at all. The official
 # image sets GOTOOLCHAIN=local, so an older image cannot fetch a newer toolchain.
-# A locally cached golang:1.26-alpine older than 1.26.11 fails `go mod download`;
-# build with --pull.
-FROM golang:1.26-alpine AS builder
+# Pinned to the patch release, like docker/agenkit-go.Dockerfile.
+FROM golang:1.26.11-alpine AS builder
 
 WORKDIR /src
 RUN apk add --no-cache git

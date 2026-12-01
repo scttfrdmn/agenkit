@@ -8,10 +8,9 @@
 # the context, so `go mod download` could not find it (#857, #861).
 #
 # Must be >= the `go` directive in go.mod (1.26.11). The official image sets
-# GOTOOLCHAIN=local, so an older image cannot fetch a newer toolchain. A locally
-# cached golang:1.26-alpine older than 1.26.11 fails `go mod download`; build
-# with --pull.
-FROM golang:1.26-alpine AS builder
+# GOTOOLCHAIN=local, so an older image cannot fetch a newer toolchain. Pinned to
+# the patch release, like docker/agenkit-go.Dockerfile.
+FROM golang:1.26.11-alpine AS builder
 
 # Install build dependencies
 RUN apk add --no-cache ca-certificates tzdata

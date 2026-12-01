@@ -106,12 +106,14 @@ public sealed partial class ModelPricing
     /// Strips, in order: an ARN prefix (keeping the part after the last <c>/</c>), a Vertex
     /// <c>@version</c> suffix, anything up to and including a Bedrock <c>anthropic.</c>
     /// provider prefix (which also removes geo prefixes such as <c>us.</c>, <c>eu.</c>,
-    /// <c>apac.</c> and <c>global.</c>), a Bedrock version suffix such as <c>-v1:0</c>, and a
-    /// trailing 8-digit snapshot date. Mirrors Go's <c>budget.NormalizeModelID</c>.
+    /// <c>apac.</c> and <c>global.</c>), a Bedrock version suffix such as <c>-v1:0</c>, a
+    /// trailing 8-digit snapshot date, and a trailing OpenAI-style <c>-YYYY-MM-DD</c> snapshot
+    /// date. Mirrors Go's <c>budget.NormalizeModelID</c>, plus the OpenAI date rule.
     /// <code>
     /// us.anthropic.claude-sonnet-5                -> claude-sonnet-5
     /// anthropic.claude-sonnet-4-5-20250929-v1:0   -> claude-sonnet-4-5
     /// claude-opus-4-5@20251101                    -> claude-opus-4-5
+    /// gpt-4o-2024-08-06                           -> gpt-4o
     /// arn:aws:bedrock:us-east-1:1:inference-profile/global.anthropic.claude-opus-5-5
     ///                                             -> claude-opus-5-5
     /// </code>
@@ -138,7 +140,8 @@ public sealed partial class ModelPricing
             id = id[(marker + provider.Length)..];
 
         id = VersionSuffix().Replace(id, "");
-        return DateSuffix().Replace(id, "");
+        id = DateSuffix().Replace(id, "");
+        return IsoDateSuffix().Replace(id, "");
     }
 
     /// <summary>
@@ -258,4 +261,8 @@ public sealed partial class ModelPricing
 
     [GeneratedRegex(@"-[0-9]{8}\z", RegexOptions.CultureInvariant)]
     private static partial Regex DateSuffix();
+
+    // A trailing OpenAI snapshot date (gpt-4o-2024-08-06, o3-2025-04-16).
+    [GeneratedRegex(@"-[0-9]{4}-[0-9]{2}-[0-9]{2}\z", RegexOptions.CultureInvariant)]
+    private static partial Regex IsoDateSuffix();
 }

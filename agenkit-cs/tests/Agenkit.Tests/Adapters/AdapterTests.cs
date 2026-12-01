@@ -108,7 +108,7 @@ public class HttpAdapterMetadataTests
 
         var response = await adapter.ChatAsync(Hi);
 
-        // The dated snapshot ID would not resolve in the budget price table.
+        // The configured ID, not the response's dated snapshot ID.
         response.Metadata!["model"].Should().Be("gpt-4o");
         // cached_tokens are already part of prompt_tokens, so no cache count is reported.
         TokenUsage.FromMessage(response).Should().Be(new TokenUsage(20, 4, 24, 0, 0));

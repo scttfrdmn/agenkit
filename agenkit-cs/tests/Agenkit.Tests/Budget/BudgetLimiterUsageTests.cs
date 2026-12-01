@@ -127,6 +127,19 @@ public class BudgetLimiterUsageTests
             12.00m
         },
         {
+            "OpenAI dated snapshot ID, priced as gpt-4o ($5/$15 in the C# table)",
+            "gpt-4o-2024-08-06",
+            new Dictionary<string, object>
+            {
+                ["model"] = "gpt-4o-2024-08-06",
+                ["usage"] = new Dictionary<string, object>
+                {
+                    ["prompt_tokens"] = Million, ["completion_tokens"] = Million, ["total_tokens"] = 2 * Million,
+                },
+            },
+            20.00m
+        },
+        {
             "remote agent: JSON round trip, floating-point numbers",
             "anthropic.claude-sonnet-5-v1:0",
             JsonRoundTrip("""{"model": "anthropic.claude-sonnet-5-v1:0", "usage": {"input_tokens": 1000000.0, "output_tokens": 1e6}}"""),

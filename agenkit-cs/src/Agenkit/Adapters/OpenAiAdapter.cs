@@ -60,8 +60,8 @@ public class OpenAiAdapter : ILlmClient, IDisposable
             .GetProperty("content")
             .GetString() ?? "";
 
-        // Report the configured model, not the response's dated snapshot ID
-        // ("gpt-4o-2024-08-06"), which the budget price table cannot resolve.
+        // Report the configured model, the ID the caller chose and priced, rather than the
+        // response's dated snapshot ID ("gpt-4o-2024-08-06").
         var message = Message.NewMessage("assistant", text).WithMetadata("model", _model);
 
         // Surface token usage so metering layers can read it via TokenUsage.FromMessage.

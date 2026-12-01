@@ -26,7 +26,7 @@ import {
   type McpToolResult,
 } from './types.js';
 
-const CLIENT_VERSION = '0.92.4';
+const CLIENT_VERSION = '0.92.5';
 
 /**
  * Parse an initialize result into an {@link McpServerInfo}, capturing the

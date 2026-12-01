@@ -14,7 +14,7 @@ import upickle.default.*
 // stateless core this package does not implement, so advertising that
 // literal would claim a handshake the wire no longer has).
 val ProtocolVersion = "2025-11-25"
-val ClientVersion   = "0.92.4"
+val ClientVersion   = "0.92.5"
 
 // Wire types (private to package)
 private[mcp] case class JsonRpcRequest(

@@ -5,6 +5,9 @@
 
 #include "agenkit/middleware/timeout.hpp"
 #include <future>
+#include <memory>
+#include <thread>
+#include <utility>
 
 namespace agenkit {
 namespace middleware {
@@ -19,33 +22,42 @@ std::chrono::milliseconds TimeoutMiddleware::get_timeout_for_message(
 
 std::future<core::Result<core::Message, core::AgentError>>
 TimeoutMiddleware::process(core::Message message) {
+    using MessageResult = core::Result<core::Message, core::AgentError>;
+
     metrics_.total_requests++;
 
     auto start = std::chrono::steady_clock::now();
     auto timeout = get_timeout_for_message(message);
 
-    // Start the async operation
-    auto future = agent_->process(message);
+    // The work runs on a detached thread that owns everything it touches:
+    // the inner agent (by shared_ptr), the message, and the shared state of
+    // the task's future. A timed-out call returns at the deadline and the
+    // worker finishes in the background (#760). Waiting on a std::async
+    // future instead would block here until the work completed, because that
+    // future's destructor joins its thread. Running agent_->process() on the
+    // worker also bounds agents whose process() blocks before returning a
+    // future, as the HTTP adapters do.
+    auto task = std::make_shared<std::packaged_task<MessageResult()>>(
+        [agent = agent_, message = std::move(message)]() mutable {
+            return agent->process(std::move(message)).get();
+        });
+    std::future<MessageResult> outcome = task->get_future();
+    std::thread([task] { (*task)(); }).detach();
 
-    // Wait for the result with timeout
-    auto status = future.wait_for(timeout);
+    auto status = outcome.wait_for(timeout);
 
     auto end = std::chrono::steady_clock::now();
     auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end - start);
     metrics_.update_duration(duration.count());
 
     if (status == std::future_status::timeout) {
-        // Timed out
+        // Abandon the call: dropping outcome does not wait for the worker
         metrics_.timed_out_requests++;
-        return core::make_ready_future(
-            core::Result<core::Message, core::AgentError>::err(
-                TimeoutError(timeout)
-            )
-        );
+        return core::make_ready_future(MessageResult::err(TimeoutError(timeout)));
     }
 
-    // Got result within timeout
-    auto result = future.get();
+    // Got result within timeout; an exception from the inner agent propagates
+    auto result = outcome.get();
 
     if (result.is_ok()) {
         metrics_.successful_requests++;

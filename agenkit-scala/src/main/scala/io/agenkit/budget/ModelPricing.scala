@@ -210,6 +210,9 @@ object ModelPricing:
   /** A trailing snapshot date: `claude-sonnet-4-20250514`. */
   private val DateSuffix = """-\d{8}$""".r
 
+  /** A trailing OpenAI-style snapshot date: `gpt-4o-2024-08-06`. */
+  private val DashedDateSuffix = """-\d{4}-\d{2}-\d{2}$""".r
+
   private val AnthropicProvider = "anthropic."
 
   /** Reduces a provider-specific model ID to the base model name used as a
@@ -217,12 +220,15 @@ object ModelPricing:
     * last `/`), a Vertex `@version` suffix, anything up to and including a
     * Bedrock `anthropic.` provider prefix (which also removes geo prefixes such
     * as `us.`, `eu.`, `apac.` and `global.`), a Bedrock version suffix such as
-    * `-v1:0`, and a trailing 8-digit snapshot date.
+    * `-v1:0`, a trailing 8-digit snapshot date, and a trailing OpenAI-style
+    * `-YYYY-MM-DD` snapshot date (OpenAI-compatible APIs report the dated
+    * served ID).
     *
     * {{{
     * normalizeModelId("us.anthropic.claude-sonnet-5")              // claude-sonnet-5
     * normalizeModelId("anthropic.claude-sonnet-4-5-20250929-v1:0") // claude-sonnet-4-5
     * normalizeModelId("claude-opus-4-5@20251101")                  // claude-opus-4-5
+    * normalizeModelId("gpt-4o-2024-08-06")                         // gpt-4o
     * }}}
     */
   def normalizeModelId(id: String): String =
@@ -235,7 +241,8 @@ object ModelPricing:
     val noProvider = noVertex.indexOf(AnthropicProvider) match
       case -1 => noVertex
       case i  => noVertex.substring(i + AnthropicProvider.length)
-    DateSuffix.replaceFirstIn(VersionSuffix.replaceFirstIn(noProvider, ""), "")
+    val noDate = DateSuffix.replaceFirstIn(VersionSuffix.replaceFirstIn(noProvider, ""), "")
+    DashedDateSuffix.replaceFirstIn(noDate, "")
 
   /** Read-only table behind the static API below. */
   private val shared = PricingTable()

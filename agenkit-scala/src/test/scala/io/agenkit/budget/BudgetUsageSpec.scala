@@ -92,6 +92,11 @@ class BudgetUsageSpec extends AnyFunSuite with Matchers:
     val usage = ujson.read(s"""{"input_tokens":$M,"output_tokens":$M}""")
     recordedBy(UsageAgent(Some("claude-sonnet-5"), usage)) shouldBe (12.00 +- 1e-9)
 
+  test("OpenAI usage under a dated served ID is priced as the base model, no UnknownModelException"):
+    val usage = Map[String, Any]("prompt_tokens" -> M, "completion_tokens" -> M, "total_tokens" -> 2 * M)
+    // recordedBy uses the default hard-cap policy (Error), so an unknown model would fail the call
+    recordedBy(UsageAgent(Some("gpt-4o-2024-08-06"), usage)) shouldBe (5.00 + 15.00 +- 1e-9)
+
   test("#1131 reproduction: a $0.50 hard cap fails the call after $12.00 is spent"):
     val usage   = Map[String, Any]("input_tokens" -> M, "output_tokens" -> M)
     val limiter = BudgetLimiter(UsageAgent(Some("claude-sonnet-5"), usage), maxCostUsd = 0.50)

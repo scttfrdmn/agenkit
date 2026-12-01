@@ -97,13 +97,13 @@ describe('AccuracyMetric', () => {
     expect(score).toBe(1.0);
   });
 
-  it('should return 1.0 when no expected value provided', async () => {
+  it('should return NaN (unmeasured) when no expected value provided', async () => {
     const input = createMessage('user', 'Test');
     const output = createMessage('assistant', 'Response');
 
     const score = await metric.measure(agent, input, output, {});
 
-    expect(score).toBe(1.0);
+    expect(score).toBeNaN();
   });
 
   it('should aggregate measurements correctly', () => {

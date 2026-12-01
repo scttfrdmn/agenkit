@@ -62,22 +62,32 @@ export interface EvaluationResult {
   totalTests: number;
   passedTests: number;
   failedTests: number;
+  /**
+   * Cases with no `expected` to check against: neither passed nor failed, and
+   * excluded from {@link getSuccessRate} (#827). Optional so results built by hand
+   * keep compiling; absent means 0.
+   */
+  unmeasuredTests?: number;
 
   /** Additional metadata */
   metadata: Record<string, unknown>;
 }
 
 /**
- * Calculate success rate from evaluation result.
+ * Calculate success rate from evaluation result, over the measured tests.
+ *
+ * Unmeasured tests (no `expected`) are excluded rather than counted as passes, so a
+ * run in which nothing was measured reports 0.0, with `unmeasuredTests` saying why.
  *
  * @param result Evaluation result
  * @returns Success rate (0.0 to 1.0)
  */
 export function getSuccessRate(result: EvaluationResult): number {
-  if (result.totalTests === 0) {
+  const measured = result.totalTests - (result.unmeasuredTests ?? 0);
+  if (measured <= 0) {
     return 0.0;
   }
-  return result.passedTests / result.totalTests;
+  return result.passedTests / measured;
 }
 
 /**
@@ -103,6 +113,7 @@ export function resultToDict(result: EvaluationResult): Record<string, unknown> 
     totalTests: result.totalTests,
     passedTests: result.passedTests,
     failedTests: result.failedTests,
+    unmeasuredTests: result.unmeasuredTests ?? 0,
     successRate: getSuccessRate(result),
     metadata: result.metadata,
   };
@@ -173,13 +184,21 @@ export class Evaluator {
       totalTests: testCases.length,
       passedTests: 0,
       failedTests: 0,
+      unmeasuredTests: 0,
       metadata: {},
     };
+
+    // Every measurement, NaN (unmeasured) included, so each metric's aggregate can
+    // count what it excluded. result.metrics keeps measured values only, so it stays
+    // finite (JSON.stringify would turn a NaN into null).
+    const allMeasurements: Record<string, number[]> = {};
 
     // Initialize metric arrays
     for (const metric of this.metrics) {
       result.metrics[metric.name] = [];
+      allMeasurements[metric.name] = [];
     }
+    let unmeasuredTests = 0;
 
     // Track latencies for performance metrics
     const latencies: number[] = [];
@@ -211,17 +230,27 @@ export class Evaluator {
             outputMsg,
             context
           );
-          result.metrics[metric.name].push(value);
+          allMeasurements[metric.name].push(value);
+          if (!Number.isNaN(value)) {
+            result.metrics[metric.name].push(value);
+          }
 
           // Track pass/fail for accuracy-like metrics
-          if (metric.name === 'accuracy' && value === 1.0) {
-            result.passedTests++;
+          if (metric.name === 'accuracy') {
+            if (Number.isNaN(value)) {
+              unmeasuredTests++;
+            } else if (value === 1.0) {
+              result.passedTests++;
+            }
           }
         }
 
         // If no accuracy metric, use simple validation
         if (!this.metrics.some(m => m.name === 'accuracy')) {
-          if (this.checkTest(outputMsg, testCase)) {
+          const passed = this.checkTest(outputMsg, testCase);
+          if (passed === undefined) {
+            unmeasuredTests++;
+          } else if (passed) {
             result.passedTests++;
           }
         }
@@ -231,13 +260,13 @@ export class Evaluator {
       }
     }
 
-    // Calculate failed tests
-    result.failedTests = result.totalTests - result.passedTests;
+    // Calculate failed tests: whatever was measured and did not pass
+    result.unmeasuredTests = unmeasuredTests;
+    result.failedTests = result.totalTests - result.passedTests - unmeasuredTests;
 
     // Aggregate metrics
     for (const metric of this.metrics) {
-      const measurements = result.metrics[metric.name];
-      result.aggregatedMetrics[metric.name] = metric.aggregate(measurements);
+      result.aggregatedMetrics[metric.name] = metric.aggregate(allMeasurements[metric.name]);
     }
 
     // Calculate performance metrics
@@ -297,11 +326,13 @@ export class Evaluator {
    *
    * @param output Agent output message
    * @param testCase Test case with expected output
-   * @returns True if test passed
+   * @returns True if test passed, false if it failed, undefined if there was no
+   *   expected to check against (unmeasured). A missing expected used to count as a
+   *   pass, so a run that never set one scored a perfect success rate (#827).
    */
-  private checkTest(output: Message, testCase: TestCase): boolean {
-    if (!testCase.expected) {
-      return true; // No expected output, consider passed
+  private checkTest(output: Message, testCase: TestCase): boolean | undefined {
+    if (testCase.expected === undefined || testCase.expected === null) {
+      return undefined;
     }
 
     const actualLower = String(output.content).toLowerCase();

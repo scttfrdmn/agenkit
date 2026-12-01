@@ -29,6 +29,11 @@ type ValidatorFunc func(expected, actual string) bool
 //	    map[string]interface{}{"expected": "Paris"},
 //	)
 //	fmt.Printf("Accuracy: %.0f\n", score)  // 0.0 or 1.0
+//
+// A case with no "expected" (absent or nil) is unmeasured: Measure returns NaN
+// rather than a score, and Aggregate excludes it from the accuracy and reports it as
+// "unmeasured". It used to score 1.0, so a benchmark that never populated "expected"
+// reported a perfect run (#827).
 type AccuracyMetric struct {
 	validator     ValidatorFunc
 	caseSensitive bool
@@ -63,15 +68,18 @@ func (m *AccuracyMetric) Name() string {
 //	agent: Agent being evaluated
 //	inputMessage: Input to agent
 //	outputMessage: Agent's response
-//	ctx: Must contain "expected" key with expected output
+//	ctx: Should contain "expected" key with expected output
 //
 // Returns:
 //
-//	1.0 if correct, 0.0 if incorrect
+//	1.0 if correct, 0.0 if incorrect, NaN if there was no expected (unmeasured)
 func (m *AccuracyMetric) Measure(agent agenkit.Agent, inputMessage, outputMessage *agenkit.Message, ctx map[string]interface{}) (float64, error) {
-	expected, ok := ctx["expected"]
-	if !ok {
-		return 1.0, nil // No expected output = always correct
+	// Evaluator always sets the key, to nil for a case without one. A nil expected
+	// used to be compared as the string "<nil>" and score 0.0; a missing key scored
+	// 1.0. Neither measured anything.
+	expected := ctx["expected"]
+	if expected == nil {
+		return math.NaN(), nil
 	}
 
 	actual := outputMessage.ContentString()
@@ -102,29 +110,35 @@ func (m *AccuracyMetric) Measure(agent agenkit.Agent, inputMessage, outputMessag
 //
 // Args:
 //
-//	measurements: List of 0.0/1.0 values
+//	measurements: List of 0.0/1.0 values; NaN entries are unmeasured
 //
 // Returns:
 //
-//	Accuracy statistics: accuracy, total, correct, incorrect
+//	Accuracy statistics: accuracy, total, correct, incorrect, unmeasured. total
+//	counts measured entries only, so accuracy == correct / total; unmeasured
+//	counts the NaN entries excluded from all of them.
 func (m *AccuracyMetric) Aggregate(measurements []float64) map[string]float64 {
-	if len(measurements) == 0 {
+	measured, unmeasured := splitUnmeasured(measurements)
+
+	if len(measured) == 0 {
 		return map[string]float64{
-			"accuracy":  0.0,
-			"total":     0.0,
-			"correct":   0.0,
-			"incorrect": 0.0,
+			"accuracy":   0.0,
+			"total":      0.0,
+			"correct":    0.0,
+			"incorrect":  0.0,
+			"unmeasured": float64(unmeasured),
 		}
 	}
 
-	total := float64(len(measurements))
-	correct := sum(measurements)
+	total := float64(len(measured))
+	correct := sum(measured)
 
 	return map[string]float64{
-		"accuracy":  correct / total,
-		"total":     total,
-		"correct":   correct,
-		"incorrect": total - correct,
+		"accuracy":   correct / total,
+		"total":      total,
+		"correct":    correct,
+		"incorrect":  total - correct,
+		"unmeasured": float64(unmeasured),
 	}
 }
 
@@ -405,6 +419,9 @@ type PrecisionRecallMetric struct {
 	falsePositives int
 	falseNegatives int
 	trueNegatives  int
+	// unmeasured counts cases measured without both labels. They are excluded from
+	// the confusion matrix and reported by Aggregate, so a skip is visible.
+	unmeasured int
 }
 
 // NewPrecisionRecallMetric creates a new precision/recall metric.
@@ -425,17 +442,16 @@ func (m *PrecisionRecallMetric) Name() string {
 //
 // Returns:
 //
-//	1.0 if correct classification, 0.0 if incorrect
+//	1.0 if correct classification, 0.0 if incorrect, NaN if either label is
+//	missing (unmeasured)
 func (m *PrecisionRecallMetric) Measure(agent agenkit.Agent, inputMessage, outputMessage *agenkit.Message, ctx map[string]interface{}) (float64, error) {
-	if ctx == nil {
-		return 1.0, nil
-	}
-
 	trueLabelRaw, ok1 := ctx["true_label"]
 	predictedLabelRaw, ok2 := ctx["predicted_label"]
 
 	if !ok1 || !ok2 {
-		return 1.0, nil // No labels = always correct
+		// Nothing to classify against. This returned 1.0 (#827).
+		m.unmeasured++
+		return math.NaN(), nil
 	}
 
 	trueLabel := toBool(trueLabelRaw)
@@ -461,7 +477,8 @@ func (m *PrecisionRecallMetric) Measure(agent agenkit.Agent, inputMessage, outpu
 //
 // Returns:
 //
-//	Precision, recall, F1 score, and confusion matrix counts
+//	Precision, recall, F1 score, confusion matrix counts, and unmeasured (cases
+//	measured without both labels)
 func (m *PrecisionRecallMetric) Aggregate(measurements []float64) map[string]float64 {
 	stats := &PrecisionRecallStats{
 		TruePositives:  m.truePositives,
@@ -470,18 +487,35 @@ func (m *PrecisionRecallMetric) Aggregate(measurements []float64) map[string]flo
 		TrueNegatives:  m.trueNegatives,
 	}
 
-	return stats.ToDict()
+	result := stats.ToDict()
+	result["unmeasured"] = float64(m.unmeasured)
+	return result
 }
 
-// Reset resets confusion matrix counts.
+// Reset resets confusion matrix and unmeasured counts.
 func (m *PrecisionRecallMetric) Reset() {
 	m.truePositives = 0
 	m.falsePositives = 0
 	m.falseNegatives = 0
 	m.trueNegatives = 0
+	m.unmeasured = 0
 }
 
 // Helper functions
+
+// splitUnmeasured separates measured values from NaN entries, which a Metric's
+// Measure returns when there was nothing to measure (#827).
+func splitUnmeasured(measurements []float64) (measured []float64, unmeasured int) {
+	measured = make([]float64, 0, len(measurements))
+	for _, v := range measurements {
+		if math.IsNaN(v) {
+			unmeasured++
+			continue
+		}
+		measured = append(measured, v)
+	}
+	return measured, unmeasured
+}
 
 func toBool(v interface{}) bool {
 	switch val := v.(type) {

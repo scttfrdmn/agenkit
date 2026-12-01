@@ -108,6 +108,11 @@ public:
  * double score = metric.measure(agent, input_msg, output_msg, ctx);
  * // Returns 1.0 if output contains "paris" (any case), 0.0 otherwise
  * @endcode
+ *
+ * A case with no "expected" (absent or null) is unmeasured: measure() returns NaN
+ * rather than a score, and aggregate() excludes it from the accuracy and reports it
+ * as "unmeasured". It used to score 1.0, so a benchmark that never populated
+ * "expected" reported a perfect run (#827).
  */
 class AccuracyMetric : public Metric {
 public:
@@ -128,8 +133,9 @@ public:
      * @param agent Agent being evaluated
      * @param input_message Input to agent
      * @param output_message Agent's response
-     * @param ctx Must contain "expected" key with expected output
-     * @return 1.0 if correct, 0.0 if incorrect
+     * @param ctx Should contain "expected" key with expected output
+     * @return 1.0 if correct, 0.0 if incorrect, NaN if there was no expected
+     *         (unmeasured)
      */
     double measure(
         std::shared_ptr<core::Agent> agent,
@@ -140,8 +146,10 @@ public:
 
     /**
      * @brief Aggregate accuracy measurements
-     * @param measurements List of 0.0/1.0 values
-     * @return Accuracy statistics: accuracy, total, correct, incorrect
+     * @param measurements List of 0.0/1.0 values; NaN entries are unmeasured
+     * @return Accuracy statistics: accuracy, total, correct, incorrect, unmeasured.
+     *         total counts measured entries only, so accuracy == correct / total;
+     *         unmeasured counts the NaN entries excluded from all of them.
      */
     nlohmann::json aggregate(const std::vector<double>& measurements) override;
 
@@ -329,7 +337,8 @@ public:
      * @param input_message Input to agent
      * @param output_message Agent's response
      * @param ctx Must contain true_label and predicted_label
-     * @return 1.0 if correct classification, 0.0 if incorrect
+     * @return 1.0 if correct classification, 0.0 if incorrect, NaN if either label
+     *         is missing (unmeasured, and counted)
      */
     double measure(
         std::shared_ptr<core::Agent> agent,
@@ -341,12 +350,13 @@ public:
     /**
      * @brief Aggregate precision/recall metrics
      * @param measurements Not used (confusion matrix maintained internally)
-     * @return Precision, recall, F1 score, and confusion matrix counts
+     * @return Precision, recall, F1 score, confusion matrix counts, and unmeasured
+     *         (cases measured without both labels)
      */
     nlohmann::json aggregate(const std::vector<double>& measurements) override;
 
     /**
-     * @brief Reset confusion matrix counts
+     * @brief Reset confusion matrix and unmeasured counts
      */
     void reset();
 
@@ -358,6 +368,8 @@ public:
 
 private:
     PrecisionRecallStats stats_;
+    // Cases measured without both labels: excluded from stats_, reported by aggregate()
+    size_t unmeasured_ = 0;
 };
 
 } // namespace evaluation

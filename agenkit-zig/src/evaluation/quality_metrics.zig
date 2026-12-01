@@ -15,12 +15,42 @@ const Allocator = std.mem.Allocator;
 const Agent = @import("../agent.zig").Agent;
 const Message = @import("../message.zig").Message;
 
+/// What `measure` returns when there was nothing to measure against: the output
+/// carried no `expected` metadata, or it was null. NaN rather than a score, so it can
+/// never pass for one; `aggregate` excludes these entries and counts them as
+/// `unmeasured` (#827).
+pub const not_measured: f64 = std.math.nan(f64);
+
+/// `expected` as found in an output's metadata.
+const ExpectedLookup = union(enum) {
+    /// No metadata object, no `expected` key, or a null value.
+    absent,
+    text: []const u8,
+    /// Present but not a string.
+    other,
+};
+
+fn lookupExpected(output: Message) ExpectedLookup {
+    if (output.metadata != .object) return .absent;
+    const value = output.metadata.object.get("expected") orelse return .absent;
+    return switch (value) {
+        .null => .absent,
+        .string => |text| .{ .text = text },
+        else => .other,
+    };
+}
+
 /// Accuracy metric - measures how often the expected fragment appears in the output.
 ///
 /// `expected` is matched as a **substring**, case-insensitively unless
 /// `case_sensitive` is set. This used to be a whole-string comparison, which made this
 /// the only one of the nine cores' `AccuracyMetric` implementations not to do a
 /// substring check (#820).
+///
+/// An output with no `expected` is unmeasured: `measure` returns `not_measured`
+/// (NaN) and `aggregate` reports it as `unmeasured` instead of averaging it in. It
+/// used to score 0.0, so a run that never attached `expected` scored every case as
+/// wrong (#827).
 pub const AccuracyMetric = struct {
     name_str: []const u8,
     allocator: Allocator,
@@ -65,27 +95,18 @@ pub const AccuracyMetric = struct {
         _ = input;
         const self: *AccuracyMetric = @ptrCast(@alignCast(ptr));
 
+        // Get expected text from metadata
+        const expected = switch (lookupExpected(output)) {
+            .absent => return not_measured,
+            .other => return 0.0, // Can't compare a non-string expected
+            .text => |text| text,
+        };
+
         // Get actual text from content
         const actual = switch (output.content) {
             .text => |t| t,
             .structured => return 0.0, // Can't compare structured content
         };
-
-        // Get expected text from metadata
-        var expected: []const u8 = "";
-        if (output.metadata == .object) {
-            if (output.metadata.object.get("expected")) |value| {
-                if (value == .string) {
-                    expected = value.string;
-                } else {
-                    return 0.0;
-                }
-            } else {
-                return 0.0;
-            }
-        } else {
-            return 0.0;
-        }
 
         // Substring, not whole-string: `expected` is the fragment to find in the
         // output, so an agent replying "The answer is 42." matches "42". Python, Go,
@@ -120,18 +141,25 @@ pub const AccuracyMetric = struct {
             return result;
         }
 
-        // Calculate mean accuracy
+        // Calculate mean accuracy over measured entries; NaN ones are unmeasured.
+        // `count` is the measured count, so `mean == sum / count`.
         var sum: f64 = 0.0;
+        var measured: usize = 0;
         for (measurements) |m| {
+            if (std.math.isNan(m)) continue;
             sum += m;
+            measured += 1;
         }
-        const mean = sum / @as(f64, @floatFromInt(measurements.len));
+        const mean = if (measured == 0) 0.0 else sum / @as(f64, @floatFromInt(measured));
 
         const mean_key = try allocator.dupe(u8, "mean");
         try result.put(mean_key, mean);
 
         const count_key = try allocator.dupe(u8, "count");
-        try result.put(count_key, @as(f64, @floatFromInt(measurements.len)));
+        try result.put(count_key, @as(f64, @floatFromInt(measured)));
+
+        const unmeasured_key = try allocator.dupe(u8, "unmeasured");
+        try result.put(unmeasured_key, @as(f64, @floatFromInt(measurements.len - measured)));
 
         return result;
     }
@@ -374,6 +402,8 @@ pub const PrecisionRecallMetric = struct {
     allocator: Allocator,
     positive_threshold: f64,
     classifications: std.ArrayList(bool), // true = correct, false = incorrect
+    /// Outputs measured with no `expected`: not classified, reported by `aggregate`.
+    unmeasured: usize,
 
     pub fn init(allocator: Allocator, positive_threshold: f64) !*PrecisionRecallMetric {
         const self = try allocator.create(PrecisionRecallMetric);
@@ -382,6 +412,7 @@ pub const PrecisionRecallMetric = struct {
             .allocator = allocator,
             .positive_threshold = positive_threshold,
             .classifications = std.ArrayList(bool).empty,
+            .unmeasured = 0,
         };
         return self;
     }
@@ -440,9 +471,22 @@ pub const PrecisionRecallMetric = struct {
         _ = allocator;
         const self: *PrecisionRecallMetric = @ptrCast(@alignCast(ptr));
 
-        // Check if output matches expected (stored in metadata)
-        const expected = output.metadata.get("expected") orelse return 0.0;
-        const actual = output.content orelse return 0.0;
+        // Check if output matches expected (stored in metadata). With no expected
+        // there is nothing to classify: count it rather than score it 0.0 (#827).
+        // This read `output.metadata.get` and `output.content orelse`, which do not
+        // compile against Message, so measure() was unreachable through asMetric().
+        const expected = switch (lookupExpected(output)) {
+            .absent => {
+                self.unmeasured += 1;
+                return not_measured;
+            },
+            .other => return 0.0,
+            .text => |text| text,
+        };
+        const actual = switch (output.content) {
+            .text => |t| t,
+            .structured => return 0.0,
+        };
 
         const is_correct = std.mem.eql(u8, actual, expected);
         try self.recordClassification(is_correct);
@@ -478,6 +522,9 @@ pub const PrecisionRecallMetric = struct {
 
         const fp_key = try allocator.dupe(u8, "false_positives");
         try result.put(fp_key, @as(f64, @floatFromInt(confusion.false_positives)));
+
+        const unmeasured_key = try allocator.dupe(u8, "unmeasured");
+        try result.put(unmeasured_key, @as(f64, @floatFromInt(self.unmeasured)));
 
         _ = measurements; // Measurements already recorded internally
 
@@ -702,4 +749,85 @@ test "PrecisionRecallMetric" {
     const confusion = metric.confusionMatrix();
     try std.testing.expectEqual(@as(usize, 3), confusion.true_positives);
     try std.testing.expectEqual(@as(usize, 1), confusion.false_positives);
+}
+
+test "AccuracyMetric scores a missing expected as unmeasured, not 0.0" {
+    // #827. With no `expected` in the output metadata this core returned 0.0, so a
+    // run that never wired the key up scored every case as wrong. It is now NaN —
+    // not a score — and `aggregate` excludes it.
+    const allocator = std.testing.allocator;
+
+    const metric = try AccuracyMetric.init(allocator, false);
+    defer metric.allocator.destroy(metric);
+
+    const agent = Agent{ .ptr = undefined, .vtable = undefined };
+    var input = try Message.withText(allocator, .user, "What is 2+2?");
+    defer input.deinit();
+
+    var absent = try Message.withText(allocator, .assistant, "The answer is 4");
+    defer absent.deinit();
+    try std.testing.expect(std.math.isNan(try metric.asMetric().measure(agent, input, absent, allocator)));
+
+    var null_expected = try Message.withText(allocator, .assistant, "The answer is 4");
+    defer null_expected.deinit();
+    try null_expected.metadata.object.put(allocator, "expected", .null);
+    try std.testing.expect(std.math.isNan(try metric.asMetric().measure(agent, input, null_expected, allocator)));
+}
+
+test "AccuracyMetric aggregate excludes and counts unmeasured" {
+    const allocator = std.testing.allocator;
+
+    const metric = try AccuracyMetric.init(allocator, true);
+    defer metric.allocator.destroy(metric);
+
+    const nan = std.math.nan(f64);
+    const measurements = [_]f64{ 1.0, nan, 0.0, nan, 1.0 };
+    var aggregated = try metric.asMetric().aggregate(&measurements, allocator);
+    defer freeAggregate(allocator, &aggregated);
+
+    try std.testing.expectApproxEqAbs(@as(f64, 2.0 / 3.0), aggregated.get("mean").?, 1e-12);
+    try std.testing.expectEqual(@as(f64, 3.0), aggregated.get("count").?);
+    try std.testing.expectEqual(@as(f64, 2.0), aggregated.get("unmeasured").?);
+
+    const none = [_]f64{ nan, nan };
+    var all_unmeasured = try metric.asMetric().aggregate(&none, allocator);
+    defer freeAggregate(allocator, &all_unmeasured);
+
+    try std.testing.expectEqual(@as(f64, 0.0), all_unmeasured.get("mean").?);
+    try std.testing.expectEqual(@as(f64, 0.0), all_unmeasured.get("count").?);
+    try std.testing.expectEqual(@as(f64, 2.0), all_unmeasured.get("unmeasured").?);
+}
+
+test "PrecisionRecallMetric counts a missing expected as unmeasured" {
+    // This metric's measure() returned 0.0 for a missing `expected`, and did not
+    // compile when reached through asMetric() at all.
+    const allocator = std.testing.allocator;
+
+    const metric = try PrecisionRecallMetric.init(allocator, 0.5);
+    defer metric.asMetric().deinit();
+
+    const agent = Agent{ .ptr = undefined, .vtable = undefined };
+    var input = try Message.withText(allocator, .user, "Classify");
+    defer input.deinit();
+
+    var hit = try Message.withText(allocator, .assistant, "positive");
+    defer hit.deinit();
+    try hit.metadata.object.put(allocator, "expected", json.Value{ .string = "positive" });
+    try std.testing.expectEqual(@as(f64, 1.0), try metric.asMetric().measure(agent, input, hit, allocator));
+
+    var absent = try Message.withText(allocator, .assistant, "positive");
+    defer absent.deinit();
+    try std.testing.expect(std.math.isNan(try metric.asMetric().measure(agent, input, absent, allocator)));
+
+    var aggregated = try metric.asMetric().aggregate(&.{}, allocator);
+    defer freeAggregate(allocator, &aggregated);
+
+    try std.testing.expectEqual(@as(f64, 1.0), aggregated.get("true_positives").?);
+    try std.testing.expectEqual(@as(f64, 1.0), aggregated.get("unmeasured").?);
+}
+
+fn freeAggregate(allocator: Allocator, aggregated: *std.StringHashMap(f64)) void {
+    var it = aggregated.iterator();
+    while (it.next()) |entry| allocator.free(entry.key_ptr.*);
+    aggregated.deinit();
 }

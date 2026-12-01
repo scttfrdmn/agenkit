@@ -4,6 +4,8 @@ Tests for evaluation metrics.
 Tests AccuracyMetric, QualityMetrics, ContextMetrics, etc.
 """
 
+import math
+
 import pytest
 
 from agenkit.evaluation import AccuracyMetric, PrecisionRecallMetric, QualityMetrics
@@ -289,3 +291,73 @@ async def test_precision_recall_reset():
 
     assert metric.true_positives == 0
     assert metric.false_positives == 0
+
+
+# Unmeasured cases (#827)
+
+
+@pytest.mark.asyncio
+async def test_accuracy_metric_missing_expected_is_unmeasured():
+    """No ``expected`` is not a pass. It used to score 1.0, so an unwired benchmark
+    reported a perfect run; it is now NaN, which ``aggregate`` excludes."""
+    metric = AccuracyMetric()
+    agent = MockAgent()
+    input_msg = Message(role="user", content="What is 2+2?")
+    output_msg = Message(role="assistant", content="The answer is 4")
+
+    assert math.isnan(await metric.measure(agent, input_msg, output_msg, context={}))
+    assert math.isnan(await metric.measure(agent, input_msg, output_msg))
+    # The Evaluator always sets the key, with None when a case has no expected.
+    assert math.isnan(
+        await metric.measure(agent, input_msg, output_msg, context={"expected": None})
+    )
+
+
+@pytest.mark.asyncio
+async def test_accuracy_metric_aggregate_excludes_unmeasured():
+    """Accuracy is over measured entries only; the rest are reported, not scored."""
+    metric = AccuracyMetric()
+
+    stats = metric.aggregate([1.0, math.nan, 0.0, math.nan, 1.0])
+
+    assert stats["accuracy"] == pytest.approx(2 / 3)
+    assert stats["total"] == 3.0
+    assert stats["correct"] == 2.0
+    assert stats["incorrect"] == 1.0
+    assert stats["unmeasured"] == 2.0
+
+
+@pytest.mark.asyncio
+async def test_accuracy_metric_aggregate_nothing_measured():
+    metric = AccuracyMetric()
+
+    stats = metric.aggregate([math.nan, math.nan])
+
+    assert stats["accuracy"] == 0.0
+    assert stats["total"] == 0.0
+    assert stats["unmeasured"] == 2.0
+    assert metric.aggregate([])["unmeasured"] == 0.0
+
+
+@pytest.mark.asyncio
+async def test_precision_recall_missing_labels_are_unmeasured():
+    """Missing labels never reached the confusion matrix, but measure() said 1.0 and
+    nothing reported the skip."""
+    metric = PrecisionRecallMetric()
+    agent = MockAgent()
+    msg = Message(role="assistant", content="positive")
+
+    assert (
+        await metric.measure(agent, msg, msg, context={"true_label": True, "predicted_label": True})
+        == 1.0
+    )
+    assert math.isnan(await metric.measure(agent, msg, msg, context={"true_label": True}))
+    assert math.isnan(await metric.measure(agent, msg, msg))
+
+    stats = metric.aggregate([])
+    assert stats["true_positives"] == 1
+    assert stats["unmeasured"] == 2
+    assert stats["precision"] == 1.0
+
+    metric.reset()
+    assert metric.aggregate([])["unmeasured"] == 0

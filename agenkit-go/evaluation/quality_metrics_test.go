@@ -2,6 +2,7 @@ package evaluation
 
 import (
 	"context"
+	"math"
 	"testing"
 
 	"github.com/scttfrdmn/agenkit/agenkit-go/agenkit"
@@ -414,5 +415,86 @@ func TestToBool(t *testing.T) {
 		if result != test.expected {
 			t.Errorf("toBool(%v) = %v, expected %v", test.input, result, test.expected)
 		}
+	}
+}
+
+// TestAccuracyMetricMissingExpectedIsUnmeasured pins #827. A missing Expected used
+// to score 1.0, so an evaluation that never wired the key up reported a perfect run.
+// A nil Expected — which is what Evaluator passes for a case with no "expected" —
+// scored against the string "<nil>". Both are now NaN: not a score.
+func TestAccuracyMetricMissingExpectedIsUnmeasured(t *testing.T) {
+	metric := NewAccuracyMetric(nil, false)
+	agent := &MockAgent{name: "test"}
+	input := &agenkit.Message{Role: "user", Content: "What is 2+2?"}
+	output := &agenkit.Message{Role: "agent", Content: "The answer is 4"}
+
+	for name, ctx := range map[string]map[string]interface{}{
+		"nil ctx":      nil,
+		"absent key":   {},
+		"nil expected": {"expected": nil},
+	} {
+		score, err := metric.Measure(agent, input, output, ctx)
+		if err != nil {
+			t.Fatalf("%s: Measure: %v", name, err)
+		}
+		if !math.IsNaN(score) {
+			t.Errorf("%s: score = %v, want NaN (unmeasured)", name, score)
+		}
+	}
+}
+
+// TestAccuracyMetricAggregateExcludesUnmeasured checks accuracy is over the measured
+// entries only, with the rest reported beside it rather than folded in.
+func TestAccuracyMetricAggregateExcludesUnmeasured(t *testing.T) {
+	metric := NewAccuracyMetric(nil, false)
+	nan := math.NaN()
+
+	stats := metric.Aggregate([]float64{1.0, nan, 0.0, nan, 1.0})
+
+	if math.Abs(stats["accuracy"]-2.0/3.0) > 1e-12 {
+		t.Errorf("accuracy = %v, want 2/3", stats["accuracy"])
+	}
+	for key, want := range map[string]float64{"total": 3, "correct": 2, "incorrect": 1, "unmeasured": 2} {
+		if stats[key] != want {
+			t.Errorf("%s = %v, want %v", key, stats[key], want)
+		}
+	}
+
+	none := metric.Aggregate([]float64{nan, nan})
+	if none["accuracy"] != 0.0 || none["total"] != 0.0 || none["unmeasured"] != 2.0 {
+		t.Errorf("all-unmeasured aggregate = %v, want accuracy 0, total 0, unmeasured 2", none)
+	}
+}
+
+// TestPrecisionRecallMetricCountsMissingLabels checks a case without labels is
+// reported as unmeasured. It never touched the confusion matrix, but Measure said 1.0
+// and nothing recorded the skip.
+func TestPrecisionRecallMetricCountsMissingLabels(t *testing.T) {
+	metric := NewPrecisionRecallMetric()
+	agent := &MockAgent{name: "test"}
+	msg := &agenkit.Message{Role: "agent", Content: "positive"}
+
+	score, _ := metric.Measure(agent, msg, msg, map[string]interface{}{"true_label": true, "predicted_label": true})
+	if score != 1.0 {
+		t.Errorf("labelled TP scored %v, want 1.0", score)
+	}
+	for name, ctx := range map[string]map[string]interface{}{
+		"nil ctx":   nil,
+		"one label": {"true_label": true},
+		"no labels": {},
+	} {
+		if score, _ := metric.Measure(agent, msg, msg, ctx); !math.IsNaN(score) {
+			t.Errorf("%s: score = %v, want NaN (unmeasured)", name, score)
+		}
+	}
+
+	stats := metric.Aggregate(nil)
+	if stats["unmeasured"] != 3 || stats["true_positives"] != 1 || stats["precision"] != 1.0 {
+		t.Errorf("aggregate = %v, want unmeasured 3, true_positives 1, precision 1", stats)
+	}
+
+	metric.Reset()
+	if got := metric.Aggregate(nil)["unmeasured"]; got != 0 {
+		t.Errorf("unmeasured after Reset = %v, want 0", got)
 	}
 }

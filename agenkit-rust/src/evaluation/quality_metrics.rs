@@ -46,6 +46,11 @@ pub type ValidatorFunc = Arc<dyn Fn(&str, &str) -> bool + Send + Sync>;
 /// let metric = AccuracyMetric::new(None, false);
 /// // Returns 1.0 if correct, 0.0 if incorrect
 /// ```
+///
+/// A case with no `expected` (absent or JSON `null`) is *unmeasured*: `measure`
+/// returns `f64::NAN` rather than a score, and `aggregate` excludes it from the
+/// accuracy and reports it as `"unmeasured"`. It used to score 1.0, so an evaluation
+/// that never populated `expected` reported a perfect run (#827).
 pub struct AccuracyMetric {
     validator: Option<ValidatorFunc>,
     case_sensitive: bool,
@@ -79,11 +84,13 @@ impl Metric for AccuracyMetric {
         output_message: &Message,
         ctx: &HashMap<String, serde_json::Value>,
     ) -> Result<f64, AgentError> {
-        // Get expected output from context
+        // Get expected output from context. With none there is nothing to compare
+        // against, so nothing was measured: NaN, not the 1.0 this used to return. A
+        // JSON null is absent too, rather than the string "null".
         let expected = match ctx.get("expected") {
             Some(serde_json::Value::String(s)) => s.clone(),
+            None | Some(serde_json::Value::Null) => return Ok(f64::NAN),
             Some(val) => val.to_string(),
-            None => return Ok(1.0), // No expected output = always correct
         };
 
         let actual = output_message.content_as_str().unwrap_or("");
@@ -117,9 +124,20 @@ impl Metric for AccuracyMetric {
         })
     }
 
+    /// `total` counts measured entries only, so `accuracy == correct / total`;
+    /// `unmeasured` counts the NaN entries excluded from all of them.
     fn aggregate(&self, measurements: &[f64]) -> HashMap<String, f64> {
-        if measurements.is_empty() {
-            let mut result = HashMap::new();
+        let measured: Vec<f64> = measurements
+            .iter()
+            .copied()
+            .filter(|m| !m.is_nan())
+            .collect();
+        let unmeasured = (measurements.len() - measured.len()) as f64;
+
+        let mut result = HashMap::new();
+        result.insert("unmeasured".to_string(), unmeasured);
+
+        if measured.is_empty() {
             result.insert("accuracy".to_string(), 0.0);
             result.insert("total".to_string(), 0.0);
             result.insert("correct".to_string(), 0.0);
@@ -127,10 +145,9 @@ impl Metric for AccuracyMetric {
             return result;
         }
 
-        let total = measurements.len() as f64;
-        let correct: f64 = measurements.iter().sum();
+        let total = measured.len() as f64;
+        let correct: f64 = measured.iter().sum();
 
-        let mut result = HashMap::new();
         result.insert("accuracy".to_string(), correct / total);
         result.insert("total".to_string(), total);
         result.insert("correct".to_string(), correct);
@@ -470,5 +487,53 @@ mod tests {
 
         // Short text (no repetition check)
         assert!(!metric.has_repetition("Short"));
+    }
+
+    #[tokio::test]
+    async fn test_accuracy_metric_missing_expected_is_unmeasured() {
+        // #827: no `expected` used to score 1.0, so an evaluation that never wired the
+        // key up reported a perfect run. It is now NaN — not a score — and
+        // `aggregate` excludes it.
+        let metric = AccuracyMetric::new(None, false);
+        let agent: Arc<dyn Agent> = Arc::new(MockAgent);
+        let input = Message::with_text("user", "What is 2+2?");
+        let output = Message::with_text("assistant", "The answer is 4");
+
+        let absent = HashMap::new();
+        let score = metric
+            .measure(agent.clone(), &input, &output, &absent)
+            .await
+            .unwrap();
+        assert!(score.is_nan(), "absent expected scored {score}");
+
+        let mut null = HashMap::new();
+        null.insert("expected".to_string(), serde_json::Value::Null);
+        let score = metric.measure(agent, &input, &output, &null).await.unwrap();
+        assert!(score.is_nan(), "null expected scored {score}");
+    }
+
+    #[test]
+    fn test_accuracy_metric_aggregate_excludes_unmeasured() {
+        let metric = AccuracyMetric::new(None, false);
+
+        let stats = metric.aggregate(&[1.0, f64::NAN, 0.0, f64::NAN, 1.0]);
+
+        assert!((stats["accuracy"] - 2.0 / 3.0).abs() < 1e-12);
+        assert_eq!(stats["total"], 3.0);
+        assert_eq!(stats["correct"], 2.0);
+        assert_eq!(stats["incorrect"], 1.0);
+        assert_eq!(stats["unmeasured"], 2.0);
+    }
+
+    #[test]
+    fn test_accuracy_metric_aggregate_nothing_measured() {
+        let metric = AccuracyMetric::new(None, false);
+
+        let stats = metric.aggregate(&[f64::NAN, f64::NAN]);
+        assert_eq!(stats["accuracy"], 0.0);
+        assert_eq!(stats["total"], 0.0);
+        assert_eq!(stats["unmeasured"], 2.0);
+
+        assert_eq!(metric.aggregate(&[])["unmeasured"], 0.0);
     }
 }

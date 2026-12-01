@@ -276,6 +276,23 @@ three-way divergence in #820 and the ASCII-vs-Unicode split in #823 arose.
   C++'s `TestCase::from_json` therefore substitutes an always-false validator for a
   function-variant `expected` it cannot deserialize — leaving the empty string it used
   to leave would make every round-tripped case pass unconditionally.
+- **A missing `expected` is unmeasured, not a match** (#827). An absent or null
+  `expected` (`None`, `nil`, `undefined`, JSON `null`) means there was nothing to check,
+  which is different from an empty one. It used to score `1.0`, so a benchmark that
+  never populated `expected` reported a perfect run. Now, in every core that has these
+  sites:
+  - `AccuracyMetric.measure` returns `NaN`.
+  - `aggregate` leaves those entries out of `accuracy` / `total` / `correct` /
+    `incorrect` (Zig: `mean` / `count`) and reports how many there were as `unmeasured`.
+    `total` counts measured entries only, so `accuracy == correct / total` still holds.
+  - The `Evaluator` (Python, Go, TypeScript, Rust) counts such a case in
+    `unmeasured_tests`, not as passed or failed, and `success_rate` covers measured
+    cases only. Raw per-test `metrics` lists hold measured values only, so they stay
+    JSON-safe.
+  - `PrecisionRecallMetric` does the same when a label is missing.
+  - An agent that *errors* is still a failure, not unmeasured.
+  - `TestCase.Validate` / `validate` with a nil `expected` still returns `true`; the
+    runners simply no longer ask it.
 - **Need exact or case-sensitive matching?** Use the validator-function variant
   (`initFunctional` in Zig, the `std::function` alternative in C++, a callable
   `expected` in Python/TypeScript, `validator` in Go/Rust).
@@ -342,10 +359,14 @@ a fragment, matched case-insensitively. Go and Rust now delegate to
     directly, pairing `with_metadata("accuracy", …)` with
     `TestCase(input, "expected_output")` that no agent could ever match. Rewritten to
     answer real questions and be scored against `expected`.
-- **An absent `expected` key is not yet consistent across the A/B sites.** Python and
-  Go score it `1.0` (consistent with "an empty `expected` matches everything" above);
-  TypeScript's `expected && ...` short-circuits to `0.0`. Tracked in #827 along with
-  the same question for `Metric` implementations generally.
+- **An absent `expected` key is unmeasured at the A/B sites too** (#827). Python and
+  Go used to score it `1.0`, by defaulting it to the empty string that matches
+  everything. TypeScript's `expected && ...` short-circuited it, and an empty-string
+  `expected`, to `0.0`. All three now leave the case out of that arm's accuracy
+  samples, and so out of the mean and the significance test, and count it in the
+  variant's `unmeasured` (`Unmeasured` in Go). A metric the case did measure, such as
+  latency, still gets its sample. Rust's and C++'s `TestCase` always carries an
+  `expected`, so the case cannot arise there.
 - **C++'s `ABTest` reached a `TestCase` that had no `validate()` at all** — the header
   defined a second struct of that name, so `ABTest` could not honour this contract even
   in principle. Unified in #831; there is now exactly one

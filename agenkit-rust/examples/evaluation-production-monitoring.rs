@@ -77,6 +77,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         total_tests: 0,
         passed_tests: 0,
         failed_tests: 0,
+        unmeasured_tests: 0,
         metadata: HashMap::new(),
     };
 
@@ -267,6 +268,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         total_tests: 50,
         passed_tests: completed,
         failed_tests: failed,
+        unmeasured_tests: 0,
         metadata: HashMap::new(),
     };
 

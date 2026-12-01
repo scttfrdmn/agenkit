@@ -61,7 +61,9 @@ pub trait Metric: Send + Sync {
     ///
     /// # Returns
     ///
-    /// Metric value (typically 0.0 to 1.0)
+    /// Metric value (typically 0.0 to 1.0), or `f64::NAN` when there was nothing to
+    /// measure (e.g. no `expected` for an accuracy metric). `aggregate` should
+    /// exclude NaN entries and count them as `"unmeasured"` rather than score them.
     async fn measure(
         &self,
         agent: Arc<dyn Agent>,
@@ -116,18 +118,27 @@ pub struct EvaluationResult {
     pub total_tests: usize,
     pub passed_tests: usize,
     pub failed_tests: usize,
+    /// Cases with no `expected` to check against: neither passed nor failed, and
+    /// excluded from [`success_rate`](Self::success_rate) (#827).
+    #[serde(default)]
+    pub unmeasured_tests: usize,
 
     /// Additional metadata
     pub metadata: HashMap<String, serde_json::Value>,
 }
 
 impl EvaluationResult {
-    /// Calculates test success rate.
+    /// Calculates test success rate over the measured tests.
+    ///
+    /// Unmeasured tests (no `expected`) are excluded rather than counted as passes,
+    /// so a run in which nothing was measured reports 0.0, with `unmeasured_tests`
+    /// saying why.
     pub fn success_rate(&self) -> f64 {
-        if self.total_tests == 0 {
+        let measured = self.total_tests.saturating_sub(self.unmeasured_tests);
+        if measured == 0 {
             return 0.0;
         }
-        self.passed_tests as f64 / self.total_tests as f64
+        self.passed_tests as f64 / measured as f64
     }
 
     /// Converts result to dictionary.
@@ -159,6 +170,10 @@ impl EvaluationResult {
         result.insert(
             "failed_tests".to_string(),
             serde_json::json!(self.failed_tests),
+        );
+        result.insert(
+            "unmeasured_tests".to_string(),
+            serde_json::json!(self.unmeasured_tests),
         );
         result.insert(
             "success_rate".to_string(),
@@ -199,18 +214,20 @@ impl EvaluationResult {
 /// apart. Reimplementing the comparison per call site is exactly how this core's
 /// three-way divergence arose (#820).
 ///
-/// A test case with **no** `expected` key passes: nothing was asked for. A
-/// non-string `expected` (a JSON number, say) is compared by its serialized form,
-/// matching the `to_string()` fallback in `AccuracyMetric`.
-fn check_test(output: &Message, test_case: &HashMap<String, serde_json::Value>) -> bool {
+/// Returns `None` for a test case with **no** `expected` (absent or JSON `null`):
+/// there is nothing to check, so it is unmeasured. It used to pass, so a run that
+/// never set `expected` reported `success_rate() == 1.0` (#827). A non-string
+/// `expected` (a JSON number, say) is compared by its serialized form, matching the
+/// `to_string()` fallback in `AccuracyMetric`.
+fn check_test(output: &Message, test_case: &HashMap<String, serde_json::Value>) -> Option<bool> {
     let expected = match test_case.get("expected") {
         Some(serde_json::Value::String(s)) => s.clone(),
+        None | Some(serde_json::Value::Null) => return None,
         Some(val) => val.to_string(),
-        None => return true,
     };
 
     let actual = output.content_as_str().unwrap_or("");
-    TestCase::new("", expected).validate(actual)
+    Some(TestCase::new("", expected).validate(actual))
 }
 
 /// Core evaluation orchestrator.
@@ -325,8 +342,14 @@ impl Evaluator {
             total_tests: test_cases.len(),
             passed_tests: 0,
             failed_tests: 0,
+            unmeasured_tests: 0,
             metadata: HashMap::new(),
         };
+
+        // Every measurement, NaN (unmeasured) included, so each metric's aggregate
+        // can count what it excluded. `result.metrics` keeps measured values only, so
+        // it stays finite: serde_json writes a NaN as `null` and cannot read it back.
+        let mut all_measurements: HashMap<String, Vec<f64>> = HashMap::new();
 
         let mut latencies = Vec::new();
         let mut errors = Vec::new();
@@ -362,10 +385,10 @@ impl Evaluator {
                     // answer scored success_rate() == 1.0 and the number a user reads
                     // to decide whether their agent works measured only "did not
                     // error" (#823).
-                    if check_test(&msg, test_case) {
-                        result.passed_tests += 1;
-                    } else {
-                        result.failed_tests += 1;
+                    match check_test(&msg, test_case) {
+                        None => result.unmeasured_tests += 1,
+                        Some(true) => result.passed_tests += 1,
+                        Some(false) => result.failed_tests += 1,
                     }
 
                     // Collect metrics
@@ -380,11 +403,14 @@ impl Evaluator {
                             )
                             .await?;
 
-                        result
-                            .metrics
+                        all_measurements
                             .entry(metric.name().to_string())
                             .or_default()
                             .push(value);
+                        let measured = result.metrics.entry(metric.name().to_string()).or_default();
+                        if !value.is_nan() {
+                            measured.push(value);
+                        }
                     }
                 }
                 Err(err) => {
@@ -407,7 +433,7 @@ impl Evaluator {
         }
 
         // Aggregate metrics
-        for (metric_name, measurements) in &result.metrics {
+        for (metric_name, measurements) in &all_measurements {
             if let Some(metric) = self.metrics.iter().find(|m| m.name() == metric_name) {
                 let aggregated = metric.aggregate(measurements);
                 result
@@ -505,18 +531,68 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_evaluator_passes_a_case_with_no_expected_value() {
+    async fn test_evaluator_counts_a_case_with_no_expected_value_as_unmeasured() {
         let evaluator = Evaluator::new(Arc::new(MockAgent), vec![], None);
 
-        // Nothing was asked for, so nothing can fail. Matches Go's checkTest and
-        // TypeScript's checkTest, both of which return true for an absent expected.
-        let mut test_case = HashMap::new();
-        test_case.insert("input".to_string(), serde_json::json!("test"));
+        // Nothing was asked for, so nothing was measured. This used to pass, matching
+        // Go's and TypeScript's checkTest, so a run that never set `expected` scored
+        // success_rate() == 1.0 in all three (#827).
+        let mut absent = HashMap::new();
+        absent.insert("input".to_string(), serde_json::json!("test"));
+        let null = case("test", serde_json::Value::Null);
 
-        let result = evaluator.evaluate(vec![test_case], None).await.unwrap();
+        let result = evaluator.evaluate(vec![absent, null], None).await.unwrap();
+
+        assert_eq!(result.passed_tests, 0);
+        assert_eq!(result.failed_tests, 0);
+        assert_eq!(result.unmeasured_tests, 2);
+        assert_eq!(result.success_rate(), 0.0, "nothing measured is not a pass");
+        assert_eq!(
+            result.to_dict()["unmeasured_tests"],
+            serde_json::json!(2),
+            "to_dict must report the count"
+        );
+    }
+
+    #[tokio::test]
+    async fn test_evaluator_excludes_unmeasured_from_success_rate_and_accuracy() {
+        let evaluator = Evaluator::new(
+            Arc::new(MockAgent),
+            vec![Arc::new(
+                crate::evaluation::quality_metrics::AccuracyMetric::new(None, false),
+            )],
+            None,
+        );
+
+        // MockAgent answers "response".
+        let mut no_expected = HashMap::new();
+        no_expected.insert("input".to_string(), serde_json::json!("test"));
+        let result = evaluator
+            .evaluate(
+                vec![
+                    case("test", serde_json::json!("respon")),
+                    case("test", serde_json::json!("nope")),
+                    no_expected,
+                ],
+                None,
+            )
+            .await
+            .unwrap();
 
         assert_eq!(result.passed_tests, 1);
-        assert_eq!(result.failed_tests, 0);
+        assert_eq!(result.failed_tests, 1);
+        assert_eq!(result.unmeasured_tests, 1);
+        assert_eq!(result.success_rate(), 0.5);
+
+        let accuracy = &result.aggregated_metrics["accuracy"];
+        assert_eq!(accuracy["accuracy"], 0.5);
+        assert_eq!(accuracy["total"], 2.0);
+        assert_eq!(accuracy["unmeasured"], 1.0);
+        // Raw measurements hold measured values only, so they round-trip through JSON.
+        assert_eq!(result.metrics["accuracy"], vec![1.0, 0.0]);
+        let json = serde_json::to_string(&result).unwrap();
+        let back: EvaluationResult = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.unmeasured_tests, 1);
     }
 
     #[tokio::test]
@@ -566,6 +642,7 @@ mod tests {
             total_tests: 10,
             passed_tests: 8,
             failed_tests: 2,
+            unmeasured_tests: 0,
             metadata: HashMap::new(),
         };
 
@@ -590,6 +667,7 @@ mod tests {
             total_tests: 5,
             passed_tests: 5,
             failed_tests: 0,
+            unmeasured_tests: 0,
             metadata: HashMap::new(),
         };
 

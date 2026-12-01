@@ -30,6 +30,7 @@ fn create_evaluation_result(
         total_tests: 100,
         passed_tests: (accuracy * 100.0) as usize,
         failed_tests: ((1.0 - accuracy) * 100.0) as usize,
+        unmeasured_tests: 0,
         metadata: std::collections::HashMap::new(),
     }
 }

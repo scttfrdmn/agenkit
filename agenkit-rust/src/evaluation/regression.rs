@@ -439,6 +439,7 @@ mod tests {
             total_tests: 10,
             passed_tests: 10,
             failed_tests: 0,
+            unmeasured_tests: 0,
             metadata: HashMap::new(),
         }
     }

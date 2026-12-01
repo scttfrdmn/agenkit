@@ -4,6 +4,7 @@ Core evaluation framework classes.
 Provides base interfaces and orchestration for agent evaluation.
 """
 
+import math
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -48,7 +49,10 @@ class Metric(ABC):
             context: Additional context (session history, etc.)
 
         Returns:
-            Metric value (typically 0.0 to 1.0)
+            Metric value (typically 0.0 to 1.0), or ``math.nan`` when there was
+            nothing to measure (e.g. no ``expected`` for an accuracy metric).
+            ``aggregate`` should exclude NaN entries and count them as
+            ``unmeasured`` rather than score them.
         """
         pass
 
@@ -80,7 +84,7 @@ class EvaluationResult:
     timestamp: datetime = field(default_factory=lambda: datetime.now(UTC))
 
     # Metrics
-    metrics: dict[str, float] = field(default_factory=dict)
+    metrics: dict[str, list[float]] = field(default_factory=dict)
     aggregated_metrics: dict[str, dict[str, float]] = field(default_factory=dict)
 
     # Context information
@@ -100,16 +104,25 @@ class EvaluationResult:
     total_tests: int = 0
     passed_tests: int = 0
     failed_tests: int = 0
+    # Cases with no ``expected`` to check against: neither passed nor failed, and
+    # excluded from ``success_rate`` (#827).
+    unmeasured_tests: int = 0
 
     # Additional metadata
     metadata: dict[str, Any] = field(default_factory=dict)
 
     @property
     def success_rate(self) -> float:
-        """Calculate test success rate."""
-        if self.total_tests == 0:
+        """Calculate test success rate over the measured tests.
+
+        Unmeasured tests (no ``expected``) are excluded rather than counted as
+        passes, so a run in which nothing was measured reports 0.0, with
+        ``unmeasured_tests`` saying why.
+        """
+        measured = self.total_tests - self.unmeasured_tests
+        if measured <= 0:
             return 0.0
-        return self.passed_tests / self.total_tests
+        return self.passed_tests / measured
 
     def to_dict(self) -> dict:
         """Convert to dictionary."""
@@ -129,6 +142,7 @@ class EvaluationResult:
             "total_tests": self.total_tests,
             "passed_tests": self.passed_tests,
             "failed_tests": self.failed_tests,
+            "unmeasured_tests": self.unmeasured_tests,
             "success_rate": self.success_rate,
             "metadata": self.metadata,
         }
@@ -184,6 +198,11 @@ class Evaluator:
             total_tests=len(test_cases),
         )
 
+        # Every measurement, NaN (unmeasured) included, so each metric's aggregate can
+        # count what it excluded. result.metrics keeps measured values only, so it
+        # stays finite and serializable.
+        all_measurements: dict[str, list[float]] = {}
+
         # Run tests and collect metrics
         for test_case in test_cases:
             # Handle both dict and TestCase objects
@@ -212,7 +231,9 @@ class Evaluator:
                 context = {"expected": expected, "test_case": test_case, "latency_ms": latency}
 
                 test_passed = await self._check_test(output_msg, test_case)
-                if test_passed:
+                if test_passed is None:
+                    result.unmeasured_tests += 1
+                elif test_passed:
                     result.passed_tests += 1
                 else:
                     result.failed_tests += 1
@@ -225,9 +246,10 @@ class Evaluator:
                 # Run metrics
                 for metric in self.metrics:
                     metric_value = await metric.measure(self.agent, input_msg, output_msg, context)
-                    if metric.name not in result.metrics:
-                        result.metrics[metric.name] = []
-                    result.metrics[metric.name].append(metric_value)
+                    all_measurements.setdefault(metric.name, []).append(metric_value)
+                    measured = result.metrics.setdefault(metric.name, [])
+                    if not math.isnan(metric_value):
+                        measured.append(metric_value)
 
             except Exception as e:
                 result.failed_tests += 1
@@ -235,9 +257,9 @@ class Evaluator:
 
         # Aggregate metrics
         for metric in self.metrics:
-            if metric.name in result.metrics:
+            if metric.name in all_measurements:
                 result.aggregated_metrics[metric.name] = metric.aggregate(
-                    result.metrics[metric.name]
+                    all_measurements[metric.name]
                 )
 
         # Calculate aggregate statistics
@@ -250,7 +272,7 @@ class Evaluator:
 
         return result
 
-    async def _check_test(self, output: Message, test_case: Any) -> bool:
+    async def _check_test(self, output: Message, test_case: Any) -> bool | None:
         """
         Check if output passes test case.
 
@@ -259,25 +281,28 @@ class Evaluator:
             test_case: Test case (dict or TestCase object) with expected output
 
         Returns:
-            True if test passed
+            True if test passed, False if it failed, None if there was no
+            ``expected`` to check against (unmeasured). A missing ``expected`` used
+            to count as a pass, so a run that never set one scored 1.0 (#827).
         """
         # Handle both dict and TestCase objects
         if hasattr(test_case, "expected"):
             expected = test_case.expected
-        elif isinstance(test_case, dict) and "expected" in test_case:
-            expected = test_case["expected"]
+        elif isinstance(test_case, dict):
+            expected = test_case.get("expected")
         else:
-            return True
+            expected = None
 
-        # Simple string matching
-        if isinstance(expected, str):
-            return expected.lower() in str(output.content).lower()
+        if expected is None:
+            return None
 
         # Custom validator function
         if callable(expected):
-            return expected(output)
+            return bool(expected(output))
 
-        return True
+        # Substring matching, by string form for non-string values, as AccuracyMetric
+        # does. A non-string expected used to pass without being compared at all.
+        return str(expected).lower() in str(output.content).lower()
 
     async def evaluate_single(
         self, input_message: Message, expected_output: Any | None = None

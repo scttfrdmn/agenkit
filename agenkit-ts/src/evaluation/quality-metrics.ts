@@ -34,7 +34,9 @@ export interface Metric {
    * @param inputMessage Input to agent
    * @param outputMessage Agent's response
    * @param context Optional context (e.g., expected output)
-   * @returns Metric score
+   * @returns Metric score, or `NaN` when there was nothing to measure (e.g. no
+   *   `expected` for an accuracy metric). `aggregate` should exclude `NaN` entries
+   *   and count them as `unmeasured` rather than score them.
    */
   measure(
     agent: Agent,
@@ -77,6 +79,11 @@ export interface AccuracyMetricConfig {
  * - Custom validator functions
  *
  * Returns 1.0 if correct, 0.0 if incorrect.
+ *
+ * A case with no `expected` (absent, `undefined` or `null`) is unmeasured: `measure`
+ * returns `NaN` rather than a score, and `aggregate` excludes it from the accuracy and
+ * reports it as `unmeasured`. It used to score 1.0, so a benchmark that never
+ * populated `expected` reported a perfect run (#827).
  */
 export class AccuracyMetric implements Metric {
   readonly name = 'accuracy';
@@ -94,8 +101,9 @@ export class AccuracyMetric implements Metric {
    * @param agent Agent being evaluated
    * @param inputMessage Input to agent
    * @param outputMessage Agent's response
-   * @param context Must contain "expected" key with expected output
-   * @returns 1.0 if correct, 0.0 if incorrect
+   * @param context Should contain "expected" key with expected output
+   * @returns 1.0 if correct, 0.0 if incorrect, `NaN` if there was no expected
+   *   (unmeasured)
    */
   async measure(
     agent: Agent,
@@ -105,9 +113,11 @@ export class AccuracyMetric implements Metric {
   ): Promise<number> {
     const ctx = context || {};
 
-    // No expected output = always correct
-    if (!ctx.expected) {
-      return 1.0;
+    // Nothing to compare against, so nothing was measured. The Evaluator always sets
+    // the key, to undefined for a case without one. This used to be `!ctx.expected`,
+    // returning 1.0 for that and for a falsy-but-present `''` or `0` alike.
+    if (ctx.expected === undefined || ctx.expected === null) {
+      return Number.NaN;
     }
 
     const expected = ctx.expected;
@@ -138,22 +148,28 @@ export class AccuracyMetric implements Metric {
   /**
    * Aggregate accuracy measurements.
    *
-   * @param measurements List of 0.0/1.0 values
-   * @returns Accuracy statistics
+   * @param measurements List of 0.0/1.0 values; `NaN` entries are unmeasured
+   * @returns Accuracy statistics: accuracy, total, correct, incorrect, unmeasured.
+   *   `total` counts measured entries only, so `accuracy === correct / total`;
+   *   `unmeasured` counts the `NaN` entries excluded from all of them.
    */
   aggregate(measurements: number[]): Record<string, number> {
-    if (measurements.length === 0) {
-      return { accuracy: 0.0, total: 0, correct: 0, incorrect: 0 };
+    const measured = measurements.filter(m => !Number.isNaN(m));
+    const unmeasured = measurements.length - measured.length;
+
+    if (measured.length === 0) {
+      return { accuracy: 0.0, total: 0, correct: 0, incorrect: 0, unmeasured };
     }
 
-    const total = measurements.length;
-    const correct = measurements.reduce((sum, m) => sum + m, 0);
+    const total = measured.length;
+    const correct = measured.reduce((sum, m) => sum + m, 0);
 
     return {
       accuracy: correct / total,
       total,
       correct,
       incorrect: total - correct,
+      unmeasured,
     };
   }
 }

@@ -4,6 +4,7 @@ Quality metrics for agent evaluation.
 Measures task success, accuracy, and response quality.
 """
 
+import math
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
@@ -32,6 +33,11 @@ class AccuracyMetric(Metric):
         ...     context={"expected": "Paris"}
         ... )
         >>> print(f"Accuracy: {score}")  # 0.0 or 1.0
+
+    A case with no ``expected`` (absent or ``None``) is *unmeasured*: ``measure``
+    returns ``math.nan`` rather than a score, and ``aggregate`` excludes it from the
+    accuracy and reports it as ``unmeasured``. It used to score 1.0, which made a
+    benchmark that never populated ``expected`` report a perfect run (#827).
     """
 
     def __init__(
@@ -65,17 +71,20 @@ class AccuracyMetric(Metric):
             agent: Agent being evaluated
             input_message: Input to agent
             output_message: Agent's response
-            context: Must contain "expected" key with expected output
+            context: Should contain "expected" key with expected output
 
         Returns:
-            1.0 if correct, 0.0 if incorrect
+            1.0 if correct, 0.0 if incorrect, ``math.nan`` if there was no
+            ``expected`` to compare against (unmeasured)
         """
         context = context or {}
 
-        if "expected" not in context:
-            return 1.0  # No expected output = always correct
+        expected = context.get("expected")
+        if expected is None:
+            # Nothing to compare against, so nothing was measured. The Evaluator always
+            # sets the key, to None for a case without one, so None counts as absent.
+            return math.nan
 
-        expected = context["expected"]
         actual = str(output_message.content)
 
         # Custom validator
@@ -99,22 +108,34 @@ class AccuracyMetric(Metric):
         Aggregate accuracy measurements.
 
         Args:
-            measurements: List of 0.0/1.0 values
+            measurements: List of 0.0/1.0 values; NaN entries are unmeasured
 
         Returns:
-            Accuracy statistics: accuracy, total, correct, incorrect
+            Accuracy statistics: accuracy, total, correct, incorrect, unmeasured.
+            ``total`` counts measured entries only, so ``accuracy == correct / total``;
+            ``unmeasured`` counts the NaN entries excluded from all of them.
         """
-        if not measurements:
-            return {"accuracy": 0.0, "total": 0, "correct": 0, "incorrect": 0}
+        measured = [m for m in measurements if not math.isnan(m)]
+        unmeasured = float(len(measurements) - len(measured))
 
-        total = len(measurements)
-        correct = sum(measurements)
+        if not measured:
+            return {
+                "accuracy": 0.0,
+                "total": 0.0,
+                "correct": 0.0,
+                "incorrect": 0.0,
+                "unmeasured": unmeasured,
+            }
+
+        total = len(measured)
+        correct = sum(measured)
 
         return {
             "accuracy": correct / total,
             "total": float(total),
             "correct": correct,
             "incorrect": float(total - correct),
+            "unmeasured": unmeasured,
         }
 
 
@@ -352,6 +373,9 @@ class PrecisionRecallMetric(Metric):
         self.false_positives = 0
         self.false_negatives = 0
         self.true_negatives = 0
+        # Cases measured without both labels: excluded from the confusion matrix, and
+        # reported by aggregate() so a skipped case is visible rather than silent.
+        self.unmeasured = 0
 
     @property
     def name(self) -> str:
@@ -372,12 +396,15 @@ class PrecisionRecallMetric(Metric):
         - "predicted_label": Agent's prediction (True/False or 1/0)
 
         Returns:
-            1.0 if correct classification, 0.0 if incorrect
+            1.0 if correct classification, 0.0 if incorrect, ``math.nan`` if either
+            label is missing (unmeasured)
         """
         context = context or {}
 
         if "true_label" not in context or "predicted_label" not in context:
-            return 1.0  # No labels = always correct
+            # Nothing to classify against. This returned 1.0 (#827).
+            self.unmeasured += 1
+            return math.nan
 
         true_label = bool(context["true_label"])
         predicted_label = bool(context["predicted_label"])
@@ -401,7 +428,8 @@ class PrecisionRecallMetric(Metric):
         Aggregate precision/recall metrics.
 
         Returns:
-            Precision, recall, F1 score, and confusion matrix counts
+            Precision, recall, F1 score, confusion matrix counts, and ``unmeasured``
+            (cases measured without both labels)
         """
         stats = PrecisionRecallStats(
             true_positives=self.true_positives,
@@ -410,11 +438,12 @@ class PrecisionRecallMetric(Metric):
             true_negatives=self.true_negatives,
         )
 
-        return stats.to_dict()
+        return {**stats.to_dict(), "unmeasured": self.unmeasured}
 
     def reset(self):
-        """Reset confusion matrix counts."""
+        """Reset confusion matrix and unmeasured counts."""
         self.true_positives = 0
         self.false_positives = 0
         self.false_negatives = 0
         self.true_negatives = 0
+        self.unmeasured = 0

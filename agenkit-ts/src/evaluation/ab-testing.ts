@@ -53,6 +53,12 @@ export class ABVariant {
   readonly agent: Agent;
   readonly samples: number[];
   readonly metadata: Record<string, unknown>;
+  /**
+   * Test cases that produced no sample for the metric under test, e.g. no
+   * `expected` for accuracy. They are excluded from `samples`, so from the mean and
+   * the significance test, rather than scored (#827).
+   */
+  unmeasured = 0;
 
   constructor(name: string, agent: Agent, metadata: Record<string, unknown> = {}) {
     this.name = name;
@@ -229,17 +235,10 @@ export class ABTest {
     const resultMap: Record<string, ABTestResult> = {};
 
     for (const metric of this.metrics) {
-      // Clear previous samples
-      this.control.samples.length = 0;
-      this.treatment.samples.length = 0;
-
-      // Extract metric values
-      for (const result of controlResults) {
-        this.control.addSample(Number(result[metric] || 0));
-      }
-      for (const result of treatmentResults) {
-        this.treatment.addSample(Number(result[metric] || 0));
-      }
+      // Extract metric values. A missing or NaN value is unmeasured; it used to be
+      // `Number(result[metric] || 0)`, which scored it 0 (#827).
+      collectSamples(this.control, controlResults, metric);
+      collectSamples(this.treatment, treatmentResults, metric);
 
       // Run statistical test
       const testResult = this.runStatisticalTest(metric);
@@ -266,10 +265,18 @@ export class ABTest {
         const response = await variant.agent.process(message);
         const latencyMs = performance.now() - startTime;
 
-        // Calculate accuracy (simple string matching)
-        const expected = testCase.expected || '';
+        // Calculate accuracy (simple string matching). With no expected there is
+        // nothing to score against: NaN, which run() excludes and counts as
+        // unmeasured. This used to short-circuit to 0.0 -- for an empty-string
+        // expected too, which by the substring contract matches anything (#827).
+        const expected = testCase.expected;
         const actual = String(response.content);
-        const accuracy = expected && actual.toLowerCase().includes(expected.toLowerCase()) ? 1.0 : 0.0;
+        const accuracy =
+          expected === undefined || expected === null
+            ? Number.NaN
+            : actual.toLowerCase().includes(String(expected).toLowerCase())
+              ? 1.0
+              : 0.0;
 
         results.push({
           accuracy,
@@ -525,5 +532,27 @@ export class ABTest {
       metrics: this.metrics,
       results: resultsObj,
     };
+  }
+}
+
+/**
+ * Replace a variant's samples and unmeasured count with `metric`'s values from
+ * per-case results. A result with no numeric value for the metric, or a `NaN` one,
+ * is unmeasured.
+ */
+function collectSamples(
+  variant: ABVariant,
+  results: ReadonlyArray<Record<string, unknown>>,
+  metric: string
+): void {
+  variant.samples.length = 0;
+  variant.unmeasured = 0;
+  for (const result of results) {
+    const value = result[metric];
+    if (typeof value === 'number' && !Number.isNaN(value)) {
+      variant.addSample(value);
+    } else {
+      variant.unmeasured++;
+    }
   }
 }

@@ -31,6 +31,7 @@ Example:
 """
 
 import asyncio
+import math
 import statistics
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -66,6 +67,10 @@ class ABVariant:
     agent: Any  # Agent instance
     samples: list[float] = field(default_factory=list)
     metadata: dict[str, Any] = field(default_factory=dict)
+    # Test cases that produced no sample for the metric under test, e.g. no
+    # ``expected`` for accuracy. They are excluded from ``samples`` -- so from the
+    # mean and the significance test -- rather than scored (#827).
+    unmeasured: int = 0
 
     def add_sample(self, value: float):
         """Add a measurement sample."""
@@ -137,12 +142,14 @@ class ABResult:
                 "mean": self.control_variant.mean,
                 "std": self.control_variant.std,
                 "sample_size": self.control_variant.sample_size,
+                "unmeasured": self.control_variant.unmeasured,
             },
             "treatment": {
                 "name": self.treatment_variant.name,
                 "mean": self.treatment_variant.mean,
                 "std": self.treatment_variant.std,
                 "sample_size": self.treatment_variant.sample_size,
+                "unmeasured": self.treatment_variant.unmeasured,
             },
             "statistics": {
                 "p_value": self.p_value,
@@ -241,8 +248,12 @@ class ABTest:
 
         # Store samples for each metric
         for metric in self.metrics:
-            self.control.samples = [r.get(metric, 0) for r in control_results]
-            self.treatment.samples = [r.get(metric, 0) for r in treatment_results]
+            self.control.samples, self.control.unmeasured = _measured_samples(
+                control_results, metric
+            )
+            self.treatment.samples, self.treatment.unmeasured = _measured_samples(
+                treatment_results, metric
+            )
 
             # Run statistical test
             result = self._run_statistical_test(metric)
@@ -268,10 +279,16 @@ class ABTest:
 
                 latency_ms = (asyncio.get_event_loop().time() - start_time) * 1000
 
-                # Calculate accuracy (simple string matching for demo)
-                expected = test_case.get("expected", "")
+                # Calculate accuracy (simple string matching for demo). With no
+                # expected there is nothing to score against: NaN, which run()
+                # excludes and counts as unmeasured. This used to default expected to
+                # "", which matches everything, so the case scored 1.0 (#827).
+                expected = test_case.get("expected")
                 actual = str(response.content)
-                accuracy = 1.0 if expected.lower() in actual.lower() else 0.0
+                if expected is None:
+                    accuracy = math.nan
+                else:
+                    accuracy = 1.0 if str(expected).lower() in actual.lower() else 0.0
 
                 results.append(
                     {
@@ -422,3 +439,22 @@ def calculate_sample_size(
     n = ((z_alpha + z_beta) ** 2 * 2 * std_dev**2) / (minimum_detectable_effect**2)
 
     return int(n) + 1
+
+
+def _measured_samples(results: list[dict[str, Any]], metric: str) -> tuple[list[float], int]:
+    """
+    Split per-case results into the metric's measured samples and an unmeasured count.
+
+    A case is unmeasured when it has no value for the metric or the value is NaN (no
+    ``expected`` for accuracy). Such cases used to default to 0, which drags the mean
+    down and feeds a made-up score into the significance test (#827).
+    """
+    samples: list[float] = []
+    unmeasured = 0
+    for result in results:
+        value = result.get(metric)
+        if value is None or math.isnan(value):
+            unmeasured += 1
+        else:
+            samples.append(value)
+    return samples, unmeasured

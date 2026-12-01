@@ -8,6 +8,8 @@
 #include <cmath>
 #include <numeric>
 #include <cctype>
+#include <iterator>
+#include <limits>
 #include <sstream>
 #include <unordered_set>
 
@@ -65,8 +67,10 @@ double AccuracyMetric::measure(
     (void)agent;
     (void)input_message;
 
-    if (!ctx.contains("expected")) {
-        return 1.0; // No expected output = always correct
+    // Nothing to compare against, so nothing was measured. This returned 1.0, so a
+    // benchmark that never populated "expected" reported a perfect run (#827).
+    if (!ctx.contains("expected") || ctx["expected"].is_null()) {
+        return std::numeric_limits<double>::quiet_NaN();
     }
 
     std::string actual = output_message.content_as_str();
@@ -96,7 +100,13 @@ double AccuracyMetric::measure(
 nlohmann::json AccuracyMetric::aggregate(const std::vector<double>& measurements) {
     nlohmann::json result;
 
-    if (measurements.empty()) {
+    std::vector<double> measured;
+    measured.reserve(measurements.size());
+    std::copy_if(measurements.begin(), measurements.end(), std::back_inserter(measured),
+                 [](double m) { return !std::isnan(m); });
+    result["unmeasured"] = static_cast<double>(measurements.size() - measured.size());
+
+    if (measured.empty()) {
         result["accuracy"] = 0.0;
         result["total"] = 0.0;
         result["correct"] = 0.0;
@@ -104,8 +114,8 @@ nlohmann::json AccuracyMetric::aggregate(const std::vector<double>& measurements
         return result;
     }
 
-    double total = static_cast<double>(measurements.size());
-    double correct = std::accumulate(measurements.begin(), measurements.end(), 0.0);
+    double total = static_cast<double>(measured.size());
+    double correct = std::accumulate(measured.begin(), measured.end(), 0.0);
 
     result["accuracy"] = correct / total;
     result["total"] = total;
@@ -334,12 +344,11 @@ double PrecisionRecallMetric::measure(
     (void)input_message;
     (void)output_message;
 
-    if (ctx.is_null() || ctx.empty()) {
-        return 1.0;
-    }
-
+    // Nothing to classify against. This returned 1.0 (#827). `contains` is false
+    // for a null or empty ctx, so one check covers all three cases.
     if (!ctx.contains("true_label") || !ctx.contains("predicted_label")) {
-        return 1.0; // No labels = always correct
+        ++unmeasured_;
+        return std::numeric_limits<double>::quiet_NaN();
     }
 
     bool true_label = to_bool(ctx["true_label"]);
@@ -364,11 +373,14 @@ double PrecisionRecallMetric::measure(
 nlohmann::json PrecisionRecallMetric::aggregate(const std::vector<double>& measurements) {
     // Measurements not used - we maintain confusion matrix internally
     (void)measurements;
-    return stats_.to_json();
+    nlohmann::json result = stats_.to_json();
+    result["unmeasured"] = unmeasured_;
+    return result;
 }
 
 void PrecisionRecallMetric::reset() {
     stats_ = PrecisionRecallStats();
+    unmeasured_ = 0;
 }
 
 } // namespace evaluation

@@ -477,6 +477,66 @@ def test_calculate_sample_size_no_std_dev():
     assert n > 0
 
 
+# Unmeasured cases (#827)
+
+
+class ReplyAgent:
+    """Answers every prompt with the same reply."""
+
+    def __init__(self, reply: str):
+        self.reply = reply
+        self.name = f"reply:{reply}"
+
+    async def process(self, message: Message, session_id=None):
+        return Message(role="assistant", content=self.reply)
+
+
+_MIXED_CASES = [
+    {"input": "What is 6 x 7?", "expected": "42"},
+    {"input": "What is 6 x 7?", "expected": "42"},
+    {"input": "Say anything"},  # no expected: nothing to score accuracy against
+]
+
+
+@pytest.mark.asyncio
+async def test_ab_test_missing_expected_is_unmeasured_not_a_pass():
+    """A case with no expected contributes no accuracy sample and is counted instead.
+
+    It used to default expected to "", which every reply contains, so the case scored
+    1.0 and lifted an always-wrong arm's mean from 0.0 to 1/3.
+    """
+    ab_test = ABTest(
+        name="unmeasured",
+        control_agent=ReplyAgent("the answer is 7"),
+        treatment_agent=ReplyAgent("the answer is 42"),
+        metrics=["accuracy"],
+    )
+
+    result = (await ab_test.run(_MIXED_CASES, shuffle=False))["accuracy"]
+
+    assert result.control_variant.mean == 0.0
+    assert result.treatment_variant.mean == 1.0
+    assert result.control_variant.sample_size == 2
+    assert result.control_variant.unmeasured == 1
+    assert result.to_dict()["treatment"]["unmeasured"] == 1
+
+
+@pytest.mark.asyncio
+async def test_ab_test_latency_is_measured_without_expected():
+    """Only metrics that need expected go unmeasured without it."""
+    ab_test = ABTest(
+        name="latency",
+        control_agent=ReplyAgent("x"),
+        treatment_agent=ReplyAgent("y"),
+        metrics=["latency_ms"],
+    )
+
+    result = (await ab_test.run(_MIXED_CASES, shuffle=False))["latency_ms"]
+
+    assert result.control_variant.sample_size == 3
+    assert result.control_variant.unmeasured == 0
+
+
 # Edge Cases and Error Handling
 
 

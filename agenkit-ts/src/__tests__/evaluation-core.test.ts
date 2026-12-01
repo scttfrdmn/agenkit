@@ -11,7 +11,7 @@ import {
   resultToDict,
   evaluateAgent,
 } from '../evaluation/core';
-import { Metric } from '../evaluation/quality-metrics';
+import { AccuracyMetric, Metric } from '../evaluation/quality-metrics';
 
 // Mock agent for testing
 class MockAgent implements Agent {
@@ -329,5 +329,60 @@ describe('evaluateAgent helper', () => {
 
     expect(result).toBeDefined();
     expect(result.totalTests).toBe(1);
+  });
+});
+
+describe('Unmeasured test cases (#827)', () => {
+  test('a case with no expected is unmeasured, not passed', async () => {
+    // checkTest used to return true for it, so a run whose cases never carried an
+    // expected reported a perfect success rate.
+    const evaluator = new Evaluator(new MockAgent(), []);
+
+    const result = await evaluator.evaluate([{ input: 'a' }, { input: 'b' }]);
+
+    expect(result.passedTests).toBe(0);
+    expect(result.failedTests).toBe(0);
+    expect(result.unmeasuredTests).toBe(2);
+    expect(getSuccessRate(result)).toBe(0.0);
+    expect(resultToDict(result).unmeasuredTests).toBe(2);
+  });
+
+  test('unmeasured cases are excluded from the success rate and the accuracy', async () => {
+    // MockAgent answers "Response: <input>".
+    const evaluator = new Evaluator(new MockAgent(), [new AccuracyMetric()]);
+
+    const result = await evaluator.evaluate([
+      { input: 'q1', expected: 'q1' },
+      { input: 'q2', expected: 'nope' },
+      { input: 'q3' },
+    ]);
+
+    expect(result.passedTests).toBe(1);
+    expect(result.failedTests).toBe(1);
+    expect(result.unmeasuredTests).toBe(1);
+    expect(getSuccessRate(result)).toBe(0.5);
+
+    const accuracy = result.aggregatedMetrics['accuracy'];
+    expect(accuracy.accuracy).toBe(0.5);
+    expect(accuracy.total).toBe(2);
+    expect(accuracy.unmeasured).toBe(1);
+    // Raw measurements hold measured values only, so they stay finite.
+    expect(result.metrics['accuracy']).toEqual([1.0, 0.0]);
+  });
+
+  test('results built without unmeasuredTests still compute a success rate', () => {
+    const result: EvaluationResult = {
+      evaluationId: 'x',
+      agentName: 'x',
+      timestamp: new Date(),
+      metrics: {},
+      aggregatedMetrics: {},
+      totalTests: 4,
+      passedTests: 3,
+      failedTests: 1,
+      metadata: {},
+    };
+
+    expect(getSuccessRate(result)).toBe(0.75);
   });
 });

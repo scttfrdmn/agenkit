@@ -166,8 +166,9 @@ func TestABTestSurvivesAnErroringAgent(t *testing.T) {
 // TestABTestErroringAgentScoresZeroEvenWithNoExpected guards the err check on the
 // accuracy branch specifically. With a non-empty Expected a failed Process is caught
 // anyway, because actual is "" and Validate finds nothing — so dropping the err check
-// would still look correct. An absent Expected matches anything (docs/DEFAULTS.md), so
-// only this case distinguishes "did not answer" from "answered acceptably".
+// would still look correct. With no Expected a successful answer is unmeasured
+// (#827), so only this case distinguishes "did not answer" (a measured 0.0) from
+// "nothing to check".
 func TestABTestErroringAgentScoresZeroEvenWithNoExpected(t *testing.T) {
 	ab := newTest(&cannedAgent{reply: "4"}, &failingAgent{})
 
@@ -176,27 +177,60 @@ func TestABTestErroringAgentScoresZeroEvenWithNoExpected(t *testing.T) {
 		t.Fatalf("Run: %v", err)
 	}
 
-	if mean := results["accuracy"].TreatmentVariant.Mean(); mean != 0.0 {
+	treatment := results["accuracy"].TreatmentVariant
+	if treatment.SampleSize() != 1 || treatment.Unmeasured != 0 {
+		t.Errorf("a failed Process gave %d samples, %d unmeasured; want 1 measured",
+			treatment.SampleSize(), treatment.Unmeasured)
+	}
+	if mean := treatment.Mean(); mean != 0.0 {
 		t.Errorf("a failed Process with no expected scored %v, want 0.0", mean)
 	}
 }
 
-// TestABTestMissingExpectedKeyScoresAsSuccess pins current behaviour rather than
-// endorsing it: an absent Expected counts as a pass, matching Python's A/B site.
-// TypeScript scores it 0.0 for the identical case. Converging the two is #827, which
-// is why this asserts today's answer and points at the issue instead of picking a
-// third one here.
-func TestABTestMissingExpectedKeyScoresAsSuccess(t *testing.T) {
-	agent := &cannedAgent{reply: "whatever"}
-	ab := newTest(agent, agent)
+// TestABTestMissingExpectedIsUnmeasured pins #827 at the A/B site. An absent or nil
+// Expected used to become "", which matches any reply, so the case scored 1.0 and an
+// always-wrong arm's mean rose from 0.0 to 0.5 here. TypeScript scored the same case
+// 0.0. Both now leave it out of the samples and count it.
+func TestABTestMissingExpectedIsUnmeasured(t *testing.T) {
+	ab := newTest(&cannedAgent{reply: "the answer is 7"}, &cannedAgent{reply: "the answer is 42"})
 
-	results, err := ab.Run([]map[string]interface{}{{"input": "q"}}, 0, false)
+	results, err := ab.Run([]map[string]interface{}{
+		{"input": "What is 6 x 7?", "expected": "42"},
+		{"input": "What is 6 x 7?", "expected": "42"},
+		{"input": "say anything"},
+		{"input": "say anything", "expected": nil},
+	}, 0, false)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
 
-	if mean := results["accuracy"].ControlVariant.Mean(); mean != 1.0 {
-		t.Errorf("absent expected scored %v, want 1.0 (see #827)", mean)
+	got := results["accuracy"]
+	for _, v := range []*ABVariant{got.ControlVariant, got.TreatmentVariant} {
+		if v.SampleSize() != 2 || v.Unmeasured != 2 {
+			t.Errorf("%s: %d samples, %d unmeasured; want 2 and 2", v.Name, v.SampleSize(), v.Unmeasured)
+		}
+	}
+	if mean := got.ControlVariant.Mean(); mean != 0.0 {
+		t.Errorf("always-wrong control mean = %v, want 0.0 over the measured cases", mean)
+	}
+	if mean := got.TreatmentVariant.Mean(); mean != 1.0 {
+		t.Errorf("always-right treatment mean = %v, want 1.0", mean)
+	}
+}
+
+// TestABTestLatencyIsMeasuredWithoutExpected checks only metrics that need Expected
+// go unmeasured without it.
+func TestABTestLatencyIsMeasuredWithoutExpected(t *testing.T) {
+	agent := &cannedAgent{reply: "x"}
+	ab := NewABTest("t", agent, agent, []string{"latency_ms"}, SignificanceLevel005, TestTypeTTest)
+
+	results, err := ab.Run([]map[string]interface{}{{"input": "a"}, {"input": "b"}}, 0, false)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+
+	if v := results["latency_ms"].ControlVariant; v.SampleSize() != 2 || v.Unmeasured != 0 {
+		t.Errorf("latency: %d samples, %d unmeasured; want 2 and 0", v.SampleSize(), v.Unmeasured)
 	}
 }
 

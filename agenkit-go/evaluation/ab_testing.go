@@ -66,6 +66,10 @@ type ABVariant struct {
 	Agent    agenkit.Agent
 	Samples  []float64
 	Metadata map[string]interface{}
+	// Unmeasured counts test cases that produced no sample for the metric under
+	// test, e.g. no "expected" for accuracy. They are excluded from Samples, so from
+	// the mean and the significance test, rather than scored (#827).
+	Unmeasured int
 }
 
 // NewABVariant creates a new A/B variant.
@@ -81,6 +85,20 @@ func NewABVariant(name string, agent agenkit.Agent) *ABVariant {
 // AddSample adds a measurement sample.
 func (v *ABVariant) AddSample(value float64) {
 	v.Samples = append(v.Samples, value)
+}
+
+// collectSamples replaces Samples and Unmeasured with metric's values from results.
+// A result with no float64 for the metric, or a NaN one, is unmeasured.
+func (v *ABVariant) collectSamples(results []map[string]interface{}, metric string) {
+	v.Samples = []float64{}
+	v.Unmeasured = 0
+	for _, r := range results {
+		if val, ok := r[metric].(float64); ok && !math.IsNaN(val) {
+			v.AddSample(val)
+		} else {
+			v.Unmeasured++
+		}
+	}
 }
 
 // Mean returns the mean of samples.
@@ -241,20 +259,8 @@ func (t *ABTest) Run(testCases []map[string]interface{}, sampleSize int, shuffle
 
 	// Store samples for each metric
 	for _, metric := range t.Metrics {
-		t.Control.Samples = []float64{}
-		t.Treatment.Samples = []float64{}
-
-		for _, r := range controlResults {
-			if val, ok := r[metric].(float64); ok {
-				t.Control.AddSample(val)
-			}
-		}
-
-		for _, r := range treatmentResults {
-			if val, ok := r[metric].(float64); ok {
-				t.Treatment.AddSample(val)
-			}
-		}
+		t.Control.collectSamples(controlResults, metric)
+		t.Treatment.collectSamples(treatmentResults, metric)
 
 		// Run statistical test
 		result, err := t.runStatisticalTest(metric)
@@ -278,10 +284,12 @@ func (t *ABTest) evaluateVariant(ctx context.Context, variant *ABVariant, testCa
 			input = ""
 		}
 
-		expected, ok := testCase["expected"].(string)
-		if !ok {
-			expected = ""
-		}
+		// A missing or nil expected leaves accuracy unmeasured. It used to become "",
+		// which TestCase.Validate matches against anything, so the case scored 1.0
+		// (#827). So did any non-string expected, which now reaches Validate and is
+		// compared by its %v form, as AccuracyMetric does.
+		expected := testCase["expected"]
+		hasExpected := expected != nil
 
 		// Create message
 		message := agenkit.NewMessage("user", input)
@@ -308,12 +316,16 @@ func (t *ABTest) evaluateVariant(ctx context.Context, variant *ABVariant, testCa
 		// so every multi-byte rune left NUL padding ("ПАРИЖ" -> "П\x00А\x00Р\x00И\x00Ж\x00")
 		// and a Cyrillic or umlauted expected scored 0.0 for *both* arms — which
 		// reports "inconclusive" with nothing to show the scoring never ran (#822).
+		//
+		// A failed Process is a measured 0.0 whether or not there was an expected:
+		// the agent did not answer.
 		accuracy := 0.0
-		if err == nil {
-			tc := &TestCase{Expected: expected}
-			if tc.Validate(actual) {
-				accuracy = 1.0
-			}
+		switch {
+		case err != nil:
+		case !hasExpected:
+			accuracy = math.NaN()
+		case (&TestCase{Expected: expected}).Validate(actual):
+			accuracy = 1.0
 		}
 
 		results = append(results, map[string]interface{}{

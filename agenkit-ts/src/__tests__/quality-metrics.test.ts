@@ -93,7 +93,7 @@ describe('AccuracyMetric', () => {
       expect(score).toBe(0.0);
     });
 
-    it('should return 1.0 when no expected output', async () => {
+    it('should return NaN (unmeasured), not 1.0, when no expected output', async () => {
       const metric = new AccuracyMetric();
       const agent = new MockAgent('anything');
       const input = createMessage('user', 'Question');
@@ -101,7 +101,7 @@ describe('AccuracyMetric', () => {
 
       const score = await metric.measure(agent, input, output);
 
-      expect(score).toBe(1.0);
+      expect(score).toBeNaN();
     });
 
     it('should use custom validator', async () => {
@@ -376,13 +376,60 @@ describe('evaluateAgent', () => {
     expect(result.metrics.latency.total).toBe(10);
   });
 
-  it('should handle test cases without expected output', async () => {
+  it('should report test cases without expected output as unmeasured', async () => {
     const agent = new MockAgent('Answer');
-    const testCases = [{ input: createMessage('user', 'Question') }];
+    const testCases = [
+      { input: createMessage('user', 'Question') },
+      { input: createMessage('user', 'Question'), expected: 'Answer' },
+      { input: createMessage('user', 'Question'), expected: 'Other' },
+    ];
     const metrics = [new AccuracyMetric()];
 
     const result = await evaluateAgent(agent, testCases, metrics);
 
-    expect(result.metrics.accuracy.accuracy).toBe(1.0);
+    // It used to report accuracy 1.0 for the case with nothing to check (#827).
+    expect(result.metrics.accuracy.accuracy).toBe(0.5);
+    expect(result.metrics.accuracy.total).toBe(2);
+    expect(result.metrics.accuracy.unmeasured).toBe(1);
+  });
+});
+
+describe('Unmeasured cases (#827)', () => {
+  const agent = new MockAgent('Answer');
+  const input = createMessage('user', 'What is 2+2?');
+  const output = createMessage('assistant', 'The answer is 4');
+
+  it('AccuracyMetric scores a missing expected as NaN, not 1.0', async () => {
+    const metric = new AccuracyMetric();
+
+    expect(await metric.measure(agent, input, output, {})).toBeNaN();
+    expect(await metric.measure(agent, input, output)).toBeNaN();
+    expect(await metric.measure(agent, input, output, { expected: undefined })).toBeNaN();
+    expect(await metric.measure(agent, input, output, { expected: null })).toBeNaN();
+    // Present but falsy is still measured: an empty fragment matches anything.
+    expect(await metric.measure(agent, input, output, { expected: '' })).toBe(1.0);
+  });
+
+  it('AccuracyMetric.aggregate excludes and counts unmeasured entries', () => {
+    const stats = new AccuracyMetric().aggregate([1.0, NaN, 0.0, NaN, 1.0]);
+
+    expect(stats.accuracy).toBeCloseTo(2 / 3, 10);
+    expect(stats.total).toBe(3);
+    expect(stats.correct).toBe(2);
+    expect(stats.incorrect).toBe(1);
+    expect(stats.unmeasured).toBe(2);
+  });
+
+  it('AccuracyMetric.aggregate with nothing measured', () => {
+    const metric = new AccuracyMetric();
+
+    expect(metric.aggregate([NaN, NaN])).toEqual({
+      accuracy: 0.0,
+      total: 0,
+      correct: 0,
+      incorrect: 0,
+      unmeasured: 2,
+    });
+    expect(metric.aggregate([]).unmeasured).toBe(0);
   });
 });

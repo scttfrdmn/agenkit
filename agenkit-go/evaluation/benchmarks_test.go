@@ -2,6 +2,7 @@ package evaluation
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -135,7 +136,8 @@ func TestTestCaseValidateEmptyExpectedMatchesAnything(t *testing.T) {
 }
 
 // TestTestCaseValidateNilExpectedPasses covers the case where nothing was asked
-// for, matching Python's _check_test and TypeScript's checkTest.
+// for. Validate itself still says true; Evaluator's checkTest no longer asks it and
+// counts the case as unmeasured instead (#827).
 func TestTestCaseValidateNilExpectedPasses(t *testing.T) {
 	tc := &TestCase{Input: "no expectation"}
 
@@ -241,5 +243,67 @@ func TestBenchmarkExpectedValuesAreFragments(t *testing.T) {
 		if !tc.Validate(embedded) {
 			t.Errorf("expected %q should be found in %q", expected, embedded)
 		}
+	}
+}
+
+// TestEvaluatorCountsMissingExpectedAsUnmeasured pins #827 at the runner. A case with
+// no "expected" (or a nil one) used to count as passed, so an evaluation whose cases
+// never carried an expectation reported SuccessRate() == 1.0. It is now neither passed
+// nor failed, and SuccessRate covers the measured cases only.
+func TestEvaluatorCountsMissingExpectedAsUnmeasured(t *testing.T) {
+	agent := &echoAgent{response: "Paris"}
+	evaluator := NewEvaluator(agent, []Metric{NewAccuracyMetric(nil, false)}, "")
+
+	result, err := evaluator.Evaluate([]map[string]interface{}{
+		{"input": "capital?", "expected": "Paris"},
+		{"input": "capital?", "expected": "Lyon"},
+		{"input": "say anything"},
+		{"input": "say anything", "expected": nil},
+	}, "")
+	if err != nil {
+		t.Fatalf("Evaluate returned error: %v", err)
+	}
+
+	if result.PassedTests != 1 || result.FailedTests != 1 || result.UnmeasuredTests != 2 {
+		t.Errorf("passed=%d failed=%d unmeasured=%d, want 1/1/2",
+			result.PassedTests, result.FailedTests, result.UnmeasuredTests)
+	}
+	if got := result.SuccessRate(); got != 0.5 {
+		t.Errorf("SuccessRate() = %v, want 0.5 over the two measured cases", got)
+	}
+	if got := result.ToDict()["unmeasured_tests"]; got != 2 {
+		t.Errorf(`ToDict()["unmeasured_tests"] = %v, want 2`, got)
+	}
+
+	accuracy := result.AggregatedMetrics["accuracy"]
+	if accuracy["accuracy"] != 0.5 || accuracy["total"] != 2 || accuracy["unmeasured"] != 2 {
+		t.Errorf("accuracy aggregate = %v, want accuracy 0.5, total 2, unmeasured 2", accuracy)
+	}
+	// Raw measurements hold measured values only, so they stay JSON-encodable.
+	if raw := result.Metrics["accuracy"]; len(raw) != 2 {
+		t.Errorf("raw accuracy measurements = %v, want the two measured values", raw)
+	}
+	if _, err := json.Marshal(result.ToDict()); err != nil {
+		t.Errorf("json.Marshal(ToDict()) = %v; a NaN must not leak into the result", err)
+	}
+}
+
+// TestEvaluatorAllUnmeasuredIsNotAPerfectScore is the issue's headline case: nothing
+// populated "expected", and the run must not read as a success.
+func TestEvaluatorAllUnmeasuredIsNotAPerfectScore(t *testing.T) {
+	evaluator := NewEvaluator(&echoAgent{response: "anything"}, nil, "")
+
+	result, err := evaluator.Evaluate([]map[string]interface{}{
+		{"input": "a"}, {"input": "b"},
+	}, "")
+	if err != nil {
+		t.Fatalf("Evaluate returned error: %v", err)
+	}
+
+	if result.PassedTests != 0 || result.UnmeasuredTests != 2 {
+		t.Errorf("passed=%d unmeasured=%d, want 0/2", result.PassedTests, result.UnmeasuredTests)
+	}
+	if got := result.SuccessRate(); got != 0.0 {
+		t.Errorf("SuccessRate() = %v, want 0.0 with nothing measured", got)
 	}
 }

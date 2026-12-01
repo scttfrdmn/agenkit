@@ -242,6 +242,11 @@ add_executable(test_benchmarks unit/test_benchmarks.cpp)
 target_link_libraries(test_benchmarks agenkit gtest_main)
 add_test(NAME benchmarks_tests COMMAND test_benchmarks)
 
+# Evaluation tests - Quality metrics (unmeasured cases, #827)
+add_executable(test_quality_metrics unit/test_quality_metrics.cpp)
+target_link_libraries(test_quality_metrics agenkit gtest_main)
+add_test(NAME quality_metrics_tests COMMAND test_quality_metrics)
+
 # Evaluation tests - TestCase ODR regression (#831)
 #
 # Deliberately three translation units: one including only ab_testing.hpp, one including

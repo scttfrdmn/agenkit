@@ -409,3 +409,40 @@ describe('ABTest', () => {
     });
   });
 });
+
+describe('Unmeasured A/B cases (#827)', () => {
+  it('excludes a case with no expected from the accuracy samples and counts it', async () => {
+    // It used to short-circuit to 0.0, dragging an always-right arm's mean down.
+    const test = new ABTest({
+      name: 'unmeasured',
+      controlAgent: new MockAgent('control', 'the answer is 7'),
+      treatmentAgent: new MockAgent('treatment', 'the answer is 42'),
+    });
+
+    const results = await test.run(
+      [
+        { input: 'What is 6 x 7?', expected: '42' },
+        { input: 'What is 6 x 7?', expected: '42' },
+        { input: 'Say anything' },
+      ],
+      { shuffle: false }
+    );
+
+    const { controlVariant, treatmentVariant } = results.accuracy;
+    expect(treatmentVariant.mean).toBe(1.0);
+    expect(controlVariant.mean).toBe(0.0);
+    expect(treatmentVariant.sampleSize).toBe(2);
+    expect(treatmentVariant.unmeasured).toBe(1);
+    expect(controlVariant.unmeasured).toBe(1);
+  });
+
+  it('scores an empty-string expected, which matches anything, as 1.0', async () => {
+    const agent = new MockAgent('a', 'whatever');
+    const test = new ABTest({ name: 'empty', controlAgent: agent, treatmentAgent: agent });
+
+    const results = await test.run([{ input: 'q', expected: '' }], { shuffle: false });
+
+    expect(results.accuracy.controlVariant.mean).toBe(1.0);
+    expect(results.accuracy.controlVariant.unmeasured).toBe(0);
+  });
+});

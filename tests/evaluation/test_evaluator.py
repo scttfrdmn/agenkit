@@ -166,7 +166,11 @@ async def test_evaluator_callable_expected():
 
 @pytest.mark.asyncio
 async def test_evaluator_no_expected():
-    """Test evaluator with test cases that have no expected output."""
+    """A case with no expected output is unmeasured, not passed.
+
+    It used to count as a pass, so an evaluation whose cases never carried
+    ``expected`` reported a perfect success rate (#827).
+    """
     agent = MockAgent(responses=["Response"])
     evaluator = Evaluator(agent)
 
@@ -174,5 +178,49 @@ async def test_evaluator_no_expected():
 
     result = await evaluator.evaluate(test_cases)
 
-    # Should pass since no expected output to compare
+    assert result.passed_tests == 0
+    assert result.failed_tests == 0
+    assert result.unmeasured_tests == 1
+    assert result.success_rate == 0.0
+    assert result.to_dict()["unmeasured_tests"] == 1
+
+
+@pytest.mark.asyncio
+async def test_evaluator_excludes_unmeasured_from_success_rate_and_accuracy():
+    """Measured cases set the rate; unmeasured ones are counted beside it."""
+    agent = MockAgent(responses=["Paris", "London", "Anything", "Anything"])
+    evaluator = Evaluator(agent, metrics=[AccuracyMetric()])
+
+    test_cases = [
+        {"input": "Capital of France?", "expected": "Paris"},  # passes
+        {"input": "Capital of France?", "expected": "Paris"},  # fails
+        {"input": "Say anything"},  # unmeasured: no expected key
+        {"input": "Say anything", "expected": None},  # unmeasured: expected is None
+    ]
+
+    result = await evaluator.evaluate(test_cases)
+
+    assert result.total_tests == 4
     assert result.passed_tests == 1
+    assert result.failed_tests == 1
+    assert result.unmeasured_tests == 2
+    assert result.success_rate == 0.5
+
+    accuracy = result.aggregated_metrics["accuracy"]
+    assert accuracy["accuracy"] == 0.5
+    assert accuracy["total"] == 2.0
+    assert accuracy["unmeasured"] == 2.0
+    # Raw measurements hold measured values only, so they stay finite.
+    assert result.metrics["accuracy"] == [1.0, 0.0]
+
+
+@pytest.mark.asyncio
+async def test_evaluator_non_string_expected_is_compared_not_passed():
+    """A non-string, non-callable expected used to pass unconditionally."""
+    agent = MockAgent(responses=["The answer is 5"])
+    evaluator = Evaluator(agent)
+
+    result = await evaluator.evaluate([{"input": "What is 2+2?", "expected": 4}])
+
+    assert result.passed_tests == 0
+    assert result.failed_tests == 1

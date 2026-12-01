@@ -16,6 +16,7 @@ package evaluation
 import (
 	"context"
 	"fmt"
+	"math"
 	"sort"
 	"time"
 
@@ -44,7 +45,9 @@ type Metric interface {
 	//   ctx: Additional context (session history, etc.)
 	//
 	// Returns:
-	//   Metric value (typically 0.0 to 1.0)
+	//   Metric value (typically 0.0 to 1.0), or NaN when there was nothing to
+	//   measure (e.g. no "expected" for an accuracy metric). Aggregate should
+	//   exclude NaN entries and count them as "unmeasured" rather than score them.
 	Measure(agent agenkit.Agent, inputMessage, outputMessage *agenkit.Message, ctx map[string]interface{}) (float64, error)
 
 	// Aggregate aggregates multiple measurements.
@@ -87,17 +90,24 @@ type EvaluationResult struct {
 	TotalTests  int
 	PassedTests int
 	FailedTests int
+	// UnmeasuredTests counts cases with no "expected" to check against. They are
+	// neither passed nor failed, and SuccessRate excludes them (#827).
+	UnmeasuredTests int
 
 	// Additional metadata
 	Metadata map[string]interface{}
 }
 
-// SuccessRate calculates test success rate.
+// SuccessRate calculates test success rate over the measured tests.
+//
+// Unmeasured tests (no "expected") are excluded rather than counted as passes, so a
+// run in which nothing was measured reports 0.0, with UnmeasuredTests saying why.
 func (r *EvaluationResult) SuccessRate() float64 {
-	if r.TotalTests == 0 {
+	measured := r.TotalTests - r.UnmeasuredTests
+	if measured <= 0 {
 		return 0.0
 	}
-	return float64(r.PassedTests) / float64(r.TotalTests)
+	return float64(r.PassedTests) / float64(measured)
 }
 
 // ToDict converts result to dictionary.
@@ -111,6 +121,7 @@ func (r *EvaluationResult) ToDict() map[string]interface{} {
 		"total_tests":        r.TotalTests,
 		"passed_tests":       r.PassedTests,
 		"failed_tests":       r.FailedTests,
+		"unmeasured_tests":   r.UnmeasuredTests,
 		"success_rate":       r.SuccessRate(),
 		"metadata":           r.Metadata,
 	}
@@ -215,6 +226,11 @@ func (e *Evaluator) Evaluate(testCases []map[string]interface{}, evaluationID st
 		Metadata:          make(map[string]interface{}),
 	}
 
+	// Every measurement, NaN (unmeasured) included, so each metric's Aggregate can
+	// count what it excluded. result.Metrics keeps measured values only, so it stays
+	// finite: encoding/json refuses to marshal a NaN.
+	allMeasurements := make(map[string][]float64)
+
 	// Run tests and collect metrics
 	for _, testCase := range testCases {
 		// Extract input
@@ -254,10 +270,12 @@ func (e *Evaluator) Evaluate(testCases []map[string]interface{}, evaluationID st
 		}
 
 		// Check test
-		testPassed := e.checkTest(outputMsg, testCase)
-		if testPassed {
+		switch passed, measured := e.checkTest(outputMsg, testCase); {
+		case !measured:
+			result.UnmeasuredTests++
+		case passed:
 			result.PassedTests++
-		} else {
+		default:
 			result.FailedTests++
 		}
 
@@ -274,16 +292,19 @@ func (e *Evaluator) Evaluate(testCases []map[string]interface{}, evaluationID st
 				continue
 			}
 
+			allMeasurements[metric.Name()] = append(allMeasurements[metric.Name()], value)
 			if result.Metrics[metric.Name()] == nil {
 				result.Metrics[metric.Name()] = []float64{}
 			}
-			result.Metrics[metric.Name()] = append(result.Metrics[metric.Name()], value)
+			if !math.IsNaN(value) {
+				result.Metrics[metric.Name()] = append(result.Metrics[metric.Name()], value)
+			}
 		}
 	}
 
 	// Aggregate metrics
 	for _, metric := range e.metrics {
-		if measurements, ok := result.Metrics[metric.Name()]; ok {
+		if measurements, ok := allMeasurements[metric.Name()]; ok {
 			result.AggregatedMetrics[metric.Name()] = metric.Aggregate(measurements)
 		}
 	}
@@ -321,15 +342,19 @@ func (e *Evaluator) Evaluate(testCases []map[string]interface{}, evaluationID st
 //
 // Returns:
 //
-//	True if test passed
-func (e *Evaluator) checkTest(output *agenkit.Message, testCase map[string]interface{}) bool {
-	expected, ok := testCase["expected"]
-	if !ok {
-		return true
+//	passed: whether the output satisfies expected
+//	measured: false when there was no expected (absent or nil) to check against.
+//	Such a case used to count as passed, so a run that never set expected scored
+//	SuccessRate() == 1.0 (#827). TestCase.Validate still returns true for a nil
+//	Expected; this runner just does not ask it.
+func (e *Evaluator) checkTest(output *agenkit.Message, testCase map[string]interface{}) (passed, measured bool) {
+	expected := testCase["expected"]
+	if expected == nil {
+		return false, false
 	}
 
 	tc := &TestCase{Expected: expected}
-	return tc.Validate(output.ContentString())
+	return tc.Validate(output.ContentString()), true
 }
 
 // EvaluateSingle evaluates single interaction.

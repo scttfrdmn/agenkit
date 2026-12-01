@@ -10,9 +10,14 @@ Agenkit has comprehensive test coverage for all LLM adapters with both unit test
 # Run all tests (unit tests only, no API keys needed)
 pytest tests/adapters/llm/ -m "not integration"
 
-# Run all tests including integration tests (requires API keys)
-pytest tests/adapters/llm/
+# Run the live integration tests too (real APIs, real credits; opt-in)
+AGENKIT_LIVE_TESTS=1 pytest tests/adapters/llm/
 ```
+
+Live provider tests never run unless `AGENKIT_LIVE_TESTS=1` is set, even when
+keys are in your environment or `.env`. Without it, `tests/conftest.py` blanks
+the provider key variables, so a plain `make test` makes no paid API calls
+(#1189).
 
 ## Test Types
 
@@ -30,10 +35,10 @@ pytest tests/adapters/llm/ -m "not integration"
 - Test with real Anthropic, OpenAI, Gemini, Bedrock, Ollama, LiteLLM APIs
 - Require API keys
 - Run in ~20 seconds
-- Automatically skip if API keys not present
+- Skip unless `AGENKIT_LIVE_TESTS=1` is set, and skip if API keys are not present
 
 ```bash
-pytest tests/adapters/llm/ -m "integration"
+AGENKIT_LIVE_TESTS=1 pytest tests/adapters/llm/ -m "integration"
 ```
 
 ## API Key Setup

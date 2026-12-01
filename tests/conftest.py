@@ -10,9 +10,23 @@ This module provides:
 
 import asyncio
 import gc
+import os
 import time
 
 import pytest
+
+# Live provider tests are opt-in (#1189). Without AGENKIT_LIVE_TESTS=1, provider
+# keys are blanked before any test module is imported. They are blanked rather
+# than deleted because python-dotenv never overrides a variable that already
+# exists, so a later implicit .env load (litellm calls load_dotenv() on import)
+# can't arm them, and a plain `make test` never spends real credits.
+LIVE_TESTS = os.environ.get("AGENKIT_LIVE_TESTS") == "1"
+_PROVIDER_KEY_VARS = ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY")
+if not LIVE_TESTS:
+    for _var in _PROVIDER_KEY_VARS:
+        os.environ[_var] = ""
+    # litellm only loads .env in its default "DEV" mode.
+    os.environ.setdefault("LITELLM_MODE", "PRODUCTION")
 
 
 # Automatic retry for flaky tests

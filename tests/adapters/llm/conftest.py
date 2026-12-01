@@ -8,15 +8,27 @@ import pytest
 
 from agenkit.interfaces import Message
 
-# Load .env file for integration tests
-try:
-    from dotenv import load_dotenv
+# Live integration tests are opt-in (#1189): they call real provider APIs and
+# spend real credits, so they run only with AGENKIT_LIVE_TESTS=1. Only then is
+# the checkout's .env loaded (override=True, because tests/conftest.py blanks
+# the provider keys for non-live runs).
+LIVE_TESTS = os.environ.get("AGENKIT_LIVE_TESTS") == "1"
+_LIVE_SKIP_REASON = "live provider test; set AGENKIT_LIVE_TESTS=1 to run it"
 
-    env_path = Path(__file__).parent.parent.parent.parent / ".env"
-    if env_path.exists():
-        load_dotenv(env_path)
-except ImportError:
-    pass  # python-dotenv not installed, use system env vars
+if LIVE_TESTS:
+    try:
+        from dotenv import load_dotenv
+
+        env_path = Path(__file__).parent.parent.parent.parent / ".env"
+        if env_path.exists():
+            load_dotenv(env_path, override=True)
+    except ImportError:
+        pass  # python-dotenv not installed, use system env vars
+
+
+def _require_live() -> None:
+    if not LIVE_TESTS:
+        pytest.skip(_LIVE_SKIP_REASON)
 
 
 @pytest.fixture
@@ -44,6 +56,7 @@ def expected_response_content():
 @pytest.fixture
 def anthropic_api_key():
     """Get Anthropic API key from environment, skip if not present."""
+    _require_live()
     api_key = os.getenv("ANTHROPIC_API_KEY")
     if not api_key:
         pytest.skip("ANTHROPIC_API_KEY not set")
@@ -53,6 +66,7 @@ def anthropic_api_key():
 @pytest.fixture
 def openai_api_key():
     """Get OpenAI API key from environment, skip if not present."""
+    _require_live()
     api_key = os.getenv("OPENAI_API_KEY")
     if not api_key:
         pytest.skip("OPENAI_API_KEY not set")
@@ -62,6 +76,7 @@ def openai_api_key():
 @pytest.fixture
 def gemini_api_key():
     """Get Gemini API key from environment, skip if not present."""
+    _require_live()
     api_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
     if not api_key:
         pytest.skip("GEMINI_API_KEY or GOOGLE_API_KEY not set")
@@ -81,12 +96,14 @@ def aws_profile():
     silence on this fixture as a signal that Bedrock connectivity was
     actually exercised (#893).
     """
+    _require_live()
     profile = os.getenv("AWS_PROFILE", "aws")
-    # Check if AWS is configured
+    # Check if AWS is configured. (This used to test the path string itself,
+    # which is always truthy, so these tests never skipped -- #1189.)
     has_creds = bool(
         os.getenv("AWS_ACCESS_KEY_ID")
         or os.getenv("AWS_PROFILE")
-        or (os.path.expanduser("~/.aws/credentials"))
+        or os.path.exists(os.path.expanduser("~/.aws/credentials"))
     )
     if not has_creds:
         pytest.skip("AWS credentials not configured")

@@ -219,7 +219,7 @@ def test_unwrap():
 @pytest.mark.asyncio
 async def test_anthropic_integration(anthropic_api_key, simple_test_message):
     """Integration test with real Anthropic API."""
-    llm = AnthropicLLM(api_key=anthropic_api_key, model="claude-3-haiku-20240307")
+    llm = AnthropicLLM(api_key=anthropic_api_key, model="claude-haiku-5-5")
 
     response = await llm.complete(simple_test_message, max_tokens=50)
 
@@ -234,7 +234,7 @@ async def test_anthropic_integration(anthropic_api_key, simple_test_message):
 @pytest.mark.asyncio
 async def test_anthropic_streaming_integration(anthropic_api_key, simple_test_message):
     """Integration test for streaming with real Anthropic API."""
-    llm = AnthropicLLM(api_key=anthropic_api_key, model="claude-3-haiku-20240307")
+    llm = AnthropicLLM(api_key=anthropic_api_key, model="claude-haiku-5-5")
 
     chunks = []
     async for chunk in llm.stream(simple_test_message, max_tokens=50):
@@ -252,7 +252,7 @@ async def test_anthropic_streaming_integration(anthropic_api_key, simple_test_me
 @pytest.mark.asyncio
 async def test_anthropic_with_system_message(anthropic_api_key, test_messages):
     """Test that system messages are handled correctly."""
-    llm = AnthropicLLM(api_key=anthropic_api_key, model="claude-3-haiku-20240307")
+    llm = AnthropicLLM(api_key=anthropic_api_key, model="claude-haiku-5-5")
 
     response = await llm.complete(test_messages, max_tokens=50)
 

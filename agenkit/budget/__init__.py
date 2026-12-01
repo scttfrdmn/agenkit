@@ -5,7 +5,7 @@ This package provides tools for tracking LLM costs and enforcing budgets,
 essential for managing expenses in long-running autonomous agents.
 
 Classes:
-    ModelPricing: Pricing data for LLM models (November 2025 rates)
+    ModelPricing: Pricing data for LLM models (Claude list prices as of 2026-11-30)
     Cost: Single cost record dataclass
     CostTracker: Track costs per session, agent, and globally
     BudgetLimiter: Middleware for enforcing cost budgets
@@ -39,8 +39,8 @@ Example:
     >>> budget = await allocator.allocate(messages, complexity="complex")
 """
 
-from .limiter import BudgetExceededError, BudgetLimiter, BudgetWarning
-from .models import ModelPricing
+from .limiter import BudgetExceededError, BudgetLimiter, BudgetWarning, UnknownModelError
+from .models import ModelPricing, ModelRates, normalize_model_id
 from .optimizer import (
     ComplexityDetector,
     HeuristicComplexityDetector,
@@ -69,10 +69,13 @@ __all__ = [
     "ModelOptimizer",
     # Pricing
     "ModelPricing",
+    "ModelRates",
     "Storage",
     "ThinkingBudget",
     # Extended Thinking
     "ThinkingBudgetAllocator",
     "ThinkingMode",
     "ThinkingModeDetector",
+    "UnknownModelError",
+    "normalize_model_id",
 ]

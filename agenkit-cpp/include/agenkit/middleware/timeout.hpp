@@ -166,6 +166,16 @@ struct TimeoutMetrics {
 };
 
 /// Timeout middleware - wraps an agent with timeout logic
+///
+/// process() runs the wrapped agent's process() on a detached worker thread
+/// and returns when the result arrives or the deadline passes, whichever is
+/// first. A timed-out call returns TimeoutError at the deadline and abandons
+/// the work. The work keeps running in the background, holding its own
+/// reference to the wrapped agent and its own copy of the message, so this
+/// middleware can be destroyed while the work is still in flight. The work
+/// cannot be cancelled. Its result, or any exception it throws, is
+/// discarded. A later call can run while abandoned work is still in flight,
+/// so the wrapped agent must tolerate concurrent process() calls.
 class TimeoutMiddleware : public core::Agent {
 public:
     /// Create timeout middleware

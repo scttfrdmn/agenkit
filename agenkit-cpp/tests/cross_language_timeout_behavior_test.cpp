@@ -173,11 +173,9 @@ TEST_F(CrossLanguageTimeoutTest, TimeoutExceeded) {
     auto error_msg = result.unwrap_err().message();
     EXPECT_NE(error_msg.find(expected["error_message_contains"].get<std::string>()), std::string::npos);
 
-    // C++ std::future destructor blocks until async task completes
-    // So timing includes the full agent execution time, not just timeout
-    // Accept wider tolerance: timeout + agent delay
+    // The call returns at the deadline; the 500ms of work is abandoned (#760)
     EXPECT_GE(elapsed, expected["min_elapsed_ms"].get<int64_t>());
-    EXPECT_LE(elapsed, test_case["scenario"]["agent_delay_ms"].get<int64_t>() + 100);
+    EXPECT_LE(elapsed, expected["max_elapsed_ms"].get<int64_t>());
 }
 
 TEST_F(CrossLanguageTimeoutTest, ExactlyAtLimit) {
@@ -300,9 +298,9 @@ TEST_F(CrossLanguageTimeoutTest, VeryShortTimeout) {
     EXPECT_FALSE(expected["successful"].get<bool>());
     EXPECT_TRUE(expected["timed_out"].get<bool>());
 
-    // C++ std::future destructor blocks - accept full agent delay time
+    // The call returns at the deadline, not after the 50ms of work (#760)
     EXPECT_GE(elapsed, expected["min_elapsed_ms"].get<int64_t>());
-    EXPECT_LE(elapsed, test_case["scenario"]["agent_delay_ms"].get<int64_t>() + 50);
+    EXPECT_LE(elapsed, expected["max_elapsed_ms"].get<int64_t>());
 }
 
 TEST_F(CrossLanguageTimeoutTest, MetricsTracking) {

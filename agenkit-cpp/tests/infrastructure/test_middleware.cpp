@@ -7,9 +7,12 @@
 #include "agenkit/middleware/middleware.hpp"
 #include "agenkit/core/agent.hpp"
 #include "agenkit/core/message.hpp"
-#include <thread>
+#include <atomic>
 #include <chrono>
+#include <future>
 #include <random>
+#include <stdexcept>
+#include <thread>
 
 using namespace agenkit;
 using namespace agenkit::middleware;
@@ -270,6 +273,95 @@ TEST(TimeoutMiddlewareTest, MultipleRequests) {
     auto metrics = timeout_agent->metrics().snapshot();
     EXPECT_EQ(metrics.total_requests, 5);
     EXPECT_EQ(metrics.timed_out_requests, 0);
+}
+
+/// Blocks inside process() itself, as the HTTP adapters do, and reports from
+/// its destructor whether its work had finished
+class BlockingAgent : public Agent {
+public:
+    BlockingAgent(std::chrono::milliseconds delay, std::promise<bool> destroyed)
+        : delay_(delay), destroyed_(std::move(destroyed)) {}
+
+    ~BlockingAgent() override { destroyed_.set_value(finished_.load()); }
+
+    std::string name() const override { return "blocking_agent"; }
+
+    std::future<Result<Message, AgentError>> process(Message message) override {
+        std::this_thread::sleep_for(delay_);
+        finished_ = true;
+        return make_ready_future(Result<Message, AgentError>::ok(
+            Message::with_text("assistant", "Processed: " + message.content_as_str())));
+    }
+
+private:
+    std::chrono::milliseconds delay_;
+    std::promise<bool> destroyed_;
+    std::atomic<bool> finished_{false};
+};
+
+// #760: a timed-out call returns at the deadline instead of when the wrapped
+// work finishes, even when the agent blocks before returning its future. The
+// abandoned work keeps the agent alive until it completes, after every
+// reference the caller held is gone.
+TEST(TimeoutMiddlewareTest, TimedOutCallReturnsAtDeadlineAndAbandonsWork) {
+    std::promise<bool> destroyed;
+    auto destroyed_future = destroyed.get_future();
+    auto agent = std::make_shared<BlockingAgent>(std::chrono::milliseconds(300),
+                                                 std::move(destroyed));
+
+    auto config = TimeoutConfig::builder()
+        .default_timeout(std::chrono::milliseconds(50))
+        .build();
+    auto timeout_agent = std::make_shared<TimeoutMiddleware>(agent, config);
+
+    auto start = std::chrono::steady_clock::now();
+    auto result = timeout_agent->process(Message::with_text("user", "test")).get();
+    auto elapsed = std::chrono::steady_clock::now() - start;
+
+    ASSERT_TRUE(result.is_err());
+    EXPECT_EQ(result.unwrap_err().type(), AgentErrorType::Timeout);
+    EXPECT_LT(elapsed, std::chrono::milliseconds(200)) << "waited for the abandoned work";
+    EXPECT_EQ(timeout_agent->metrics().snapshot().timed_out_requests, 1);
+
+    // The worker, not the caller, owns the agent and the message now.
+    timeout_agent.reset();
+    agent.reset();
+    ASSERT_EQ(destroyed_future.wait_for(std::chrono::seconds(5)), std::future_status::ready)
+        << "the abandoned work never released the agent";
+    EXPECT_TRUE(destroyed_future.get()) << "the agent was destroyed before its work finished";
+}
+
+TEST(TimeoutMiddlewareTest, BlockingAgentWithinDeadlineSucceeds) {
+    std::promise<bool> destroyed;
+    auto agent = std::make_shared<BlockingAgent>(std::chrono::milliseconds(10),
+                                                 std::move(destroyed));
+    auto config = TimeoutConfig::builder()
+        .default_timeout(std::chrono::milliseconds(1000))
+        .build();
+    TimeoutMiddleware timeout_agent(agent, config);
+
+    auto result = timeout_agent.process(Message::with_text("user", "test")).get();
+
+    ASSERT_TRUE(result.is_ok());
+    EXPECT_EQ(result.unwrap().content_as_str(), "Processed: test");
+    EXPECT_EQ(timeout_agent.metrics().snapshot().successful_requests, 1);
+}
+
+TEST(TimeoutMiddlewareTest, InnerExceptionWithinDeadlinePropagates) {
+    class ThrowingAgent : public Agent {
+    public:
+        std::string name() const override { return "throwing_agent"; }
+        std::future<Result<Message, AgentError>> process(Message /*message*/) override {
+            throw std::runtime_error("boom");
+        }
+    };
+    TimeoutMiddleware timeout_agent(std::make_shared<ThrowingAgent>(),
+                                    TimeoutConfig::builder()
+                                        .default_timeout(std::chrono::milliseconds(1000))
+                                        .build());
+
+    EXPECT_THROW((void)timeout_agent.process(Message::with_text("user", "test")).get(),
+                 std::runtime_error);
 }
 
 // ============================================================================

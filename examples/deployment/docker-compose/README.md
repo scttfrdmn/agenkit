@@ -171,6 +171,12 @@ environment:
   - DATABASE_URL=postgresql://...
 ```
 
+The Go service source is `go/cmd/agent/main.go`. It serves `GET /health` and
+`POST /agent` on port 8000 and Prometheus metrics on `PROMETHEUS_PORT` (8002). Its
+agent is an echo stand-in, so the stack starts without API keys: replace `newAgent`
+with your own. The image builds from the repository root, because `go/go.mod`
+replaces `agenkit-go` with the in-repo copy.
+
 ### Resource Limits
 
 Adjust in `docker-compose.yml`:

@@ -25,8 +25,8 @@ import { CostTracker } from './tracker';
 
 /**
  * How {@link BudgetLimiter} prices a response from a model with no known price
- * (a free system's response, such as Ollama's, costs $0 and never reaches it;
- * see `isFree`):
+ * (a free system's response, such as Ollama's, costs $0 unless you set rates
+ * for its model, and never reaches this policy; see `isFree`):
  * - 'error': record the usage at the highest known rates
  *   (`ModelPricing.maxRates()`), then throw {@link UnknownModelError}.
  *   Default when onBudgetExceeded is 'error'.
@@ -147,10 +147,19 @@ export class BudgetWarning {
  * so both `prompt_tokens`/`completion_tokens` and `input_tokens`/`output_tokens`
  * are understood, nested under `usage` or flat), priced for
  * `response.metadata.model` including prompt-cache reads and writes. A
- * response without usage metadata records nothing. A response from a free
- * system (`gen_ai_system` metadata `ollama`, or a LiteLLM `ollama/` model ID;
- * see `isFree`) records its tokens at $0 and never throws
- * {@link UnknownModelError} (#1148).
+ * response without usage metadata records nothing.
+ *
+ * Rates are chosen in this order (#1148):
+ * 1. rates you set for the model (`tracker.pricing.setRates()` or
+ *    `ModelPricing.updatePricing()`; see `ModelPricing.explicitRates`);
+ * 2. $0 for a free system: `gen_ai_system` metadata `ollama`, or a LiteLLM
+ *    `ollama/` or `ollama_chat/` model ID (see `isFree`). Its tokens are still
+ *    recorded and it never throws {@link UnknownModelError};
+ * 3. the built-in price table;
+ * 4. the unknownModelPolicy.
+ *
+ * So a paid, hosted Ollama-compatible endpoint is charged once you price its
+ * model.
  *
  * **Behaviour change (#1131):** the limiter used to record nothing, so a
  * caller had to call `tracker.recordCost()` by hand for budgets to move. It now
@@ -238,9 +247,9 @@ export class BudgetLimiter implements Agent {
   /**
    * Record the cost of a response's token usage.
    *
-   * The model ID is `response.metadata.model`, else "unknown". A free system's
-   * response costs $0; any other model with no known price is handled by the
-   * unknownModelPolicy.
+   * The model ID is `response.metadata.model`, else "unknown". Rates you set
+   * win, then a free system costs $0, then the built-in table; any other model
+   * is handled by the unknownModelPolicy (see the class description).
    *
    * @throws UnknownModelError after recording, when the policy is 'error' and
    *   the model has no known price
@@ -267,9 +276,8 @@ export class BudgetLimiter implements Agent {
     const pricing = this.tracker.pricing;
     const policy = this.unknownModelPolicy;
     const system = meta[METADATA_KEY_GEN_AI_SYSTEM];
-    let rates = isFree(model, typeof system === 'string' ? system : undefined)
-      ? FREE_RATES
-      : pricing.rates(model);
+    const free = isFree(model, typeof system === 'string' ? system : undefined);
+    let rates = pricing.explicitRates(model) ?? (free ? FREE_RATES : pricing.rates(model));
     const known = rates !== undefined;
     if (!rates) {
       metadata['unknown_model_policy'] = policy;

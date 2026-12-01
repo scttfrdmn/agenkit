@@ -133,8 +133,9 @@ const DEFAULT_KEY = 'default';
  *
  * A response is free when its `gen_ai_system` metadata
  * (`METADATA_KEY_GEN_AI_SYSTEM`) is one of these, compared case-insensitively,
- * or when its model ID starts with one of {@link FREE_MODEL_PREFIXES}. #1152
- * will generate this list from specs/pricing.json.
+ * or when its model ID starts with one of {@link FREE_MODEL_PREFIXES}. Rates
+ * the user sets for a model still win (see {@link ModelPricing.explicitRates}).
+ * #1152 will generate this list from specs/pricing.json.
  */
 export const FREE_SYSTEMS: ReadonlySet<string> = new Set(['ollama']);
 
@@ -233,6 +234,9 @@ export class ModelPricing {
     [DEFAULT_KEY, { input: 0.01, output: 0.01 }],
   ]);
 
+  // Shared-table keys written by updatePricing() rather than the list above.
+  private static readonly UPDATED = new Set<string>();
+
   // Per-instance rates from setRates(); checked before the shared table.
   private readonly overrides = new Map<string, ModelRates>();
 
@@ -242,6 +246,36 @@ export class ModelPricing {
       return undefined;
     }
     return this.overrides.get(key) ?? ModelPricing.PRICING.get(key);
+  }
+
+  /** Rates the user set under exactly `key`: setRates(), then updatePricing(). */
+  private userSet(key: string): ModelRates | undefined {
+    if (key === DEFAULT_KEY) {
+      return undefined;
+    }
+    const updated = ModelPricing.UPDATED.has(key) ? ModelPricing.PRICING.get(key) : undefined;
+    return this.overrides.get(key) ?? updated;
+  }
+
+  /**
+   * Return the rates the user set explicitly for a model, with derived cache
+   * rates filled in, or `undefined` if the user set none. Explicit rates come
+   * from {@link ModelPricing.setRates} on this instance or the class-wide
+   * {@link ModelPricing.updatePricing}; the built-in list never counts.
+   * Matching is as for {@link ModelPricing.rates}.
+   *
+   * `BudgetLimiter` checks these before the free-systems rule (#1148), so a
+   * paid, hosted Ollama-compatible endpoint is charged the rates you set.
+   *
+   * Example:
+   *   const p = new ModelPricing();
+   *   p.explicitRates('claude-sonnet-5');            // undefined: built-in only
+   *   p.setRates('llama3', { input: 0.5, output: 1.5 });
+   *   p.explicitRates('llama3')?.input;              // 0.5
+   */
+  explicitRates(model: string): ModelRates | undefined {
+    const found = this.userSet(model) ?? this.userSet(normalizeModelId(model));
+    return found ? effective(found) : undefined;
   }
 
   /**
@@ -394,6 +428,7 @@ export class ModelPricing {
    */
   static updatePricing(model: string, inputPrice: number, outputPrice: number): void {
     ModelPricing.PRICING.set(model, { input: inputPrice, output: outputPrice });
+    ModelPricing.UPDATED.add(model);
     console.log(`Updated pricing for ${model}: $${inputPrice}/M input, $${outputPrice}/M output`);
   }
 

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { Agent, METADATA_KEY_GEN_AI_SYSTEM, Message } from '../../core/interfaces';
+import { ModelPricing } from '../../budget/models';
 import { CostTracker, MemoryStorage } from '../../budget/tracker';
 import {
   BudgetLimiter,
@@ -313,6 +314,8 @@ describe('BudgetLimiter', () => {
 interface ShapeCase {
   adapter: string;
   make: () => Agent;
+  /** Rates to set on the tracker first, for models with no list price. */
+  rates?: { model: string; input: number; output: number };
   want: number;
 }
 
@@ -445,6 +448,25 @@ const ADAPTER_SHAPES: ShapeCase[] = [
     want: 2.0,
   },
   {
+    adapter: 'adapters/ollama.ts (local model priced with setRates)',
+    make: () => {
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+        jsonResponse({
+          model: 'llama3',
+          created_at: '2026-11-30T00:00:00Z',
+          message: { role: 'assistant', content: 'ok' },
+          done: true,
+          prompt_eval_count: M,
+          eval_count: M,
+        }),
+      );
+      return new OllamaAdapter({ model: 'llama3' });
+    },
+    // Rates you set beat the free-systems rule (#1148).
+    rates: { model: 'llama3', input: 0.5, output: 1.5 },
+    want: 2.0,
+  },
+  {
     // Ollama stamps gen_ai_system 'ollama', which is free (#1148).
     adapter: 'adapters/ollama.ts (free system)',
     make: () => {
@@ -489,8 +511,11 @@ describe('BudgetLimiter cost recording (#1131)', () => {
     vi.restoreAllMocks();
   });
 
-  it.each(ADAPTER_SHAPES)('records the cost of $adapter', async ({ make, want }) => {
+  it.each(ADAPTER_SHAPES)('records the cost of $adapter', async ({ make, rates, want }) => {
     const { limiter, tracker } = limit(make(), { globalLimit: 1000, onBudgetExceeded: 'error' });
+    if (rates) {
+      tracker.pricing.setRates(rates.model, { input: rates.input, output: rates.output });
+    }
 
     await limiter.process(user());
 
@@ -920,6 +945,19 @@ describe('free systems cost $0 under a hard cap (#1148)', () => {
     ]);
   });
 
+  it('the LiteLLM route prefix makes ollama/ free when the proxy reports a bare model', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(openaiResponse('llama2')));
+    const { limiter, tracker } = limit(new LiteLLMAdapter({ model: 'ollama/llama2' }), hardCap);
+
+    await expect(limiter.process(user())).resolves.toMatchObject({
+      metadata: { model: 'llama2', [METADATA_KEY_GEN_AI_SYSTEM]: 'ollama' },
+    });
+
+    expect(await tracker.getRecentCosts()).toMatchObject([
+      { model: 'llama2', inputTokens: M, outputTokens: M, totalCost: 0 },
+    ]);
+  });
+
   it('an OpenAI-compatible agent with provider "ollama" is free', async () => {
     const agent = new OpenAICompatibleAgent({
       baseURL: 'http://localhost:11434/v1',
@@ -945,6 +983,69 @@ describe('free systems cost $0 under a hard cap (#1148)', () => {
     );
 
     await expect(limiter.process(user())).resolves.toMatchObject({ content: 'ok' });
+    expect(await tracker.getGlobalCost()).toBe(0);
+  });
+
+  // Precedence: rates you set > free system ($0) > built-in table > policy.
+  // A paid, hosted Ollama-compatible endpoint must be charged what you set.
+  it('a free system with rates you set is charged them, and the hard cap applies', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) =>
+      jsonResponse(ollamaResponse(fetchBody(init).model)),
+    );
+    const { limiter, tracker } = limit(new OllamaAdapter({ model: 'llama3' }), hardCap);
+    tracker.pricing.setRates('llama3', { input: 0.5, output: 1.5 });
+
+    await expect(limiter.process(user())).resolves.toMatchObject({
+      metadata: { [METADATA_KEY_GEN_AI_SYSTEM]: 'ollama' },
+    });
+    expect(await tracker.getGlobalCost()).toBeCloseTo(2.0, 9);
+
+    await expect(limiter.process(user())).rejects.toBeInstanceOf(BudgetExceededError);
+  });
+
+  it('a LiteLLM ollama/ model with rates you set is charged them', async () => {
+    const { limiter, tracker } = limit(
+      new UsageAgent('ollama/llama2', { prompt_tokens: M, completion_tokens: M }),
+      { globalLimit: 100, onBudgetExceeded: 'error' },
+    );
+    tracker.pricing.setRates('ollama/llama2', { input: 0.2, output: 0.8 });
+
+    await limiter.process(user());
+
+    expect(await tracker.getGlobalCost()).toBeCloseTo(1.0, 9);
+  });
+
+  it('a free system priced with ModelPricing.updatePricing is charged it', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    // Class-wide, so use a model no other test in this file prices.
+    ModelPricing.updatePricing('hosted-llama-1148', 1.0, 2.0);
+    const { limiter, tracker } = limit(
+      new UsageAgent(
+        'hosted-llama-1148',
+        { prompt_tokens: M, completion_tokens: M },
+        { [METADATA_KEY_GEN_AI_SYSTEM]: 'ollama' },
+      ),
+      { globalLimit: 100, onBudgetExceeded: 'error' },
+    );
+
+    await limiter.process(user());
+
+    expect(await tracker.getGlobalCost()).toBeCloseTo(3.0, 9);
+  });
+
+  it('a built-in price does not override the free rule', async () => {
+    // gpt-6-luna is in the built-in table; served by Ollama it is still free.
+    const { limiter, tracker } = limit(
+      new UsageAgent(
+        'gpt-6-luna',
+        { prompt_tokens: M },
+        { [METADATA_KEY_GEN_AI_SYSTEM]: 'ollama' },
+      ),
+      hardCap,
+    );
+
+    await limiter.process(user());
+
     expect(await tracker.getGlobalCost()).toBe(0);
   });
 

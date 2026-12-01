@@ -33,8 +33,26 @@
  * - And 100+ more!
  */
 
-import { Agent, Message, createMessage, validateMessage } from '../core/interfaces';
+import {
+  Agent,
+  METADATA_KEY_GEN_AI_SYSTEM,
+  Message,
+  createMessage,
+  validateMessage,
+} from '../core/interfaces';
 import type { CallOptions } from '../core/call-options';
+
+/**
+ * The `<provider>/` route prefix LiteLLM uses to route `model` (`'ollama'` from
+ * `'ollama/llama2'`), or `'litellm'` for a bare model name, where LiteLLM infers
+ * the provider itself. Stamped as `gen_ai_system`, as Python and Go do, so
+ * `BudgetLimiter` sees an Ollama route as free even when the proxy reports a
+ * `response.model` without the prefix (#1148).
+ */
+function providerPrefix(model: string): string {
+  const slash = model.indexOf('/');
+  return slash > 0 ? model.slice(0, slash) : 'litellm';
+}
 
 /**
  * Configuration for LiteLLM adapter.
@@ -45,8 +63,8 @@ export interface LiteLLMConfig {
 
   /**
    * Model identifier in LiteLLM format (default 'gpt-6-luna'; e.g. 'claude-sonnet-5-5',
-   * 'ollama/llama2'). `BudgetLimiter` prices a response whose model ID starts with `ollama/`
-   * or `ollama_chat/` at $0.
+   * 'ollama/llama2'). Responses carry the route prefix as `gen_ai_system`, so `BudgetLimiter`
+   * prices an `ollama/` model at $0 unless you set rates for it.
    */
   model?: string;
 
@@ -155,7 +173,8 @@ interface LiteLLMDelta {
  * - Support for 100+ LLM providers through LiteLLM proxy
  * - OpenAI-compatible API
  * - Streaming and non-streaming completion
- * - Full metadata tracking (tokens, finish reason, model)
+ * - Full metadata tracking (tokens, finish reason, model, and the route prefix
+ *   as gen_ai_system)
  * - Configurable parameters (temperature, max_tokens, etc.)
  * - Automatic message format conversion
  * - API key authentication support
@@ -243,6 +262,7 @@ export class LiteLLMAdapter implements Agent {
       content: choice.message.content,
       metadata: {
         model: response.model,
+        [METADATA_KEY_GEN_AI_SYSTEM]: providerPrefix(this.config.model),
         usage: {
           prompt_tokens: response.usage.prompt_tokens,
           completion_tokens: response.usage.completion_tokens,
@@ -309,6 +329,7 @@ export class LiteLLMAdapter implements Agent {
       content: choice.message.content,
       metadata: {
         model: response.model,
+        [METADATA_KEY_GEN_AI_SYSTEM]: providerPrefix(this.config.model),
         usage: {
           prompt_tokens: response.usage.prompt_tokens,
           completion_tokens: response.usage.completion_tokens,
@@ -498,6 +519,7 @@ export class LiteLLMAdapter implements Agent {
                   metadata: {
                     chunk: true,
                     model: this.config.model,
+                    [METADATA_KEY_GEN_AI_SYSTEM]: providerPrefix(this.config.model),
                   },
                 });
               }

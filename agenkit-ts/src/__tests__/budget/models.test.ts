@@ -229,6 +229,26 @@ describe('isFree (#1148)', () => {
     expect(isFree(model, system)).toBe(want);
   });
 
+  it('explicitRates holds only rates the user set (#1148 precedence)', () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    const p = new ModelPricing();
+    expect(p.explicitRates('claude-sonnet-5')).toBeUndefined(); // built-in only
+    expect(p.explicitRates('llama3')).toBeUndefined();
+    expect(p.explicitRates('default')).toBeUndefined();
+
+    p.setRates('llama3', { input: 0.5, output: 1.5 });
+    p.setRates('claude-sonnet-5', { input: 2.2, output: 11.0 });
+    expect(p.explicitRates('llama3')).toMatchObject({ input: 0.5, output: 1.5, cacheRead: 0.05 });
+    expect(p.explicitRates('us.anthropic.claude-sonnet-5')?.input).toBe(2.2); // normalized
+    expect(new ModelPricing().explicitRates('llama3')).toBeUndefined(); // per instance
+
+    ModelPricing.updatePricing('models-test-hosted-llama', 1.0, 2.0); // class-wide
+    expect(new ModelPricing().explicitRates('models-test-hosted-llama')).toMatchObject({
+      input: 1.0,
+      output: 2.0,
+    });
+  });
+
   it('free systems are not priced models', () => {
     const p = new ModelPricing();
     expect(p.rates('llama2')).toBeUndefined();

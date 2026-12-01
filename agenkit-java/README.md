@@ -91,6 +91,28 @@ Agent agent = AgentBuilder.wrap(new MyAgent())
 - `AnthropicAdapter` — Anthropic Messages API
 - `MockAdapter` — Testing and development
 
+Both real adapters set `metadata["model"]` and `metadata["usage"]`; read usage with `TokenUsage.fromMessage`.
+
+### Budget
+
+`BudgetLimiter` is a hard cap: once spend reaches the budget, calls fail with
+`BudgetExceededException`. Each response's cost is recorded from its reported
+usage, including prompt-cache reads and writes (only responses with no usage
+are estimated from characters / 4). Bedrock and dated IDs such as
+`us.anthropic.claude-sonnet-5` resolve to their base model's price.
+
+A model with no known price fails the call with `UnknownModelException` after
+its usage is recorded at the highest known rates. Price it, or choose another
+`UnknownModelPolicy` (`DEFAULT_PRICE`, `MAX_KNOWN_PRICE`):
+
+```java
+BudgetLimiter limiter = new BudgetLimiter(agent, 10.00, "claude-sonnet-5");
+limiter.getCostTracker().getPricing()
+        .setRates("my-local-model", new ModelRates(0, 0)); // exact IDs take precedence
+
+new BudgetLimiter(agent, 10.00, "claude-sonnet-5", UnknownModelPolicy.MAX_KNOWN_PRICE);
+```
+
 ## Examples
 
 ```bash
@@ -119,7 +141,7 @@ io.agenkit
 ├── adapters/      # LlmClient + OpenAI/Anthropic/Mock adapters
 ├── safety/        # InputValidator, OutputValidator, PermissionChecker, AuditLogger
 ├── observability/ # TracingAgent, MetricsCollector
-├── budget/        # ModelPricing, CostTracker, BudgetLimiter
+├── budget/        # ModelPricing, ModelRates, CostTracker, Cost, BudgetLimiter, UnknownModelPolicy
 ├── evaluation/    # Metric, Evaluator, Benchmark
 └── checkpointing/ # CheckpointManager, DurableAgent
 ```

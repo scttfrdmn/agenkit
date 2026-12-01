@@ -34,7 +34,10 @@ public record TokenUsage(
      * conventions ({@code prompt_tokens}/{@code completion_tokens} and Anthropic's
      * {@code input_tokens}/{@code output_tokens}) and the cache keys
      * ({@code cache_read_tokens}/{@code cache_creation_tokens}, plus the raw
-     * provider aliases {@code cache_read_input_tokens}/{@code cache_creation_input_tokens}).
+     * provider aliases {@code cache_read_input_tokens}/{@code cache_creation_input_tokens}/
+     * {@code cache_write_tokens}). Values may be any {@link Number} or a numeric
+     * String, so a JSON round-trip (Integer/Long/Double) reads the same as the
+     * adapters' own Long values.
      *
      * @param message the adapter response (may be null)
      * @return the usage, or empty when no usage metadata is present. When
@@ -62,14 +65,39 @@ public record TokenUsage(
         return Optional.of(new TokenUsage(prompt, completion, total, cacheRead, cacheCreation));
     }
 
-    /** Returns the first present key coerced to long, or 0 if none/non-numeric. */
+    /**
+     * Returns the first key whose value is numeric, coerced to long, or 0 if
+     * none. Any {@link Number} is accepted (Integer, Long, Double, BigInteger,
+     * BigDecimal, ...), as is a numeric String such as {@code "1000"} or
+     * {@code "1000.0"}.
+     */
     private static long pick(Map<?, ?> usage, String... keys) {
         for (String key : keys) {
             Object value = usage.get(key);
             if (value instanceof Number number) {
                 return number.longValue();
             }
+            if (value instanceof CharSequence text) {
+                Long parsed = parseLong(text.toString());
+                if (parsed != null) {
+                    return parsed;
+                }
+            }
         }
         return 0L;
+    }
+
+    private static Long parseLong(String text) {
+        String s = text.strip();
+        try {
+            return Long.parseLong(s);
+        } catch (NumberFormatException notAnInteger) {
+            try {
+                double d = Double.parseDouble(s);
+                return Double.isFinite(d) ? (long) d : null;
+            } catch (NumberFormatException notANumber) {
+                return null;
+            }
+        }
     }
 }

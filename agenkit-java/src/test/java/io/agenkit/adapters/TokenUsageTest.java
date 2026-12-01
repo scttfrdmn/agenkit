@@ -60,6 +60,20 @@ class TokenUsageTest {
     }
 
     @Test
+    void acceptsAnyNumericTypeAndNumericStrings() {
+        Optional<TokenUsage> u = TokenUsage.fromMessage(msgWith(Map.of(
+                "prompt_tokens", 1_000_000L,
+                "completion_tokens", 2.0e6,
+                "cache_read_tokens", new java.math.BigInteger("300"),
+                "cache_write_tokens", "40")));
+        assertThat(u).contains(new TokenUsage(1_000_000, 2_000_000, 3_000_000, 300, 40));
+
+        Optional<TokenUsage> s = TokenUsage.fromMessage(msgWith(Map.of(
+                "input_tokens", " 12 ", "output_tokens", "3.0", "total_tokens", (short) 15)));
+        assertThat(s).contains(new TokenUsage(12, 3, 15, 0, 0));
+    }
+
+    @Test
     void ignoresNonNumeric() {
         Optional<TokenUsage> u = TokenUsage.fromMessage(msgWith(
                 Map.of("prompt_tokens", "x", "completion_tokens", 5)));

@@ -13,7 +13,9 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -68,9 +70,7 @@ public final class OpenAiAdapter implements LlmClient {
             return httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofString())
                     .thenApply(response -> {
                         try {
-                            JsonNode root = objectMapper.readTree(response.body());
-                            String content = root.at("/choices/0/message/content").asText("");
-                            return Message.of("assistant", content);
+                            return toMessage(objectMapper.readTree(response.body()), model);
                         } catch (Exception e) {
                             log.error("failed to parse OpenAI response: {}", e.getMessage());
                             return Message.of("assistant", "Error: failed to parse response");
@@ -79,6 +79,38 @@ public final class OpenAiAdapter implements LlmClient {
         } catch (Exception e) {
             return CompletableFuture.failedFuture(e);
         }
+    }
+
+    /**
+     * Converts a Chat Completions response body to an assistant message.
+     *
+     * <p>Sets {@code metadata["model"]} (the requested model, else the
+     * response's model: responses name dated snapshots such as
+     * {@code gpt-4o-2024-08-06} that the price table does not list) and, when
+     * the response reports usage, {@code metadata["usage"]} with Long
+     * {@code prompt_tokens}, {@code completion_tokens} and {@code total_tokens}.
+     * OpenAI's {@code prompt_tokens} already include cached tokens, so no cache
+     * counts are reported (pricing them separately would count them twice).
+     */
+    static Message toMessage(JsonNode root, String requestedModel) {
+        String content = root.at("/choices/0/message/content").asText("");
+        String model = requestedModel != null && !requestedModel.isBlank()
+                ? requestedModel
+                : root.path("model").asText("");
+        Message message = Message.of("assistant", content).withMetadata("model", model);
+
+        JsonNode usage = root.get("usage");
+        if (usage != null && usage.isObject()) {
+            long promptTokens = usage.path("prompt_tokens").asLong(0);
+            long completionTokens = usage.path("completion_tokens").asLong(0);
+            long totalTokens = usage.path("total_tokens").asLong(promptTokens + completionTokens);
+            Map<String, Object> usageMeta = new HashMap<>();
+            usageMeta.put("prompt_tokens", promptTokens);
+            usageMeta.put("completion_tokens", completionTokens);
+            usageMeta.put("total_tokens", totalTokens);
+            message = message.withMetadata("usage", usageMeta);
+        }
+        return message;
     }
 
     @Override

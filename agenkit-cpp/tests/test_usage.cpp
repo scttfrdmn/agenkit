@@ -64,6 +64,21 @@ TEST(UsageTest, RawProviderCacheAliases) {
     EXPECT_EQ(*u, (Usage{20, 4, 24, 15, 5}));
 }
 
+// Parsed provider JSON holds unsigned integers; a remote agent's metadata can
+// arrive as floats. Both must be read (#1131).
+TEST(UsageTest, AcceptsAnyNumericType) {
+    auto parsed = usage_from_message(msg_with(nlohmann::json::parse(
+        R"({"input_tokens": 1000000, "output_tokens": 7, "cache_write_tokens": 3})")));
+    ASSERT_TRUE(parsed.has_value());
+    EXPECT_EQ(*parsed, (Usage{1000000, 7, 1000007, 0, 3}));
+
+    auto floats = usage_from_message(
+        msg_with({{"prompt_tokens", 1000000.0}, {"completion_tokens", 5.0}}));
+    ASSERT_TRUE(floats.has_value());
+    EXPECT_EQ(floats->prompt_tokens, 1000000);
+    EXPECT_EQ(floats->completion_tokens, 5);
+}
+
 TEST(UsageTest, IgnoresNonNumeric) {
     auto u = usage_from_message(msg_with({{"prompt_tokens", "x"}, {"completion_tokens", 5}}));
     ASSERT_TRUE(u.has_value());

@@ -1,10 +1,15 @@
 #pragma once
 
 #include <chrono>
+#include <cstdint>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 #include <nlohmann/json.hpp>
+
+#include "agenkit/adapters/usage.hpp"
 
 namespace agenkit {
 namespace infrastructure {
@@ -30,31 +35,44 @@ struct CostRecord {
     /// Timestamp (UTC)
     std::chrono::system_clock::time_point timestamp;
 
-    /// Input/prompt tokens
-    int input_tokens;
+    /// Input/prompt tokens, excluding prompt-cache tokens
+    int input_tokens = 0;
 
     /// Output/completion tokens
-    int output_tokens;
+    int output_tokens = 0;
 
     /// Thinking tokens (for o3, Claude extended thinking)
-    int thinking_tokens;
+    int thinking_tokens = 0;
 
     /// Input cost in USD
-    double input_cost;
+    double input_cost = 0.0;
 
     /// Output cost in USD
-    double output_cost;
+    double output_cost = 0.0;
 
     /// Thinking cost in USD
-    double thinking_cost;
+    double thinking_cost = 0.0;
 
-    /// Total cost in USD (input + output + thinking)
-    double total_cost;
+    /// Total cost in USD (input + output + thinking + cache read + cache write)
+    double total_cost = 0.0;
 
     /// Optional metadata (message_id, endpoint, etc.)
     std::optional<nlohmann::json> metadata;
 
-    /// Get total token count
+    /// Prompt tokens served from a provider prompt cache
+    int cache_read_tokens = 0;
+
+    /// Prompt tokens written to a provider prompt cache
+    int cache_creation_tokens = 0;
+
+    /// Cache read cost in USD
+    double cache_read_cost = 0.0;
+
+    /// Cache write cost in USD
+    double cache_creation_cost = 0.0;
+
+    /// Get total token count (input + output + thinking; cache tokens are
+    /// reported separately in cache_read_tokens and cache_creation_tokens)
     int total_tokens() const {
         return input_tokens + output_tokens + thinking_tokens;
     }
@@ -69,6 +87,47 @@ struct CostRecord {
     static std::string generate_uuid();
 };
 
+/// Cost of one request by category, in USD
+struct UsageCost {
+    double input = 0.0;
+    double output = 0.0;
+    double cache_read = 0.0;
+    double cache_write = 0.0;
+
+    /// Sum of all categories
+    double total() const {
+        return input + output + cache_read + cache_write;
+    }
+};
+
+/// Price of one model, in USD per 1 million tokens
+///
+/// cache_read and cache_write price prompt-cache hits and 5-minute cache
+/// writes (Anthropic, including Anthropic models on Bedrock). Zero means
+/// "derive from input" using the standard multipliers: 0.1x for reads, 1.25x
+/// for writes. One-hour cache writes cost more (2x) and cannot be told apart
+/// in reported usage, so they are priced as 5-minute writes.
+///
+/// long_context, when set, replaces all rates for a request whose prompt
+/// (input + cache read + cache write tokens) exceeds long_context_threshold.
+/// Claude Haiku 5.5 is priced this way above 100,000 prompt tokens.
+struct ModelRates {
+    double input = 0.0;
+    double output = 0.0;
+    double cache_read = 0.0;
+    double cache_write = 0.0;
+
+    std::int64_t long_context_threshold = 0;
+    std::shared_ptr<const ModelRates> long_context;
+
+    /// These rates with derived cache rates filled in
+    ModelRates effective() const;
+
+    /// Price one request's usage. Prompt tokens are taken to exclude cache
+    /// tokens, as Anthropic and Bedrock report them.
+    UsageCost cost(const adapters::Usage& usage) const;
+};
+
 /// Model pricing information
 struct PricingInfo {
     /// Model name
@@ -78,13 +137,19 @@ struct PricingInfo {
     std::string provider;
 
     /// Input cost per million tokens (USD)
-    double input_cost_per_million;
+    double input_cost_per_million = 0.0;
 
     /// Output cost per million tokens (USD)
-    double output_cost_per_million;
+    double output_cost_per_million = 0.0;
 
     /// Optional metadata
     std::optional<nlohmann::json> metadata;
+
+    /// Cache read cost per million tokens (USD)
+    double cache_read_cost_per_million = 0.0;
+
+    /// 5-minute cache write cost per million tokens (USD)
+    double cache_write_cost_per_million = 0.0;
 };
 
 /// Usage statistics
@@ -128,7 +193,22 @@ struct ModelComparison {
     double cost_ratio;       // relative to cheapest (1.0 = cheapest)
 };
 
-/// Budget configuration
+/// How a BudgetLimiter prices a response from a model with no known price
+enum class UnknownModelPolicy {
+    /// Record the usage at the highest known rates (ModelPricing::max_rates),
+    /// then fail the call with UnknownModelError. Default when action is "error".
+    Error,
+    /// Record the usage at the "default" rates and log a warning. Default
+    /// otherwise.
+    DefaultPrice,
+    /// Record the usage at the highest known rates and log a warning.
+    MaxKnownPrice,
+};
+
+/// "error", "default_price" or "max_known_price"
+std::string to_string(UnknownModelPolicy policy);
+
+/// Budget configuration (see BudgetLimiter)
 struct BudgetConfig {
     /// Per-session budget in USD (optional)
     std::optional<double> session_budget;
@@ -139,11 +219,17 @@ struct BudgetConfig {
     /// Global budget in USD (optional)
     std::optional<double> global_budget;
 
-    /// Action when budget exceeded: "error", "warning", "switch_model"
+    /// Action when a budget is exceeded: "error" (fail the call with
+    /// BudgetExceededError) or "warning" (log and continue)
     std::string action = "error";
 
     /// Optional agent name override
     std::optional<std::string> agent_name_override;
+
+    /// How to price a response from a model with no known price. nullopt
+    /// means Error when action is "error" (a hard cap must not silently price
+    /// a model at near zero) and DefaultPrice otherwise.
+    std::optional<UnknownModelPolicy> unknown_model_policy;
 
     /// Create default config
     static BudgetConfig default_config() {

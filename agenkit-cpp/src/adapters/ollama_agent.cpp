@@ -255,11 +255,20 @@ core::Message OllamaAgent::json_to_message(const json& response) {
     if (response.contains("total_duration")) {
         msg.with_metadata("total_duration_ns", response["total_duration"]);
     }
+    // Token counts are kept at the top level for compatibility and also nested
+    // under "usage", where usage_from_message() (and so BudgetLimiter) reads
+    // every adapter's usage (#1131).
+    json usage = json::object();
     if (response.contains("prompt_eval_count")) {
         msg.with_metadata("prompt_tokens", response["prompt_eval_count"]);
+        usage["prompt_tokens"] = response["prompt_eval_count"];
     }
     if (response.contains("eval_count")) {
         msg.with_metadata("completion_tokens", response["eval_count"]);
+        usage["completion_tokens"] = response["eval_count"];
+    }
+    if (!usage.empty()) {
+        msg.with_metadata("usage", usage);
     }
 
     return msg;

@@ -1,5 +1,6 @@
 #include "agenkit/infrastructure/budget/tracker.hpp"
 #include <algorithm>
+#include <iostream>
 #include <mutex>
 #include <map>
 
@@ -75,10 +76,14 @@ CostRecord CostTracker::record_cost(
     int thinking_tokens,
     const std::optional<nlohmann::json>& metadata
 ) {
-    // Calculate costs
-    double input_cost = pricing_->calculate(model, input_tokens, "input");
-    double output_cost = pricing_->calculate(model, output_tokens, "output");
-    double thinking_cost = pricing_->calculate(model, thinking_tokens, "output");
+    // Calculate costs at the standard rates (thinking tokens bill as output)
+    const ModelRates rates = rates_or_default(model);
+    auto per_token = [](int tokens, double rate) {
+        return static_cast<double>(tokens) / 1000000.0 * rate;
+    };
+    double input_cost = per_token(input_tokens, rates.input);
+    double output_cost = per_token(output_tokens, rates.output);
+    double thinking_cost = per_token(thinking_tokens, rates.output);
 
     // Create record
     CostRecord record;
@@ -100,6 +105,60 @@ CostRecord CostTracker::record_cost(
     storage_->store(record);
 
     return record;
+}
+
+CostRecord CostTracker::record_usage(
+    const std::string& session_id,
+    const std::string& agent_name,
+    const std::string& model,
+    const adapters::Usage& usage,
+    const std::optional<nlohmann::json>& metadata
+) {
+    return record_usage_at(session_id, agent_name, model, usage, rates_or_default(model), metadata);
+}
+
+CostRecord CostTracker::record_usage_at(
+    const std::string& session_id,
+    const std::string& agent_name,
+    const std::string& model,
+    const adapters::Usage& usage,
+    const ModelRates& rates,
+    const std::optional<nlohmann::json>& metadata
+) {
+    const UsageCost cost = rates.cost(usage);
+
+    CostRecord record;
+    record.record_id = CostRecord::generate_uuid();
+    record.session_id = session_id;
+    record.agent_name = agent_name;
+    record.model = model;
+    record.timestamp = std::chrono::system_clock::now();
+    record.input_tokens = static_cast<int>(usage.prompt_tokens);
+    record.output_tokens = static_cast<int>(usage.completion_tokens);
+    record.cache_read_tokens = static_cast<int>(usage.cache_read_tokens);
+    record.cache_creation_tokens = static_cast<int>(usage.cache_creation_tokens);
+    record.input_cost = cost.input;
+    record.output_cost = cost.output;
+    record.cache_read_cost = cost.cache_read;
+    record.cache_creation_cost = cost.cache_write;
+    record.total_cost = cost.total();
+    record.metadata = metadata;
+
+    storage_->store(record);
+
+    return record;
+}
+
+std::shared_ptr<ModelPricing> CostTracker::pricing() const {
+    return pricing_;
+}
+
+ModelRates CostTracker::rates_or_default(const std::string& model) const {
+    if (auto rates = pricing_->rates(model)) {
+        return *rates;
+    }
+    std::cerr << "WARNING: Unknown model '" << model << "', using default pricing\n";
+    return pricing_->default_rates();
 }
 
 double CostTracker::get_session_cost(const std::string& session_id) {

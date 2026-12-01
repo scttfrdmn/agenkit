@@ -6,17 +6,34 @@
 /// The budget tracking system provides:
 ///
 /// 1. **Cost Tracking** - Record and query LLM API costs
-/// 2. **Model Pricing** - Centralized pricing database (November 2025 rates)
+/// 2. **Model Pricing** - Centralized pricing database, with prompt-cache rates
 /// 3. **Budget Analytics** - Statistics and cost breakdowns
 /// 4. **Multi-level Queries** - Per-session, per-agent, and global costs
+/// 5. **Budget Enforcement** - BudgetLimiter, an agent decorator
 ///
 /// # Architecture
 ///
-/// The system has three layers:
+/// The system has four layers:
 ///
-/// - **Models**: Data structures (CostRecord, PricingInfo, UsageStats)
-/// - **Pricing**: Centralized pricing database with 12+ pre-configured models
+/// - **Models**: Data structures (CostRecord, ModelRates, PricingInfo, UsageStats)
+/// - **Pricing**: Centralized pricing database with Bedrock/Vertex ID normalization
 /// - **Tracker**: Recording and querying with flexible storage backends
+/// - **Limiter**: BudgetLimiter, which records each response's real usage
+///
+/// # Enforcing a Budget
+///
+/// ```cpp
+/// BudgetConfig config;
+/// config.global_budget = 10.00;  // hard cap: action "error" is the default
+/// auto limited = std::make_shared<BudgetLimiter>(llm_agent, tracker, config);
+///
+/// // Each response's metadata["usage"] is recorded at the price of
+/// // metadata["model"]; once $10 is spent, calls fail with a
+/// // BudgetExceededError. A model with no known price fails the call with
+/// // UnknownModelError under a hard cap (after recording its usage at the
+/// // highest known rates); price it with tracker->pricing()->set_rates().
+/// auto result = limited->process(message).get();
+/// ```
 ///
 /// # Basic Usage
 ///
@@ -49,21 +66,30 @@
 ///
 /// # Model Pricing
 ///
-/// Pre-configured pricing (November 2025 rates, per 1M tokens):
+/// Pre-configured pricing (per 1M tokens):
 ///
-/// **OpenAI:**
+/// **OpenAI (November 2025):**
 /// - gpt-4o: $2.50 in / $10.00 out
 /// - gpt-4-turbo: $10.00 in / $30.00 out
 /// - gpt-3.5-turbo: $0.50 in / $1.50 out
 /// - o3: $10.00 in / $40.00 out
 /// - o3-mini: $1.10 in / $4.40 out
 ///
-/// **Anthropic:**
-/// - claude-opus-4: $15.00 in / $75.00 out
-/// - claude-sonnet-4: $3.00 in / $15.00 out
-/// - claude-haiku-3: $0.25 in / $1.25 out
+/// **Anthropic (list prices, 2026-11-30; in / out / 5m cache write / cache read):**
+/// - claude-opus-5-5: $4.00 / $20.00 / $5.00 / $0.20
+/// - claude-sonnet-5: $2.00 / $10.00 / $2.50 / $0.20
+/// - claude-haiku-5-5: $0.10 / $0.50 / $0.125 / $0.01, and $0.50 / $2.50 /
+///   $0.625 / $0.05 above a 100,000-token prompt
+/// - claude-opus-4 / 4-1: $15.00 / $75.00 / $18.75 / $1.50
+/// - ...and the other current Claude models (see ModelPricing::list_models())
 ///
-/// **Google:**
+/// Bedrock and Vertex IDs (us.anthropic.claude-sonnet-5,
+/// anthropic.claude-sonnet-4-5-20250929-v1:0, claude-opus-4-5@20251101) and
+/// dated OpenAI IDs (gpt-4o-2024-08-06) resolve to their base model via
+/// normalize_model_id(); an exact ID set with
+/// ModelPricing::set_rates() takes precedence.
+///
+/// **Google (November 2025):**
 /// - gemini-2.0-flash-exp: Free
 /// - gemini-pro: $0.50 in / $1.50 out
 ///
@@ -134,7 +160,8 @@
 /// # Error Handling
 ///
 /// All operations use exceptions for error handling:
-/// - Invalid model names fall back to "default" pricing
+/// - Unknown model names fall back to "default" pricing with a logged
+///   warning (BudgetLimiter applies its UnknownModelPolicy instead)
 /// - Empty queries return empty vectors
 /// - Division by zero protected in statistics
 ///
@@ -162,3 +189,4 @@
 #include "agenkit/infrastructure/budget/models.hpp"
 #include "agenkit/infrastructure/budget/pricing.hpp"
 #include "agenkit/infrastructure/budget/tracker.hpp"
+#include "agenkit/infrastructure/budget/limiter.hpp"

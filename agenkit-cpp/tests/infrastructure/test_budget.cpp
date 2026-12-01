@@ -7,6 +7,10 @@
 #include "agenkit/infrastructure/budget/budget.hpp"
 #include <thread>
 #include <chrono>
+#include <cstdint>
+#include <string>
+#include <utility>
+#include <vector>
 
 using namespace agenkit::infrastructure::budget;
 
@@ -30,10 +34,15 @@ TEST(ModelPricingTest, GetPricingForKnownModels) {
 TEST(ModelPricingTest, GetPricingForUnknownModel) {
     ModelPricing pricing;
 
+    // Pricing-level lookups of an unknown model still return the default
+    // price (now with a logged warning from calculate()). BudgetLimiter does
+    // not: it applies its UnknownModelPolicy (see test_budget_limiter.cpp).
     auto unknown = pricing.get_model_pricing("unknown-model");
     EXPECT_EQ(unknown.model, "unknown-model");
     EXPECT_EQ(unknown.provider, "unknown");
-    // Should return default pricing
+    EXPECT_DOUBLE_EQ(unknown.input_cost_per_million, 0.01);
+    EXPECT_DOUBLE_EQ(pricing.calculate("unknown-model", 1000000, "input"), 0.01);
+    EXPECT_FALSE(pricing.rates("unknown-model").has_value());
 }
 
 TEST(ModelPricingTest, ListAllModels) {
@@ -502,4 +511,203 @@ TEST(BudgetIntegrationTest, FullWorkflow) {
 
     // Haiku should be cheaper for same token count
     EXPECT_LT(comparison["claude-haiku-3"], comparison["claude-sonnet-4"]);
+}
+
+// ============================================================================
+// Current Claude pricing, model ID normalization and cache rates (#1131)
+// ============================================================================
+
+namespace {
+
+constexpr double kEps = 1e-9;
+
+agenkit::adapters::Usage usage_of(std::int64_t prompt, std::int64_t completion,
+                                  std::int64_t cache_read = 0, std::int64_t cache_creation = 0) {
+    agenkit::adapters::Usage u;
+    u.prompt_tokens = prompt;
+    u.completion_tokens = completion;
+    u.total_tokens = prompt + completion;
+    u.cache_read_tokens = cache_read;
+    u.cache_creation_tokens = cache_creation;
+    return u;
+}
+
+}  // namespace
+
+TEST(ModelIdTest, NormalizeModelId) {
+    const std::vector<std::pair<std::string, std::string>> cases = {
+        {"claude-sonnet-5", "claude-sonnet-5"},
+        {"us.anthropic.claude-sonnet-5", "claude-sonnet-5"},
+        {"eu.anthropic.claude-opus-5-5", "claude-opus-5-5"},
+        {"apac.anthropic.claude-haiku-4-5", "claude-haiku-4-5"},
+        {"global.anthropic.claude-sonnet-5-5", "claude-sonnet-5-5"},
+        {"anthropic.claude-sonnet-4-5-20250929-v1:0", "claude-sonnet-4-5"},
+        {"us.anthropic.claude-opus-4-1-20250805-v1:0", "claude-opus-4-1"},
+        {"claude-sonnet-4-20250514", "claude-sonnet-4"},
+        {"claude-opus-4-5@20251101", "claude-opus-4-5"},
+        {"arn:aws:bedrock:us-east-1:123456789012:inference-profile/global.anthropic.claude-opus-5-5",
+         "claude-opus-5-5"},
+        {"meta.llama3-1-70b-instruct-v1:0", "meta.llama3-1-70b-instruct"},
+        {"gpt-4o", "gpt-4o"},
+        // OpenAI-style snapshot dates, as OpenAI-compatible APIs report the served model
+        {"gpt-4o-2024-08-06", "gpt-4o"},
+        {"o3-2025-04-16", "o3"},
+        {"o3-mini-2025-01-31", "o3-mini"},
+    };
+    for (const auto& [in, want] : cases) {
+        EXPECT_EQ(normalize_model_id(in), want) << "normalize_model_id(" << in << ")";
+    }
+}
+
+TEST(ModelPricingTest, RatesResolveBedrockAndDatedIds) {
+    ModelPricing pricing;
+    for (const std::string id : {
+             "claude-sonnet-5",
+             "us.anthropic.claude-sonnet-5",
+             "global.anthropic.claude-sonnet-5",
+             "arn:aws:bedrock:us-west-2:1:inference-profile/us.anthropic.claude-sonnet-5",
+         }) {
+        auto r = pricing.rates(id);
+        ASSERT_TRUE(r.has_value()) << id;
+        EXPECT_DOUBLE_EQ(r->input, 2.00) << id;
+        EXPECT_DOUBLE_EQ(r->output, 10.00) << id;
+    }
+    EXPECT_FALSE(pricing.rates("default").has_value())
+        << "\"default\" is the fallback, not a model";
+    EXPECT_FALSE(pricing.rates("meta.llama3-1-70b-instruct-v1:0").has_value());
+}
+
+TEST(ModelPricingTest, SetRatesExactIdBeatsNormalizedMatch) {
+    ModelPricing pricing;
+    ModelRates bedrock;
+    bedrock.input = 2.20;
+    bedrock.output = 11.00;
+    pricing.set_rates("us.anthropic.claude-sonnet-5", bedrock);
+
+    EXPECT_DOUBLE_EQ(pricing.rates("us.anthropic.claude-sonnet-5")->input, 2.20);
+    EXPECT_DOUBLE_EQ(pricing.rates("claude-sonnet-5")->input, 2.00);
+}
+
+TEST(ModelPricingTest, CalculateUsesNormalizedRates) {
+    ModelPricing pricing;
+    EXPECT_NEAR(pricing.calculate("us.anthropic.claude-opus-5-5", 1000000, "output"), 20.00, kEps);
+    EXPECT_NEAR(pricing.calculate("us.anthropic.claude-sonnet-5", 1000000, "input"), 2.00, kEps);
+}
+
+TEST(ModelPricingTest, CostPricesCacheTokens) {
+    ModelPricing pricing;
+    auto c = pricing.rates("claude-sonnet-5")->cost(usage_of(1000000, 1000000, 1000000, 1000000));
+    // Sonnet 5: $2 input, $10 output, $0.20 cache read, $2.50 5m cache write.
+    EXPECT_NEAR(c.input, 2.00, kEps);
+    EXPECT_NEAR(c.output, 10.00, kEps);
+    EXPECT_NEAR(c.cache_read, 0.20, kEps);
+    EXPECT_NEAR(c.cache_write, 2.50, kEps);
+    EXPECT_NEAR(c.total(), 14.70, kEps);
+}
+
+TEST(ModelPricingTest, CostDerivesCacheRatesWhenUnset) {
+    ModelRates r;
+    r.input = 10.00;
+    r.output = 20.00;
+    auto c = r.cost(usage_of(0, 0, 1000000, 1000000));
+    EXPECT_NEAR(c.cache_read, 1.00, kEps);    // 0.1x input
+    EXPECT_NEAR(c.cache_write, 12.50, kEps);  // 1.25x input
+}
+
+TEST(ModelPricingTest, Haiku55LongContextTier) {
+    ModelPricing pricing;
+    auto r = pricing.rates("claude-haiku-5-5");
+    ASSERT_TRUE(r.has_value());
+
+    // A prompt of exactly 100,000 tokens is billed at the standard tier.
+    auto standard = r->cost(usage_of(100000, 1000000));
+    EXPECT_NEAR(standard.output, 0.50, kEps);
+    EXPECT_NEAR(standard.input, 100000.0 / 1000000.0 * 0.10, kEps);
+
+    // Cache tokens count toward prompt length: 60k input + 50k cache read > 100k.
+    auto long_context = r->cost(usage_of(60000, 1000000, 50000));
+    EXPECT_NEAR(long_context.input, 60000.0 / 1000000.0 * 0.50, kEps);
+    EXPECT_NEAR(long_context.output, 2.50, kEps);
+    EXPECT_NEAR(long_context.cache_read, 50000.0 / 1000000.0 * 0.05, kEps);
+}
+
+TEST(ModelPricingTest, MaxRatesCoverLongContextAndCache) {
+    // Highest list prices in the table: Opus 4/4.1 input $15, output $75,
+    // cache write $18.75, cache read $1.50.
+    auto m = ModelPricing().max_rates();
+    EXPECT_DOUBLE_EQ(m.input, 15.00);
+    EXPECT_DOUBLE_EQ(m.output, 75.00);
+    EXPECT_DOUBLE_EQ(m.cache_write, 18.75);
+    EXPECT_DOUBLE_EQ(m.cache_read, 1.50);
+}
+
+TEST(ModelPricingTest, GetModelPricingIncludesCacheRates) {
+    auto info = ModelPricing().get_model_pricing("us.anthropic.claude-opus-5-5");
+    EXPECT_EQ(info.provider, "anthropic");
+    EXPECT_DOUBLE_EQ(info.input_cost_per_million, 4.00);
+    EXPECT_DOUBLE_EQ(info.output_cost_per_million, 20.00);
+    EXPECT_DOUBLE_EQ(info.cache_read_cost_per_million, 0.20);
+    EXPECT_DOUBLE_EQ(info.cache_write_cost_per_million, 5.00);
+}
+
+TEST(ModelPricingTest, CurrentClaudeListPrices) {
+    ModelPricing pricing;
+    struct Row {
+        const char* model;
+        double input, output, cache_write, cache_read;
+    };
+    for (const Row& row : {
+             Row{"claude-opus-4-6", 5.00, 25.00, 6.25, 0.50},
+             Row{"claude-opus-4-5", 5.00, 25.00, 6.25, 0.50},
+             Row{"claude-haiku-4-5", 1.00, 5.00, 1.25, 0.10},
+             Row{"claude-sonnet-4-5", 3.00, 15.00, 3.75, 0.30},
+             Row{"claude-fable-5", 10.00, 50.00, 12.50, 1.00},
+         }) {
+        auto r = pricing.rates(row.model);
+        ASSERT_TRUE(r.has_value()) << row.model;
+        EXPECT_DOUBLE_EQ(r->input, row.input) << row.model;
+        EXPECT_DOUBLE_EQ(r->output, row.output) << row.model;
+        EXPECT_DOUBLE_EQ(r->cache_write, row.cache_write) << row.model;
+        EXPECT_DOUBLE_EQ(r->cache_read, row.cache_read) << row.model;
+    }
+}
+
+TEST(CostTrackerTest, RecordCostPricesBedrockId) {
+    auto tracker = std::make_shared<CostTracker>(std::make_shared<ModelPricing>());
+    auto record = tracker->record_cost("s", "a", "us.anthropic.claude-sonnet-5", 1000000, 1000000);
+    EXPECT_NEAR(record.total_cost, 12.00, kEps);
+}
+
+TEST(CostTrackerTest, RecordUsageCarriesCacheBreakdown) {
+    auto tracker = std::make_shared<CostTracker>(std::make_shared<ModelPricing>());
+    auto record = tracker->record_usage("s", "a", "global.anthropic.claude-opus-5-5",
+                                        usage_of(1000000, 0, 1000000, 1000000));
+    // Opus 5.5: $4 input, $0.20 cache read, $5 5m cache write.
+    EXPECT_NEAR(record.input_cost, 4.00, kEps);
+    EXPECT_NEAR(record.cache_read_cost, 0.20, kEps);
+    EXPECT_NEAR(record.cache_creation_cost, 5.00, kEps);
+    EXPECT_NEAR(record.total_cost, 9.20, kEps);
+    EXPECT_EQ(record.cache_read_tokens, 1000000);
+    EXPECT_EQ(record.cache_creation_tokens, 1000000);
+    EXPECT_NEAR(tracker->get_global_cost(), 9.20, kEps);
+
+    auto json = record.to_json();
+    EXPECT_EQ(json["cache_read_tokens"], 1000000);
+    EXPECT_DOUBLE_EQ(json["cache_creation_cost"].get<double>(), 5.00);
+
+    auto restored = CostRecord::from_json(json);
+    EXPECT_EQ(restored.cache_creation_tokens, 1000000);
+    EXPECT_DOUBLE_EQ(restored.cache_read_cost, record.cache_read_cost);
+}
+
+TEST(CostRecordTest, FromJsonAcceptsRecordsWithoutCacheFields) {
+    auto tracker = std::make_shared<CostTracker>(std::make_shared<ModelPricing>());
+    auto json = tracker->record_cost("s", "a", "claude-sonnet-4", 1000, 500).to_json();
+    for (const char* key : {"cache_read_tokens", "cache_creation_tokens", "cache_read_cost",
+                            "cache_creation_cost"}) {
+        json.erase(key);
+    }
+    auto restored = CostRecord::from_json(json);
+    EXPECT_EQ(restored.cache_read_tokens, 0);
+    EXPECT_DOUBLE_EQ(restored.cache_creation_cost, 0.0);
 }

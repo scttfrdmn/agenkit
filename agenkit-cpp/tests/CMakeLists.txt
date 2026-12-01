@@ -352,6 +352,11 @@ add_executable(test_budget infrastructure/test_budget.cpp)
 target_link_libraries(test_budget agenkit gtest_main)
 add_test(NAME budget_tests COMMAND test_budget)
 
+# Infrastructure tests - Budget limiter (#1131)
+add_executable(test_budget_limiter infrastructure/test_budget_limiter.cpp)
+target_link_libraries(test_budget_limiter agenkit gtest_main)
+add_test(NAME budget_limiter_tests COMMAND test_budget_limiter)
+
 # Infrastructure tests - Middleware
 add_executable(test_middleware infrastructure/test_middleware.cpp)
 target_link_libraries(test_middleware agenkit gtest_main)

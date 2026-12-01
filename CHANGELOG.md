@@ -7,7 +7,47 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.92.6] - 2026-11-30
+
+Budget enforcement now works in all nine languages (#1131), and a Go/Python
+regression from v0.92.4/v0.92.5 is fixed. In every language but Go and
+Python, the budget limiter either never recorded a cost, estimated tokens
+from character counts, or priced current Claude models at $0, so hard caps
+never fired. Each language now mirrors the Go (v0.92.4) and Python (v0.92.5)
+fix.
+
 ### Fixed
+
+- **Budget enforcement in TypeScript, Rust, Zig, C++, C#, Java and Scala**
+  (#1131). In each language the limiter now records each response's real
+  usage, read through that language's usage normalizer, including
+  prompt-cache reads and writes, so a hard cap fires. Current Claude and
+  Bedrock model IDs are priced from the same table as Go: list prices as of
+  2026-11-30, cache rates, and the Haiku 5.5 tier above 100K prompt tokens.
+  Each language has a `normalize_model_id` equivalent covering Bedrock
+  inference profiles, ARNs, `-v1:0` versions, 8-digit and ISO dates, and
+  Vertex `@` IDs, plus a set-rates override and an unknown-model policy
+  (`error` | `default_price` | `max_known_price`). The default is `error`
+  under a hard cap.
+  - **TypeScript** (#1140): `BudgetLimiter` never recorded a cost. It now
+    does, so callers who also call `recordCost` by hand will double-count.
+    The package root now exports `BudgetLimiter` and the pricing API.
+  - **Rust** (#1143): `BudgetLimiter` never recorded a cost, and an unknown
+    model returned `Err` with nothing recorded. The policy is set with
+    `BudgetLimiter::with_unknown_model_policy`; `process_with_budget`
+    returns a typed `BudgetError::UnknownModel`. Max known rates are
+    $30/$75 per M because the table includes `gpt-4`.
+  - **Zig** (#1144): the budget module had never compiled or run, and the
+    adapters' `usage`/`model` metadata pointed into a freed parse arena.
+    Both are fixed. Typed errors come from `processChecked`.
+  - **C++** (#1142): there was no `BudgetLimiter`; one is added. Pricing
+    no longer falls back silently.
+  - **C#** (#1141), **Java** (#1139) and **Scala** (#1138): the limiters
+    estimated tokens from characters instead of reading usage, and unknown
+    models were priced at $0 (C#, Scala) or $1/$3 (Java). Several Claude
+    rows were mispriced (Scala `claude-opus-4-6` and `claude-haiku-4-5`,
+    Java `claude-opus-4-5`). The OpenAI adapters now report usage and
+    `model`, and the Anthropic adapters emit `model`.
 
 - **Go (v0.92.4) and Python (v0.92.5) regression: a hard-cap
   `BudgetLimiter` raised `UnknownModelError` on every OpenAI response**
@@ -19,6 +59,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   these responses were silently priced at $0.01 per million tokens.
   `NormalizeModelID`/`normalize_model_id` now also strip a trailing
   `-YYYY-MM-DD`.
+
+### Dependencies
+
+- Dependabot updates: Go minor/patch group (with `go mod tidy` across the
+  example modules), npm, cargo, Maven (mockito), GitHub Actions, docs
+  requirements (mkdocs-material, pymdown-extensions,
+  git-revision-date-localized), and ruff 0.17.6 with the pre-commit pin
+  bumped to match (#1122-#1134).
 
 ## [v0.92.5] - 2026-11-30
 

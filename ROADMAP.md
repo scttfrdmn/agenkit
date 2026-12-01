@@ -1812,6 +1812,10 @@ High-level only — issue lists live on the milestones.
 - Python `BudgetLimiter` recorded $0 for Anthropic responses; current Claude and Bedrock
   IDs priced, unknown-model policy (#1131, #1135). Remaining languages tracked in #1131
 
+**v0.92.6 — Budget enforcement in all languages (patch)**
+- TS, Rust, Zig, C++, C#, Java and Scala budget limiters record real usage and price
+  current Claude/Bedrock IDs (#1131); Go/Python OpenAI dated-ID regression fixed
+
 **v0.93.0 — Graph/Framework-Builder Support** ([milestone #98](https://github.com/scttfrdmn/agenkit/milestone/98))
 - Durable interrupt/resume contract in `agenkit.checkpointing`, wired to
   `HumanInLoopAgent` and `minilanggraph` (#934, #932); HITL gating/escalation (#935)

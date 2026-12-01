@@ -136,6 +136,7 @@ TEST(LiteLLMAgentTest, ConfigSetterValidatesModel) {
 // Test 9: Model constants are defined correctly
 TEST(LiteLLMAgentTest, ModelConstantsAreDefined) {
     // OpenAI models
+    EXPECT_STREQ(LiteLLMModels::GPT_4O, "gpt-4o");
     EXPECT_STREQ(LiteLLMModels::GPT_6_LUNA, "gpt-6-luna");
     EXPECT_STREQ(LiteLLMModels::GPT_4, "gpt-4");
     EXPECT_STREQ(LiteLLMModels::GPT_4O_MINI, "gpt-4o-mini");
@@ -161,7 +162,6 @@ TEST(LiteLLMAgentTest, ModelConstantsAreDefined) {
 #pragma GCC diagnostic ignored "-Wdeprecated-declarations"
 TEST(LiteLLMAgentTest, DeprecatedModelConstantsKeepTheirValues) {
     EXPECT_STREQ(LiteLLMModels::GPT_4_TURBO, "gpt-4-turbo");
-    EXPECT_STREQ(LiteLLMModels::GPT_4O, "gpt-4o");
     EXPECT_STREQ(LiteLLMModels::GPT_3_5_TURBO, "gpt-3.5-turbo");
     EXPECT_STREQ(LiteLLMModels::CLAUDE_3_5_SONNET, "claude-3-5-sonnet-20241022");
     EXPECT_STREQ(LiteLLMModels::CLAUDE_3_OPUS, "claude-3-opus-20240229");
@@ -179,7 +179,7 @@ TEST(LiteLLMAgentTest, DefaultConfigurationValues) {
     LiteLLMConfig config;
 
     EXPECT_EQ(config.base_url, "http://localhost:4000");
-    EXPECT_EQ(config.model, "gpt-6-luna");
+    EXPECT_EQ(config.model, "gpt-4o");
     EXPECT_FALSE(config.api_key.has_value());
     EXPECT_FALSE(config.temperature.has_value());
     EXPECT_FALSE(config.max_tokens.has_value());

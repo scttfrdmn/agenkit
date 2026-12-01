@@ -159,9 +159,23 @@ TEST(BudgetAdapterDefaultsTest, EveryCloudAdapterDefaultIsPricedUnderAHardCap) {
     }
 }
 
-TEST(BudgetAdapterDefaultsTest, NewDefaultsArePricedAtListRates) {
+// The OpenAI and LiteLLM defaults stay on gpt-4o in v0.92.7: gpt-6-luna is a
+// reasoning model, and these adapters' max_tokens and temperature defaults
+// are not yet verified against it.
+TEST(BudgetAdapterDefaultsTest, OpenAIStyleDefaultsAreGpt4oAtListRates) {
+    EXPECT_EQ(OpenAIConfig{}.model, "gpt-4o");
+    EXPECT_EQ(LiteLLMConfig{}.model, "gpt-4o");
+
+    auto gpt4o = std::make_shared<ModelPricing>()->rates("gpt-4o");
+    ASSERT_TRUE(gpt4o.has_value());
+    EXPECT_DOUBLE_EQ(gpt4o->input, 2.50);
+    EXPECT_DOUBLE_EQ(gpt4o->output, 10.00);
+}
+
+TEST(BudgetAdapterDefaultsTest, NewRowsArePricedAtListRates) {
     auto pricing = std::make_shared<ModelPricing>();
 
+    // Not a default yet, but priced so callers can choose it under a cap
     auto luna = pricing->rates("gpt-6-luna");
     ASSERT_TRUE(luna.has_value());
     EXPECT_DOUBLE_EQ(luna->input, 0.10);

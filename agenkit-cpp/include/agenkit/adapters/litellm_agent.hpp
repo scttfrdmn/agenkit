@@ -30,9 +30,9 @@ struct LiteLLMConfig {
     /// LiteLLM proxy base URL (default: http://localhost:4000)
     std::string base_url{"http://localhost:4000"};
 
-    /// Model identifier in LiteLLM format (e.g., 'gpt-6-luna', 'claude-sonnet-5-5',
-    /// 'ollama/llama2'; default: gpt-6-luna)
-    std::string model{"gpt-6-luna"};
+    /// Model identifier in LiteLLM format (e.g., 'gpt-4o', 'claude-sonnet-5-5',
+    /// 'ollama/llama2'; default: gpt-4o)
+    std::string model{"gpt-4o"};
 
     /// API key for LiteLLM proxy authentication (optional)
     std::optional<std::string> api_key;
@@ -65,7 +65,7 @@ struct LiteLLMConfig {
  * - Error handling with typed errors
  *
  * Supported providers through LiteLLM:
- * - OpenAI (gpt-6-luna)
+ * - OpenAI (gpt-4o)
  * - Anthropic (claude-sonnet-5-5)
  * - AWS Bedrock (bedrock/us.anthropic.claude-sonnet-5-5)
  * - Google Gemini (gemini/gemini-3.6-flash)
@@ -79,7 +79,7 @@ struct LiteLLMConfig {
  * @code
  * LiteLLMConfig config;
  * config.base_url = "http://localhost:4000";
- * config.model = LiteLLMModels::GPT_6_LUNA;
+ * config.model = LiteLLMModels::GPT_4O;
  * config.api_key = "sk-litellm-...";
  * config.temperature = 0.7;
  *
@@ -197,12 +197,11 @@ namespace LiteLLMModels {
     // OpenAI models
     constexpr const char* GPT_6_LUNA = "gpt-6-luna";
     constexpr const char* GPT_4 = "gpt-4";
-    [[deprecated("gpt-4-turbo was shut down on 2026-10-23; use LiteLLMModels::GPT_6_LUNA")]]
+    [[deprecated("gpt-4-turbo was shut down on 2026-10-23; use LiteLLMModels::GPT_4O")]]
     constexpr const char* GPT_4_TURBO = "gpt-4-turbo";
-    [[deprecated("gpt-4o shuts down on 2027-01-14; use LiteLLMModels::GPT_6_LUNA")]]
-    constexpr const char* GPT_4O = "gpt-4o";
+    constexpr const char* GPT_4O = "gpt-4o";  // LiteLLMConfig's default
     constexpr const char* GPT_4O_MINI = "gpt-4o-mini";
-    [[deprecated("gpt-3.5-turbo was shut down on 2026-10-23; use LiteLLMModels::GPT_6_LUNA")]]
+    [[deprecated("gpt-3.5-turbo was shut down on 2026-10-23; use LiteLLMModels::GPT_4O")]]
     constexpr const char* GPT_3_5_TURBO = "gpt-3.5-turbo";
 
     // Anthropic models

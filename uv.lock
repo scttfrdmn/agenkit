@@ -10,7 +10,7 @@ resolution-markers = [
 
 [[package]]
 name = "agenkit"
-version = "0.92.6"
+version = "0.92.7"
 source = { editable = "." }
 dependencies = [
     { name = "aiohttp" },

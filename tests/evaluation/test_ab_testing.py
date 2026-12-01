@@ -584,3 +584,82 @@ async def test_ab_test_agent_errors():
     # All samples should be 0.0 due to errors
     assert results["accuracy"].control_variant.mean == 0.0
     assert results["accuracy"].treatment_variant.mean == 0.0
+
+
+# Zero-variance t-test (#835)
+
+
+class CannedAgent:
+    """Answers every prompt with the same reply."""
+
+    def __init__(self, reply: str):
+        self.reply = reply
+        self.name = f"canned:{reply}"
+
+    async def process(self, message: Message, session_id=None):
+        return Message(role="assistant", content=self.reply)
+
+
+def _p_value(control: list[float], treatment: list[float]) -> float:
+    """Run the default t-test over fixed samples and return its p-value."""
+    ab_test = ABTest(name="zero_variance", control_agent=None, treatment_agent=None)
+    ab_test.control.samples = control
+    ab_test.treatment.samples = treatment
+    return ab_test._run_statistical_test("accuracy").p_value
+
+
+def test_t_test_zero_variance_equal_means_is_no_difference():
+    """Zero variance with equal means is genuinely no difference: p = 1.0.
+
+    scipy's ttest_ind returns NaN here, which is neither significant nor not. The
+    second pair's means differ only by summation rounding.
+    """
+    assert _p_value([1.0, 1.0, 1.0], [1.0, 1.0]) == 1.0
+    assert _p_value([0.1, 0.1, 0.1], [0.1, 0.1]) == 1.0
+
+
+def test_t_test_zero_variance_different_means_is_perfect_separation():
+    """Zero variance with different means is perfect separation: p = 0.0."""
+    assert _p_value([0.0, 0.0, 0.0], [1.0, 1.0, 1.0]) == 0.0
+    assert _p_value([0.75, 0.75], [0.25, 0.25, 0.25]) == 0.0
+
+
+def test_t_test_single_sample_per_arm_is_inconclusive():
+    """One sample per arm has no variance estimate. scipy returns NaN; report 1.0."""
+    assert _p_value([0.0], [1.0]) == 1.0
+
+
+@pytest.mark.asyncio
+async def test_ab_test_always_right_beats_always_wrong_under_t_test():
+    """#835's reproduction end to end, through the default test type."""
+    ab_test = ABTest(
+        name="right_vs_wrong",
+        control_agent=CannedAgent("the answer is 7"),
+        treatment_agent=CannedAgent("the answer is 42"),
+        metrics=["accuracy"],
+    )
+    test_cases = [{"input": "What is 6 x 7?", "expected": "42"}] * 20
+
+    result = (await ab_test.run(test_cases, shuffle=False))["accuracy"]
+
+    assert result.control_variant.mean == 0.0
+    assert result.treatment_variant.mean == 1.0
+    assert result.p_value == 0.0
+    assert result.is_significant
+    assert result.winner == "treatment"
+
+
+@pytest.mark.asyncio
+async def test_ab_test_identical_agents_report_p_one_not_nan():
+    """Two agents that score identically and constantly report p = 1.0, not NaN."""
+    agent = CannedAgent("the answer is 42")
+    ab_test = ABTest(
+        name="identical", control_agent=agent, treatment_agent=agent, metrics=["accuracy"]
+    )
+    test_cases = [{"input": "What is 6 x 7?", "expected": "42"}] * 20
+
+    result = (await ab_test.run(test_cases, shuffle=False))["accuracy"]
+
+    assert result.p_value == 1.0
+    assert not result.is_significant
+    assert result.winner is None

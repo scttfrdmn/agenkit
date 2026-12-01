@@ -49,7 +49,7 @@ public class FreeSystemsAndDefaultsTests
     public static TheoryData<string, Func<HttpClient, ILlmClient>, Func<string, string>, string> DefaultAdapters => new()
     {
         { "AnthropicAdapter", http => new AnthropicAdapter("test-key", httpClient: http), AnthropicBody, "claude-sonnet-5-5" },
-        { "OpenAiAdapter", http => new OpenAiAdapter("test-key", httpClient: http), OpenAiBody, "gpt-6-luna" },
+        { "OpenAiAdapter", http => new OpenAiAdapter("test-key", httpClient: http), OpenAiBody, "gpt-4o" },
     };
 
     [Theory]

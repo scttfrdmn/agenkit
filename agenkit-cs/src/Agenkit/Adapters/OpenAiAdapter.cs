@@ -24,9 +24,9 @@ public class OpenAiAdapter : ILlmClient, IDisposable
 
     /// <summary>Creates an OpenAI adapter.</summary>
     /// <param name="apiKey">OpenAI API key.</param>
-    /// <param name="model">Model name; defaults to "gpt-6-luna".</param>
+    /// <param name="model">Model name; defaults to "gpt-4o".</param>
     /// <param name="httpClient">Optional custom HttpClient.</param>
-    public OpenAiAdapter(string apiKey, string model = "gpt-6-luna", HttpClient? httpClient = null)
+    public OpenAiAdapter(string apiKey, string model = "gpt-4o", HttpClient? httpClient = null)
     {
         if (string.IsNullOrWhiteSpace(apiKey))
             throw new ArgumentException("api key cannot be empty", nameof(apiKey));

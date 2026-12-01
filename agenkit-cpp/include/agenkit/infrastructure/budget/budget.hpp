@@ -98,8 +98,9 @@
 ///
 /// **Free systems:** BudgetLimiter records a response from a local model at
 /// $0 and never raises UnknownModelError for it: its gen_ai_system metadata
-/// is in FREE_SYSTEMS ("ollama"), or its model starts with one of
-/// FREE_MODEL_PREFIXES ("ollama/", "ollama_chat/").
+/// is in FREE_SYSTEMS ("ollama", "ollama_chat"), or its model starts with one
+/// of FREE_MODEL_PREFIXES ("ollama/", "ollama_chat/"). Rates set for the
+/// model with ModelPricing::set_rates() still take precedence.
 ///
 /// # Cost Analysis
 ///

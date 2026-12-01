@@ -12,6 +12,9 @@ namespace budget {
 
 namespace {
 
+/// Provider recorded for rates set with ModelPricing::set_rates()
+constexpr const char* kCustomProvider = "custom";
+
 /// Input and output rates; cache rates are derived from input.
 ModelRates io_rates(double input, double output) {
     ModelRates r;
@@ -248,6 +251,15 @@ std::optional<ModelRates> ModelPricing::rates(const std::string& model) const {
     return entry->rates;
 }
 
+std::optional<ModelRates> ModelPricing::custom_rates(const std::string& model) const {
+    std::shared_lock lock(mutex_);
+    const Entry* entry = lookup(model);
+    if (entry == nullptr || entry->provider != kCustomProvider) {
+        return std::nullopt;
+    }
+    return entry->rates;
+}
+
 ModelRates ModelPricing::default_rates() const {
     std::shared_lock lock(mutex_);
     return pricing_data_.at("default").rates;
@@ -278,7 +290,7 @@ ModelRates ModelPricing::max_rates() const {
 
 void ModelPricing::set_rates(const std::string& model, ModelRates rates) {
     std::unique_lock lock(mutex_);
-    pricing_data_[model] = Entry{"custom", std::move(rates)};
+    pricing_data_[model] = Entry{kCustomProvider, std::move(rates)};
 }
 
 PricingInfo ModelPricing::get_model_pricing(const std::string& model) const {

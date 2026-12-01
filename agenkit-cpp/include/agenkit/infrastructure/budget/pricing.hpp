@@ -18,8 +18,11 @@ namespace budget {
 ///
 /// A response whose system metadata (adapters::METADATA_KEY_GEN_AI_SYSTEM)
 /// equals one of these, ignoring case, costs $0 and never raises
-/// UnknownModelError. Its tokens are still recorded.
-inline constexpr std::array<std::string_view, 1> FREE_SYSTEMS = {"ollama"};
+/// UnknownModelError. Its tokens are still recorded. Rates set for the model
+/// with ModelPricing::set_rates() take precedence over this rule.
+/// "ollama_chat" is the system LiteLLMAgent stamps for an "ollama_chat/..."
+/// model.
+inline constexpr std::array<std::string_view, 2> FREE_SYSTEMS = {"ollama", "ollama_chat"};
 
 /// Model-ID prefixes LiteLLM uses to route to a free system (#1148)
 ///
@@ -90,6 +93,13 @@ public:
     /// @param model Model name
     /// @return The rates, or std::nullopt when the model is unknown
     std::optional<ModelRates> rates(const std::string& model) const;
+
+    /// Rates set with set_rates() or update_pricing(), matched as rates()
+    /// matches. BudgetLimiter charges these ahead of the free-system rule.
+    ///
+    /// @param model Model name
+    /// @return The rates, or std::nullopt when the model has no explicit rates
+    std::optional<ModelRates> custom_rates(const std::string& model) const;
 
     /// Fallback rates used for unknown models under
     /// UnknownModelPolicy::DefaultPrice

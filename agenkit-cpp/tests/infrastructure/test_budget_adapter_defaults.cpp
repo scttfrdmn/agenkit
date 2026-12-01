@@ -222,12 +222,22 @@ TEST(BudgetAdapterDefaultsTest, OllamaDefaultModelIsFreeUnderAHardCap) {
 
 TEST(BudgetAdapterDefaultsTest, LiteLLMOllamaModelIsFreeUnderAHardCap) {
     // The proxy may report the model with or without LiteLLM's routing prefix;
-    // either way the adapter's system metadata marks it as Ollama.
-    for (const std::string reported : {"ollama/llama2", "llama2"}) {
-        SCOPED_TRACE("proxy reports " + reported);
+    // either way the adapter stamps the prefix as the system.
+    struct Case {
+        std::string configured;
+        std::string reported;
+    };
+    const std::vector<Case> cases = {
+        {LiteLLMModels::OLLAMA_LLAMA2, "ollama/llama2"},
+        {LiteLLMModels::OLLAMA_LLAMA2, "llama2"},
+        {"ollama_chat/llama3.3", "llama3.3"},
+    };
+    for (const auto& tc : cases) {
+        SCOPED_TRACE(tc.configured + ", proxy reports " + tc.reported);
         StandInServer proxy;
         proxy.server().Post("/chat/completions",
-                            [reported](const httplib::Request&, httplib::Response& res) {
+                            [reported = tc.reported](const httplib::Request&,
+                                                     httplib::Response& res) {
             reply_json(res, {{"id", "chatcmpl-1"},
                              {"model", reported},
                              {"choices", {{{"message", {{"role", "assistant"}, {"content", "ok"}}},
@@ -239,11 +249,13 @@ TEST(BudgetAdapterDefaultsTest, LiteLLMOllamaModelIsFreeUnderAHardCap) {
 
         LiteLLMConfig config;
         config.base_url = proxy.url();
-        config.model = LiteLLMModels::OLLAMA_LLAMA2;
+        config.model = tc.configured;
         auto tracker = make_tracker();
 
         auto result = call(std::make_shared<LiteLLMAgent>(config), tracker);
         ASSERT_TRUE(result.is_ok()) << result.unwrap_err().message();
+        EXPECT_EQ(result.unwrap().metadata().value("gen_ai_system", ""),
+                  tc.configured.substr(0, tc.configured.find('/')));
         EXPECT_DOUBLE_EQ(tracker->get_global_cost(), 0.0);
         ASSERT_EQ(tracker->count(), 1u);
         EXPECT_EQ(tracker->query()[0].input_tokens, kMillion);
@@ -261,12 +273,69 @@ TEST(BudgetAdapterDefaultsTest, LiteLLMOllamaModelIDsAreFreeWithoutSystemMetadat
     }
 }
 
+// LiteLLM's ollama_chat route is free by its system alone, with a bare model ID
+TEST(BudgetAdapterDefaultsTest, OllamaChatSystemWithBareModelIsFree) {
+    auto tracker = make_tracker();
+    auto result = call(
+        std::make_shared<FixedResponseAgent>(response_for("llama3.3", "ollama_chat")), tracker);
+    ASSERT_TRUE(result.is_ok()) << result.unwrap_err().message();
+    EXPECT_DOUBLE_EQ(tracker->get_global_cost(), 0.0);
+    EXPECT_EQ(tracker->count(), 1u);
+}
+
 TEST(BudgetAdapterDefaultsTest, OllamaSystemIsMatchedIgnoringCase) {
     auto tracker = make_tracker();
     auto result = call(std::make_shared<FixedResponseAgent>(response_for("qwen2.5:7b", "Ollama")),
                        tracker);
     ASSERT_TRUE(result.is_ok()) << result.unwrap_err().message();
     EXPECT_DOUBLE_EQ(tracker->get_global_cost(), 0.0);
+}
+
+// Explicit rates come first: a user who prices local inference (power,
+// amortized hardware) is charged those rates, not $0.
+TEST(BudgetAdapterDefaultsTest, ExplicitRatesWinOverTheFreeRule) {
+    struct Case {
+        const char* name;
+        std::string model;
+        std::string system;
+    };
+    const std::vector<Case> cases = {
+        {"ollama system", "llama3.3", "ollama"},
+        {"LiteLLM ollama/ prefix", "ollama/llama2", ""},
+        {"LiteLLM ollama_chat/ prefix and ollama system", "ollama_chat/llama3.3", "ollama"},
+    };
+    for (const auto& tc : cases) {
+        SCOPED_TRACE(tc.name);
+        auto tracker = make_tracker();
+        ModelRates rates;
+        rates.input = 0.05;
+        rates.output = 0.10;
+        tracker->pricing()->set_rates(tc.model, rates);
+
+        auto result = call(std::make_shared<FixedResponseAgent>(response_for(tc.model, tc.system)),
+                           tracker);
+        ASSERT_TRUE(result.is_ok()) << result.unwrap_err().message();
+        EXPECT_DOUBLE_EQ(tracker->get_global_cost(), 0.15);
+    }
+}
+
+TEST(BudgetAdapterDefaultsTest, ExplicitRatesWinForTheOllamaAdapter) {
+    StandInServer ollama;
+    ollama.server().Post("/api/chat", [](const httplib::Request& req, httplib::Response& res) {
+        reply_json(res, {{"model", json::parse(req.body).at("model")},
+                         {"message", {{"role", "assistant"}, {"content", "ok"}}},
+                         {"done", true},
+                         {"prompt_eval_count", kMillion},
+                         {"eval_count", kMillion}});
+    });
+    OllamaConfig config;
+    config.host = ollama.url();
+    auto tracker = make_tracker();
+    tracker->pricing()->update_pricing(config.model, 0.05, 0.10);
+
+    auto result = call(std::make_shared<OllamaAgent>(config), tracker);
+    ASSERT_TRUE(result.is_ok()) << result.unwrap_err().message();
+    EXPECT_DOUBLE_EQ(tracker->get_global_cost(), 0.15);
 }
 
 // ============================================================================

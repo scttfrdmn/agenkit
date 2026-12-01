@@ -69,10 +69,13 @@ private:
 /// its "model" metadata ("unknown" when absent). Responses without usage
 /// metadata are not recorded.
 ///
-/// A response from a free system is recorded at $0 and never raises
-/// UnknownModelError: its adapters::METADATA_KEY_GEN_AI_SYSTEM metadata is in
-/// FREE_SYSTEMS ("ollama", as OllamaAgent stamps), or its model starts with one
-/// of FREE_MODEL_PREFIXES (LiteLLM's "ollama/llama2").
+/// Rates are chosen in this order:
+/// 1. rates set for the model with ModelPricing::set_rates()
+/// 2. $0 for a free system: adapters::METADATA_KEY_GEN_AI_SYSTEM metadata in
+///    FREE_SYSTEMS ("ollama", as OllamaAgent stamps), or a model starting with
+///    one of FREE_MODEL_PREFIXES (LiteLLM's "ollama/llama2")
+/// 3. the built-in price table
+/// 4. the unknown-model policy
 ///
 /// Actions on budget exceeded:
 /// - "error": fail the call with BudgetExceededError

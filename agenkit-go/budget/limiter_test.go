@@ -372,3 +372,50 @@ func TestUnknownCloudModelStillRaisesUnderHardCap(t *testing.T) {
 		})
 	}
 }
+
+// TestExplicitRatesBeatFreeSystems: rates the user sets with SetRates or
+// UpdatePricing come before the free rule, so a local model that does cost
+// money (e.g. on rented hardware) can be charged. Rates set for another model
+// leave the free rule alone.
+func TestExplicitRatesBeatFreeSystems(t *testing.T) {
+	ollama := map[string]interface{}{agenkit.MetadataKeyGenAISystem: "ollama"}
+	cases := []struct {
+		name     string
+		price    func(*ModelPricing)
+		model    string
+		metadata map[string]interface{}
+		want     float64
+	}{
+		{
+			name:  "SetRates on the Ollama default",
+			price: func(p *ModelPricing) { p.SetRates("llama2", ModelRates{Input: 0.50, Output: 1.00}) },
+			model: "llama2", metadata: ollama, want: 1.50,
+		},
+		{
+			name:  "UpdatePricing on a LiteLLM ollama/ ID",
+			price: func(p *ModelPricing) { p.UpdatePricing("ollama/llama2", 0.50, 1.00) },
+			model: "ollama/llama2", want: 1.50,
+		},
+		{
+			name:  "rates for another model",
+			price: func(p *ModelPricing) { p.SetRates("mistral", ModelRates{Input: 0.50, Output: 1.00}) },
+			model: "llama2", metadata: ollama, want: 0,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			l, tracker := newLimiter(t, BudgetLimiterConfig{
+				GlobalBudget: ptr(100), Action: "error", UnknownModelPolicy: UnknownModelErrorPolicy,
+			})
+			tc.price(tracker.Pricing())
+			agent := l.Wrap(&usageAgent{model: tc.model, usage: hardCapUsage, metadata: tc.metadata})
+
+			if _, err := agent.Process(context.Background(), agenkit.NewMessage("user", "hi")); err != nil {
+				t.Fatalf("Process: %v", err)
+			}
+			if got, _ := tracker.GetGlobalCost(context.Background(), nil, nil); !approx(got, tc.want) {
+				t.Errorf("recorded $%.4f, want $%.4f", got, tc.want)
+			}
+		})
+	}
+}

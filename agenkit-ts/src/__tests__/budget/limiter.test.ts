@@ -396,13 +396,12 @@ const ADAPTER_SHAPES: ShapeCase[] = [
       const a = new OpenAIAgent({ apiKey: 'test-key' });
       setClient(a, {
         chat: {
-          completions: { create: vi.fn().mockResolvedValue(openaiResponse('gpt-6-luna')) },
+          completions: { create: vi.fn().mockResolvedValue(openaiResponse('gpt-4o')) },
         },
       });
       return a;
     },
-    // gpt-6-luna: $0.10 input, $0.50 output
-    want: 0.6,
+    want: 12.5,
   },
   {
     adapter: 'llm/openai-compatible.ts',
@@ -768,7 +767,7 @@ const ADAPTER_DEFAULTS: DefaultCase[] = [
   },
   {
     adapter: 'adapters/openai.ts',
-    model: 'gpt-6-luna',
+    model: 'gpt-4o',
     make: (sent) => {
       const a = new OpenAIAdapter({ apiKey: 'test-key' });
       setClient(a, {
@@ -786,7 +785,7 @@ const ADAPTER_DEFAULTS: DefaultCase[] = [
   },
   {
     adapter: 'llm/openai.ts',
-    model: 'gpt-6-luna',
+    model: 'gpt-4o',
     make: (sent) => {
       const a = new OpenAIAgent({ apiKey: 'test-key' });
       setClient(a, {
@@ -824,7 +823,7 @@ const ADAPTER_DEFAULTS: DefaultCase[] = [
   },
   {
     adapter: 'adapters/litellm.ts',
-    model: 'gpt-6-luna',
+    model: 'gpt-4o',
     make: (sent) => {
       vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
         const { model } = fetchBody(init);

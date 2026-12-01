@@ -10,7 +10,7 @@
  *
  * const adapter = new OpenAIAdapter({
  *   apiKey: process.env.OPENAI_API_KEY,
- *   model: 'gpt-6-luna',
+ *   model: 'gpt-4o',
  *   temperature: 0.7,
  * });
  *
@@ -34,7 +34,7 @@ export interface OpenAIConfig {
   /** OpenAI API key. If not provided, uses OPENAI_API_KEY environment variable */
   apiKey?: string;
 
-  /** Model to use (default 'gpt-6-luna') */
+  /** Model to use (default 'gpt-4o') */
   model?: string;
 
   /** Temperature for sampling (0.0 - 2.0) */
@@ -63,7 +63,7 @@ export interface OpenAIConfig {
  * OpenAI adapter implementing the Agent interface.
  *
  * Features:
- * - Support for gpt-6-luna and other OpenAI chat models
+ * - Support for gpt-4o and other OpenAI chat models
  * - Streaming and non-streaming completion
  * - Full metadata tracking (tokens, finish reason, model)
  * - Configurable parameters (temperature, max_tokens, etc.)
@@ -83,7 +83,7 @@ export class OpenAIAdapter implements Agent {
    */
   constructor(config: OpenAIConfig = {}) {
     this.config = {
-      model: config.model || 'gpt-6-luna',
+      model: config.model || 'gpt-4o',
       temperature: config.temperature ?? 0.7,
       maxTokens: config.maxTokens ?? 1024,
       topP: config.topP ?? 1.0,

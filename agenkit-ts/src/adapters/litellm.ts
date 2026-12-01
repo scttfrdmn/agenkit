@@ -11,7 +11,7 @@
  *
  * const adapter = new LiteLLMAdapter({
  *   baseUrl: 'http://localhost:4000',
- *   model: 'gpt-6-luna',
+ *   model: 'gpt-4o',
  *   apiKey: 'sk-litellm-...',
  * });
  *
@@ -23,7 +23,7 @@
  * ```
  *
  * Supported providers through LiteLLM:
- * - OpenAI (gpt-6-luna)
+ * - OpenAI (gpt-4o)
  * - Anthropic (claude-sonnet-5-5)
  * - AWS Bedrock (bedrock/us.anthropic.claude-sonnet-5-5)
  * - Google Gemini (gemini/gemini-3.6-flash)
@@ -62,7 +62,7 @@ export interface LiteLLMConfig {
   baseUrl?: string;
 
   /**
-   * Model identifier in LiteLLM format (default 'gpt-6-luna'; e.g. 'claude-sonnet-5-5',
+   * Model identifier in LiteLLM format (default 'gpt-4o'; e.g. 'claude-sonnet-5-5',
    * 'ollama/llama2'). Responses carry the route prefix as `gen_ai_system`, so `BudgetLimiter`
    * prices an `ollama/` model at $0 unless you set rates for it.
    */
@@ -190,7 +190,7 @@ export class LiteLLMAdapter implements Agent {
   constructor(config: LiteLLMConfig = {}) {
     this.config = {
       baseUrl: config.baseUrl || 'http://localhost:4000',
-      model: config.model || 'gpt-6-luna',
+      model: config.model || 'gpt-4o',
       apiKey: config.apiKey,
       temperature: config.temperature ?? 0.7,
       maxTokens: config.maxTokens ?? 1024,

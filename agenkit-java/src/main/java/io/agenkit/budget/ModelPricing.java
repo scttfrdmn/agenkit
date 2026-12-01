@@ -47,6 +47,8 @@ public final class ModelPricing {
     private static final Pattern DATE_SUFFIX = Pattern.compile("-\\d{8}$");
     /** Trailing Bedrock model version: -v1:0, -v2. */
     private static final Pattern VERSION_SUFFIX = Pattern.compile("-v\\d+(:\\d+)?$");
+    /** Trailing OpenAI snapshot date: gpt-4o-2024-08-06. */
+    private static final Pattern DASHED_DATE_SUFFIX = Pattern.compile("-\\d{4}-\\d{2}-\\d{2}$");
 
     private static final Map<String, ModelRates> BUILT_IN_RATES = builtInRates();
     private static final ModelPricing BUILT_IN = new ModelPricing();
@@ -110,13 +112,16 @@ public final class ModelPricing {
      * last {@code /}), a Vertex {@code @version} suffix, anything up to and
      * including a Bedrock {@code anthropic.} provider prefix (which also removes
      * geo prefixes such as {@code us.}, {@code eu.}, {@code apac.} and
-     * {@code global.}), a Bedrock version suffix such as {@code -v1:0}, and a
-     * trailing 8-digit snapshot date. Mirrors Go's {@code budget.NormalizeModelID}.
+     * {@code global.}), a Bedrock version suffix such as {@code -v1:0}, a
+     * trailing 8-digit snapshot date, and a trailing OpenAI-style
+     * {@code -YYYY-MM-DD} snapshot date. The first five steps mirror Go's
+     * {@code budget.NormalizeModelID}.
      *
      * <pre>
      * us.anthropic.claude-sonnet-5               -&gt; claude-sonnet-5
      * anthropic.claude-sonnet-4-5-20250929-v1:0  -&gt; claude-sonnet-4-5
      * claude-opus-4-5@20251101                   -&gt; claude-opus-4-5
+     * gpt-4o-2024-08-06                          -&gt; gpt-4o
      * arn:aws:bedrock:us-east-1:1:inference-profile/global.anthropic.claude-opus-5-5
      *                                            -&gt; claude-opus-5-5
      * </pre>
@@ -144,7 +149,8 @@ public final class ModelPricing {
             s = s.substring(provider + "anthropic.".length());
         }
         s = VERSION_SUFFIX.matcher(s).replaceAll("");
-        return DATE_SUFFIX.matcher(s).replaceAll("");
+        s = DATE_SUFFIX.matcher(s).replaceAll("");
+        return DASHED_DATE_SUFFIX.matcher(s).replaceAll("");
     }
 
     /**

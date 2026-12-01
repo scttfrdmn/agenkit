@@ -82,6 +82,10 @@ class BudgetLimiterUsageTest {
                 Arguments.of("openai", "gpt-4o",
                         Map.of("prompt_tokens", m, "completion_tokens", m, "total_tokens", 2 * m),
                         5.00 + 15.00),
+                // OpenAI-compatible response naming a dated snapshot: priced as gpt-4o, no UnknownModelException
+                Arguments.of("openai (dated snapshot)", "gpt-4o-2024-08-06",
+                        Map.of("prompt_tokens", m, "completion_tokens", m, "total_tokens", 2 * m),
+                        5.00 + 15.00),
                 // Bedrock-style usage under an inference-profile ID (Integer)
                 Arguments.of("bedrock", "us.anthropic.claude-sonnet-5",
                         Map.of("prompt_tokens", 1_000_000, "completion_tokens", 1_000_000, "total_tokens", 2_000_000),

@@ -57,6 +57,12 @@ class UnknownModelException(val model: String)
   * the response's `model` metadata key. When the response carries no usage, the
   * tokens are estimated with `estimateTokens` as before.
   *
+  * A free response ([[ModelPricing.isFree]]: its `gen_ai_system` metadata is
+  * `ollama` or `ollama_chat`, or its model is a LiteLLM `ollama/` ID) records
+  * its tokens at $0 and never fails with [[UnknownModelException]] (#1148), unless `pricing`
+  * has explicit rates for its model: explicit rates come first, then the free
+  * rule, then the built-in table.
+  *
   * @param model              the model to price at when the response has no
   *   `model` key; blank means `"unknown"`
   * @param estimateTokens     token estimate for a request or response, used
@@ -105,7 +111,10 @@ class BudgetLimiter(
       TokenUsage(in, out, in + out, 0L, 0L)
     }
 
-    pricing.rates(modelId) match
+    // Explicit rates, then $0 for a free response (#1148), then the built-in table.
+    val system = response.metadata.get(ModelPricing.GenAiSystemMetadataKey).collect { case s: String => s }
+
+    pricing.responseRates(modelId, system) match
       case Some(rates) =>
         tracker.recordAt(modelId, usage, rates)
         Success(response)

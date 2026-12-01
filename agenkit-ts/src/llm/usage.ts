@@ -38,9 +38,27 @@ export interface UsageReporter {
   usage(): Usage | undefined;
 }
 
-/** Coerce an unknown numeric metadata value to a number; 0 when not numeric. */
+/**
+ * Coerce an unknown numeric metadata value to a whole token count; 0 when not
+ * numeric. Accepts numbers, bigints and numeric strings (as some gateways
+ * report them); fractional values are truncated.
+ */
 function toNum(v: unknown): number {
-  return typeof v === 'number' && Number.isFinite(v) ? v : 0;
+  let n: number;
+  switch (typeof v) {
+    case 'number':
+      n = v;
+      break;
+    case 'bigint':
+      n = Number(v);
+      break;
+    case 'string':
+      n = v.trim() === '' ? NaN : Number(v);
+      break;
+    default:
+      return 0;
+  }
+  return Number.isFinite(n) ? Math.trunc(n) : 0;
 }
 
 /**
@@ -83,6 +101,11 @@ export function usageFromMessage(message: Message | null | undefined): [Usage, b
     'completion_tokens',
     'output_tokens',
     'total_tokens',
+    'cache_read_tokens',
+    'cache_read_input_tokens',
+    'cache_creation_tokens',
+    'cache_creation_input_tokens',
+    'cache_write_tokens',
   ];
   const hasUsage = tokenKeys.some((k) => k in source);
   if (!hasUsage) {

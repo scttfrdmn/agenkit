@@ -1,9 +1,10 @@
 /**
  * Budget limiting middleware for cost control.
  *
- * Wraps an agent with budget enforcement, stopping execution when budgets are
- * exceeded. Supports per-session, per-agent, and global budgets with configurable
- * actions when limits are reached.
+ * Wraps an agent with budget enforcement: budgets are checked before each call
+ * and the response's cost is recorded after it, so a hard cap stops the next
+ * call once spending reaches it. Supports per-session, per-agent, and global
+ * budgets with configurable actions when limits are reached.
  *
  * Modeled on the Go and Python BudgetLimiter implementations for cross-language
  * parity.
@@ -18,7 +19,21 @@
  */
 
 import { Agent, Message } from '../core/interfaces';
+import { usageFromMessage } from '../llm/usage';
 import { CostTracker } from './tracker';
+
+/**
+ * How {@link BudgetLimiter} prices a response from a model with no known price:
+ * - 'error': record the usage at the highest known rates
+ *   (`ModelPricing.maxRates()`), then throw {@link UnknownModelError}.
+ *   Default when onBudgetExceeded is 'error'.
+ * - 'default_price': record at the "default" rates and log a warning. Default
+ *   otherwise.
+ * - 'max_known_price': record at the highest known rates and log a warning.
+ */
+export type UnknownModelPolicy = 'error' | 'default_price' | 'max_known_price';
+
+const UNKNOWN_MODEL_POLICIES: readonly string[] = ['error', 'default_price', 'max_known_price'];
 
 /**
  * Configuration for budget enforcement.
@@ -49,6 +64,14 @@ export interface BudgetConfig {
 
   /** Model to switch to when onBudgetExceeded is 'switch_model' */
   switchToModel?: string;
+
+  /**
+   * How to price a response from a model with no known price (see
+   * {@link UnknownModelPolicy}). Undefined means 'error' when
+   * onBudgetExceeded is 'error' (a hard cap must not silently price a model
+   * at near zero) and 'default_price' otherwise.
+   */
+  unknownModelPolicy?: UnknownModelPolicy;
 }
 
 /**
@@ -63,6 +86,24 @@ export class BudgetExceededError extends Error {
   ) {
     super(message);
     this.name = 'BudgetExceededError';
+  }
+}
+
+/**
+ * Thrown by a {@link BudgetLimiter} with unknownModelPolicy 'error' when a
+ * response comes from a model with no known price.
+ *
+ * The call's usage has already been recorded at the highest known rates, so
+ * the budget stays conservative. Price the model with
+ * `tracker.pricing.setRates(model, rates)` to clear the error.
+ */
+export class UnknownModelError extends Error {
+  constructor(public readonly model: string) {
+    super(
+      `budget: no price for model '${model}'; set one with tracker.pricing.setRates() ` +
+        'or choose another unknownModelPolicy (its usage was recorded at the highest known rates)',
+    );
+    this.name = 'UnknownModelError';
   }
 }
 
@@ -95,6 +136,18 @@ export class BudgetWarning {
  * - 'warning' action: logs a warning and continues
  * - 'switch_model' action: adds/overwrites metadata.model and continues
  *
+ * After each call it records the response's cost on the tracker, from the
+ * usage the adapter put in `response.metadata` (read with `usageFromMessage`,
+ * so both `prompt_tokens`/`completion_tokens` and `input_tokens`/`output_tokens`
+ * are understood, nested under `usage` or flat), priced for
+ * `response.metadata.model` including prompt-cache reads and writes. A
+ * response without usage metadata records nothing.
+ *
+ * **Behaviour change (#1131):** the limiter used to record nothing, so a
+ * caller had to call `tracker.recordCost()` by hand for budgets to move. It now
+ * records every response itself. If you also record those responses by hand,
+ * remove that call, or each response is counted twice.
+ *
  * Example:
  *   const tracker = new CostTracker();
  *   const limiter = new BudgetLimiter(myAgent, tracker, {
@@ -113,6 +166,7 @@ export class BudgetWarning {
 export class BudgetLimiter implements Agent {
   private readonly action: 'error' | 'warning' | 'switch_model';
   private readonly warningThreshold: number;
+  private readonly unknownModelPolicy: UnknownModelPolicy;
 
   constructor(
     private readonly agent: Agent,
@@ -125,6 +179,15 @@ export class BudgetLimiter implements Agent {
     if (this.action === 'switch_model' && !config.switchToModel) {
       throw new Error("switchToModel is required when onBudgetExceeded is 'switch_model'");
     }
+
+    const policy =
+      config.unknownModelPolicy ?? (this.action === 'error' ? 'error' : 'default_price');
+    if (!UNKNOWN_MODEL_POLICIES.includes(policy)) {
+      throw new Error(
+        `unknownModelPolicy must be 'error', 'default_price' or 'max_known_price', got: ${policy}`,
+      );
+    }
+    this.unknownModelPolicy = policy;
   }
 
   get name(): string {
@@ -134,10 +197,14 @@ export class BudgetLimiter implements Agent {
   /**
    * Process a message with budget enforcement.
    *
-   * Extracts session_id and agent_name from message.metadata when present.
-   * Checks configured budget limits before forwarding to the wrapped agent.
+   * Extracts session_id from message.metadata when present. Checks configured
+   * budget limits before forwarding to the wrapped agent, then records the
+   * response's cost (see the class description). Don't also record the
+   * response with `tracker.recordCost()`: that counts it twice.
    *
    * @throws BudgetExceededError when limit exceeded and action is 'error'
+   * @throws UnknownModelError when the response's model has no known price and
+   *   unknownModelPolicy is 'error' (its cost is recorded first)
    */
   async process(message: Message): Promise<Message> {
     const sessionId = (message.metadata?.['session_id'] as string) ?? 'default';
@@ -145,7 +212,64 @@ export class BudgetLimiter implements Agent {
 
     await this.checkBudgets(sessionId, agentName, message);
 
-    return this.agent.process(message);
+    const response = await this.agent.process(message);
+
+    try {
+      await this.recordResponseCost(sessionId, agentName, response);
+    } catch (e) {
+      if (e instanceof UnknownModelError) {
+        throw e;
+      }
+      console.warn(`WARNING: Failed to record cost: ${e instanceof Error ? e.message : String(e)}`);
+    }
+
+    return response;
+  }
+
+  /**
+   * Record the cost of a response's token usage.
+   *
+   * The model ID is `response.metadata.model`, else "unknown". A model with no
+   * known price is handled by the unknownModelPolicy.
+   *
+   * @throws UnknownModelError after recording, when the policy is 'error' and
+   *   the model has no known price
+   */
+  private async recordResponseCost(
+    sessionId: string,
+    agentName: string,
+    response: Message,
+  ): Promise<void> {
+    const [usage, ok] = usageFromMessage(response);
+    if (!ok) {
+      return;
+    }
+
+    const meta = response.metadata ?? {};
+    const model =
+      typeof meta['model'] === 'string' && meta['model'] !== '' ? meta['model'] : 'unknown';
+    const metadata: Record<string, unknown> = { model };
+    const messageId = meta['message_id'] ?? meta['id'];
+    if (messageId !== undefined) {
+      metadata['message_id'] = messageId;
+    }
+
+    const pricing = this.tracker.pricing;
+    const policy = this.unknownModelPolicy;
+    let rates = pricing.rates(model);
+    const known = rates !== undefined;
+    if (!rates) {
+      metadata['unknown_model_policy'] = policy;
+      rates = policy === 'default_price' ? pricing.defaultRates() : pricing.maxRates();
+      if (policy !== 'error') {
+        console.warn(`WARNING: Unknown model '${model}', recording cost with ${policy} pricing`);
+      }
+    }
+
+    await this.tracker.recordUsage({ sessionId, agentName, model, usage, rates, metadata });
+    if (!known && policy === 'error') {
+      throw new UnknownModelError(model);
+    }
   }
 
   /**

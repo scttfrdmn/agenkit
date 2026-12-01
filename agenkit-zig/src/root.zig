@@ -217,6 +217,7 @@ pub const adapter = struct {
     pub const CallOptions = @import("adapter/llm.zig").CallOptions;
     pub const StreamIterator = @import("adapter/llm.zig").StreamIterator;
     pub const LLMError = @import("adapter/llm.zig").LLMError;
+    pub const metadata_key_gen_ai_system = @import("adapter/llm.zig").metadata_key_gen_ai_system;
 
     // OpenAI adapter
     pub const OpenAILLM = @import("adapter/openai.zig").OpenAILLM;

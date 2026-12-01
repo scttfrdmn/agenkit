@@ -5,7 +5,7 @@
 ///
 /// Example:
 /// ```zig
-/// var llm_impl = try AnthropicLLM.init(allocator, api_key, "claude-sonnet-4-6");
+/// var llm_impl = try AnthropicLLM.init(allocator, api_key, "claude-sonnet-5-5");
 /// defer llm_impl.deinit();
 /// const llm = llm_impl.asLLM();
 ///
@@ -175,12 +175,16 @@ pub const AnthropicLLM = struct {
     /// caller that sets temperature on every call is warned once, not per call.
     sampling_warning_emitted: std.atomic.Value(bool) = std.atomic.Value(bool).init(false),
 
+    /// The model used when `init` is given an empty model name (#1149).
+    pub const default_model = "claude-sonnet-5-5";
+
     /// Initialize Anthropic adapter
     ///
     /// Parameters:
     ///   - allocator: Memory allocator
     ///   - api_key: Anthropic API key (or use ANTHROPIC_API_KEY env var)
-    ///   - model: Model identifier (e.g., "claude-3-opus-20240229", "claude-3-sonnet-20240229")
+    ///   - model: Model identifier (e.g., "claude-sonnet-5-5", "claude-opus-5-5");
+    ///     empty selects `default_model`
     ///
     /// Returns:
     ///   Initialized AnthropicLLM instance
@@ -204,7 +208,7 @@ pub const AnthropicLLM = struct {
         const model_copy = if (model_str.len > 0)
             try allocator.dupe(u8, model_str)
         else
-            try allocator.dupe(u8, "claude-sonnet-4-6");
+            try allocator.dupe(u8, default_model);
 
         self.* = AnthropicLLM{
             .allocator = allocator,

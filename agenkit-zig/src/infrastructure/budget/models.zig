@@ -288,7 +288,8 @@ const haiku_5_5 = ModelRates{
 /// (https://platform.claude.com/docs/en/about-claude/pricing), identical to
 /// agenkit-go/budget/models.go.
 const default_table = [_]DefaultEntry{
-    // OpenAI
+    // OpenAI: input, output, cache read
+    .{ .name = "gpt-6-luna", .rates = .{ .input = 0.10, .output = 0.50, .cache_read = 0.01 } },
     .{ .name = "gpt-4o", .rates = ModelRates.init(2.50, 10.00, 0.0) },
     .{ .name = "gpt-4-turbo", .rates = ModelRates.init(10.00, 30.00, 0.0) },
     .{ .name = "gpt-3.5-turbo", .rates = ModelRates.init(0.50, 1.50, 0.0) },
@@ -322,13 +323,52 @@ const default_table = [_]DefaultEntry{
     .{ .name = "claude-haiku-4-5", .rates = ModelRates.claude(1.00, 5.00, 1.25, 0.10) },
     .{ .name = "claude-haiku-3", .rates = .{ .input = 0.25, .output = 1.25 } },
 
-    // Google
+    // Google: input, output, cache read
+    // Google's rate from 2027-01-01 (0.75/3.75 through 2026-12-31): the higher rate, so a hard cap never under-counts.
+    .{ .name = "gemini-3.6-flash", .rates = .{ .input = 1.50, .output = 7.50, .cache_read = 0.15 } },
     .{ .name = "gemini-2.0-flash-exp", .rates = ModelRates.init(0.00, 0.00, 0.0) }, // Free tier
     .{ .name = "gemini-pro", .rates = ModelRates.init(0.50, 1.50, 0.0) },
 
     // Generic fallback, used only for unknown models (see UnknownModelPolicy)
     .{ .name = default_key, .rates = ModelRates.init(0.01, 0.01, 0.01) },
 };
+
+/// Provider systems whose responses cost nothing: local inference (#1148).
+/// Matched, ignoring case, against a response's `gen_ai_system` metadata
+/// (`adapter/llm.zig` `metadata_key_gen_ai_system`). `ollama.zig` sets
+/// "ollama"; `litellm.zig` sets its route's provider, which is "ollama" or
+/// "ollama_chat" for LiteLLM's Ollama routes. No price table lists a local
+/// model, so without this a hard cap failed every call to the Ollama
+/// adapter's default model.
+pub const free_systems = [_][]const u8{ "ollama", "ollama_chat" };
+
+/// Model-ID prefixes that route to a free system: LiteLLM's Ollama routes, as
+/// in "ollama/llama2" and "ollama_chat/llama3". Matched ignoring case.
+pub const free_model_prefixes = [_][]const u8{ "ollama/", "ollama_chat/" };
+
+/// The rates of a free response: every rate is 0.
+pub const free_rates = ModelRates{};
+
+/// Whether a response is free: its system (`gen_ai_system` metadata, if any)
+/// is in `free_systems`, or its model ID starts with one of
+/// `free_model_prefixes`. A free response is recorded at `free_rates`: its
+/// tokens are kept, its cost is $0, and it never fails as an unknown model.
+///
+/// `BudgetLimiterDecorator` prices a response by the first that applies:
+/// explicit user rates (`ModelPricing.userRates`), then this rule, then the
+/// built-in table, then its `UnknownModelPolicy`.
+pub fn isFree(system: ?[]const u8, model: []const u8) bool {
+    if (system) |s| {
+        for (free_systems) |free| {
+            if (std.ascii.eqlIgnoreCase(s, free)) return true;
+        }
+    }
+    const id = std.mem.trim(u8, model, " \t\r\n\x0b\x0c");
+    for (free_model_prefixes) |prefix| {
+        if (std.ascii.startsWithIgnoreCase(id, prefix)) return true;
+    }
+    return false;
+}
 
 /// ModelPricing provides pricing data for LLM models.
 ///
@@ -351,6 +391,9 @@ pub const ModelPricing = struct {
     allocator: Allocator,
     mutex: agksync.Mutex,
     pricing: std.StringHashMap(ModelRates),
+    /// The keys of `pricing` whose rates were set by `setRates` (explicit user
+    /// rates, as opposed to the built-in table). Borrowed from `pricing`.
+    user_keys: std.StringHashMapUnmanaged(void) = .empty,
 
     pub fn init(allocator: Allocator) !ModelPricing {
         var pricing = std.StringHashMap(ModelRates).init(allocator);
@@ -381,6 +424,7 @@ pub const ModelPricing = struct {
     }
 
     pub fn deinit(self: *ModelPricing) void {
+        self.user_keys.deinit(self.allocator);
         freeTable(self.allocator, &self.pricing);
     }
 
@@ -401,6 +445,21 @@ pub const ModelPricing = struct {
         self.mutex.lock();
         defer self.mutex.unlock();
         return self.lookup(model);
+    }
+
+    /// Rates set for a model with `setRates` (or `updatePricing`), matching
+    /// exactly first and then by `normalizeModelId`, or null if the model has
+    /// only built-in rates or none. Explicit rates take precedence over the
+    /// free-systems rule (`isFree`), which takes precedence over the built-in
+    /// table.
+    pub fn userRates(self: *ModelPricing, model: []const u8) ?ModelRates {
+        self.mutex.lock();
+        defer self.mutex.unlock();
+        for ([_][]const u8{ model, normalizeModelId(model) }) |id| {
+            if (std.mem.eql(u8, id, default_key)) continue;
+            if (self.user_keys.contains(id)) return self.pricing.get(id);
+        }
+        return null;
     }
 
     /// The fallback rates used for unknown models under
@@ -448,7 +507,9 @@ pub const ModelPricing = struct {
     /// Set the full rates for a model ID, including cache prices. An exact ID
     /// takes precedence over normalized matching, so this is how to price a
     /// Bedrock inference profile, an application inference profile ARN, or any
-    /// model not in the default table.
+    /// model not in the default table. These are explicit user rates
+    /// (`userRates`): they also apply to a free system's responses, such as
+    /// a local model you want to charge for.
     ///
     /// Example:
     ///   try tracker.pricing().setRates("us.anthropic.claude-sonnet-5",
@@ -457,6 +518,8 @@ pub const ModelPricing = struct {
         self.mutex.lock();
         defer self.mutex.unlock();
 
+        // Reserved first, so the entry cannot be stored without its mark.
+        try self.user_keys.ensureUnusedCapacity(self.allocator, 1);
         const key = try self.allocator.dupe(u8, model);
         const gop = self.pricing.getOrPut(key) catch |err| {
             self.allocator.free(key);
@@ -465,6 +528,7 @@ pub const ModelPricing = struct {
         // An existing entry keeps its key; free the duplicate.
         if (gop.found_existing) self.allocator.free(key);
         gop.value_ptr.* = model_rates;
+        self.user_keys.putAssumeCapacity(gop.key_ptr.*, {});
     }
 
     /// Calculate cost for a given number of tokens.
@@ -677,7 +741,7 @@ pub const Cost = struct {
     ///
     /// Example:
     ///   var cost = try Cost.init(allocator, "session-1", "assistant",
-    ///       "claude-sonnet-4", 1000, 500, 0, &pricing);
+    ///       "claude-sonnet-5-5", 1000, 500, 0, &pricing);
     ///   defer cost.deinit();
     pub fn init(
         allocator: Allocator,
@@ -1089,6 +1153,90 @@ test "getModelPricing includes cache rates" {
     try expectApprox(0.20, got.cache_read);
     try expectApprox(5.00, got.cache_write);
     try testing.expect(pricing.getModelPricing("no-such-model") == null);
+}
+
+test "userRates: only rates set by setRates or updatePricing" {
+    var pricing = try ModelPricing.init(testing.allocator);
+    defer pricing.deinit();
+
+    // Built-in rates are not user rates.
+    try testing.expect(pricing.userRates("gpt-4o") == null);
+    try testing.expect(pricing.userRates("llama2") == null);
+    try testing.expect(pricing.userRates("default") == null);
+
+    try pricing.setRates("llama2", .{ .input = 1.00 });
+    try pricing.updatePricing("ollama/mistral", 2.00, 3.00, 0.0);
+    // Overriding a built-in entry makes it a user rate.
+    try pricing.setRates("gpt-4o", .{ .input = 9.00 });
+
+    try expectApprox(1.00, pricing.userRates("llama2").?.input);
+    try expectApprox(1.00, pricing.userRates("llama2-20250101").?.input);
+    try expectApprox(2.00, pricing.userRates("ollama/mistral").?.input);
+    try expectApprox(9.00, pricing.userRates("gpt-4o").?.input);
+    try expectApprox(9.00, pricing.userRates("gpt-4o-2024-08-06").?.input);
+    try testing.expect(pricing.userRates("gpt-6-luna") == null);
+}
+
+test "gpt-6-luna and gemini-3.6-flash are priced" {
+    var pricing = try ModelPricing.init(testing.allocator);
+    defer pricing.deinit();
+
+    const luna = pricing.getModelPricing("gpt-6-luna") orelse return error.TestUnpricedModel;
+    try expectApprox(0.10, luna.input);
+    try expectApprox(0.50, luna.output);
+    try expectApprox(0.01, luna.cache_read);
+
+    // Google's 2027 rate, not the 0.75/3.75 it charges through 2026-12-31.
+    const flash = pricing.getModelPricing("gemini-3.6-flash") orelse return error.TestUnpricedModel;
+    try expectApprox(1.50, flash.input);
+    try expectApprox(7.50, flash.output);
+    try expectApprox(0.15, flash.cache_read);
+}
+
+test "isFree: Ollama system and LiteLLM Ollama routes" {
+    const free = [_]struct { ?[]const u8, []const u8 }{
+        .{ "ollama", "llama2" },
+        .{ "Ollama", "llama2" },
+        .{ "OLLAMA", "any-model-at-all" },
+        .{ "ollama_chat", "llama2" },
+        .{ "Ollama_Chat", "llama3.3" },
+        .{ null, "ollama/llama2" },
+        .{ null, "ollama_chat/llama3.3" },
+        .{ null, "Ollama/llama2" },
+        .{ "openai", "ollama/llama2" },
+    };
+    for (free) |case| {
+        testing.expect(isFree(case[0], case[1])) catch |err| {
+            std.debug.print("isFree({?s}, \"{s}\") = false\n", .{ case[0], case[1] });
+            return err;
+        };
+    }
+
+    const paid = [_]struct { ?[]const u8, []const u8 }{
+        .{ null, "llama2" },
+        .{ "anthropic", "claude-sonnet-5-5" },
+        .{ "openai", "gpt-6-luna" },
+        .{ "ollama-cloud", "llama2" },
+        .{ "litellm", "llama2" },
+        .{ "ollama_chatx", "llama2" },
+        .{ null, "openai/ollama" },
+        .{ null, "ollama" },
+        .{ "", "llama2" },
+    };
+    for (paid) |case| {
+        testing.expect(!isFree(case[0], case[1])) catch |err| {
+            std.debug.print("isFree({?s}, \"{s}\") = true\n", .{ case[0], case[1] });
+            return err;
+        };
+    }
+
+    // Free rates price any usage at $0.
+    try expectApprox(0.0, free_rates.cost(.{
+        .prompt_tokens = 1_000_000,
+        .completion_tokens = 1_000_000,
+        .cache_read_tokens = 1_000_000,
+        .cache_creation_tokens = 1_000_000,
+    }).total());
 }
 
 test "UnknownModelPolicy names" {

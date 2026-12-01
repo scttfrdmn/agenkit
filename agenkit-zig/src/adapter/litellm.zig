@@ -13,7 +13,7 @@
 /// var llm_impl = try LiteLLMLLM.init(
 ///     allocator,
 ///     api_key,
-///     "gpt-4", // Or any model: claude-3-opus, command-r-plus, etc.
+///     "gpt-6-luna", // Or any LiteLLM route: claude-sonnet-5-5, ollama/llama2, etc.
 ///     "http://localhost:4000" // Your LiteLLM proxy URL
 /// );
 /// defer llm_impl.deinit();
@@ -106,6 +106,7 @@ fn litellmStreamNext(ptr: *anyopaque, allocator: Allocator) !?*Message {
     const msg = try allocator.create(Message);
     msg.* = try Message.withText(allocator, .assistant, text);
     try msg.setMetadata("streaming", std.json.Value{ .bool = true });
+    try msg.setMetadata(llm.metadata_key_gen_ai_system, .{ .string = self.self.genAiSystem() });
     return msg;
 }
 fn litellmStreamDeinit(ptr: *anyopaque) void {
@@ -122,12 +123,38 @@ pub const LiteLLMLLM = struct {
     model_name: []const u8,
     base_url: []const u8,
 
+    /// The model used when `init` is given an empty model name (#1149).
+    /// gpt-3.5-turbo, the former default, was shut down on 2026-10-23.
+    /// Ollama routes ("ollama/llama2", "ollama_chat/...") are free under the
+    /// budget limiter (#1148).
+    pub const default_model = "gpt-6-luna";
+
+    /// The `gen_ai_system` of a model ID that names no "<provider>/" route.
+    pub const default_gen_ai_system = "litellm";
+
+    /// The provider system LiteLLM routes this adapter's model to, stamped as
+    /// `gen_ai_system` on every response: the "<provider>/" prefix of the
+    /// model ID ("ollama" for "ollama/llama2", "bedrock" for
+    /// "bedrock/anthropic.claude-v2"), or `default_gen_ai_system` for a bare
+    /// model name, as in the Python and Go adapters. LiteLLM is only the
+    /// proxy. The budget limiter prices an Ollama route at $0 (#1148) from
+    /// this key, whatever model the proxy reports back.
+    ///
+    /// Borrowed from the adapter's model name: valid until `deinit`.
+    pub fn genAiSystem(self: *const LiteLLMLLM) []const u8 {
+        if (std.mem.indexOfScalar(u8, self.model_name, '/')) |i| {
+            if (i > 0) return self.model_name[0..i];
+        }
+        return default_gen_ai_system;
+    }
+
     /// Initialize LiteLLM adapter
     ///
     /// Parameters:
     ///   - allocator: Memory allocator
     ///   - api_key: LiteLLM API key (or use LITELLM_API_KEY env var)
-    ///   - model: Model identifier (any LiteLLM-supported model)
+    ///   - model: Model identifier (any LiteLLM-supported model); empty
+    ///     selects `default_model`
     ///   - base_url: LiteLLM proxy URL (default: "http://localhost:4000")
     ///
     /// Returns:
@@ -154,7 +181,7 @@ pub const LiteLLMLLM = struct {
         const model_copy = if (model_str.len > 0)
             try allocator.dupe(u8, model_str)
         else
-            try allocator.dupe(u8, "gpt-3.5-turbo");
+            try allocator.dupe(u8, default_model);
 
         const url_copy = if (url.len > 0)
             try allocator.dupe(u8, url)
@@ -428,6 +455,8 @@ pub const LiteLLMLLM = struct {
         }
 
         try msg.setMetadata("model", .{ .string = self.model_name });
+        // Borrowed from model_name too, so it also outlives `parsed`.
+        try msg.setMetadata(llm.metadata_key_gen_ai_system, .{ .string = self.genAiSystem() });
 
         return msg;
     }
@@ -457,6 +486,59 @@ test "LiteLLMLLM parseResponse keeps usage and model readable" {
     try std.testing.expectEqual(@as(i64, 1_000_000), usage.prompt_tokens);
     try std.testing.expectEqual(@as(i64, 20), usage.completion_tokens);
     try std.testing.expectEqualStrings("gpt-3.5-turbo", msg.getMetadata("model").?.string);
+}
+
+test "LiteLLMLLM genAiSystem is the route's provider prefix" {
+    const allocator = std.testing.allocator;
+    const cases = [_]struct { []const u8, []const u8 }{
+        .{ "ollama/llama2", "ollama" },
+        .{ "ollama_chat/llama3.3", "ollama_chat" },
+        .{ "bedrock/anthropic.claude-v2", "bedrock" },
+        .{ "gpt-6-luna", "litellm" },
+        .{ "/odd", "litellm" },
+        .{ "", "litellm" }, // the default model, gpt-6-luna
+    };
+    for (cases) |case| {
+        var llm_impl = try LiteLLMLLM.init(allocator, "k", case[0], "");
+        defer llm_impl.deinit();
+        try std.testing.expectEqualStrings(case[1], llm_impl.genAiSystem());
+    }
+}
+
+test "LiteLLMLLM stamps gen_ai_system on complete and streamed responses" {
+    // The budget limiter reads this key (#1148), so an Ollama route is free
+    // whatever model the proxy reports. The value is a slice of the adapter's
+    // model name, so it stays valid after the response JSON is freed.
+    const allocator = std.testing.allocator;
+
+    var llm_impl = try LiteLLMLLM.init(allocator, "k", "ollama/llama2", "");
+    defer llm_impl.deinit();
+
+    const body = try allocator.dupe(u8,
+        \\{"id":"chatcmpl-1","model":"llama2",
+        \\"choices":[{"index":0,"message":{"role":"assistant","content":"hi"},"finish_reason":"stop"}]}
+    );
+    const msg = try llm_impl.parseResponse(allocator, body);
+    allocator.free(body);
+    defer {
+        msg.deinit();
+        allocator.destroy(msg);
+    }
+    const system = msg.getMetadata(llm.metadata_key_gen_ai_system) orelse return error.TestMissingGenAISystem;
+    try std.testing.expectEqualStrings("ollama", system.string);
+
+    const stream_impl = try allocator.create(LiteLLMStream);
+    stream_impl.* = .{ .allocator = allocator, .self = llm_impl, .chunks = .empty, .current_index = 0 };
+    defer stream_impl.deinit();
+    try stream_impl.chunks.append(allocator, try allocator.dupe(u8, "chunk"));
+
+    const chunk = (try litellmStreamNext(stream_impl, allocator)).?;
+    defer {
+        chunk.deinit();
+        allocator.destroy(chunk);
+    }
+    const chunk_system = chunk.getMetadata(llm.metadata_key_gen_ai_system) orelse return error.TestMissingGenAISystem;
+    try std.testing.expectEqualStrings("ollama", chunk_system.string);
 }
 
 test "LiteLLMLLM initialization" {

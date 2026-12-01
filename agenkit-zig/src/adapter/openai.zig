@@ -5,7 +5,7 @@
 ///
 /// Example:
 /// ```zig
-/// var llm_impl = try OpenAILLM.init(allocator, api_key, "gpt-4-turbo");
+/// var llm_impl = try OpenAILLM.init(allocator, api_key, "gpt-6-luna");
 /// defer llm_impl.deinit();
 /// const llm = llm_impl.asLLM();
 ///
@@ -153,12 +153,18 @@ pub const OpenAILLM = struct {
     model_name: []const u8,
     base_url: []const u8,
 
+    /// The model used when `init` is given an empty model name (#1149).
+    /// OpenAI's listed replacement for gpt-4o; gpt-4-turbo, the former
+    /// default, was shut down on 2026-10-23.
+    pub const default_model = "gpt-6-luna";
+
     /// Initialize OpenAI adapter
     ///
     /// Parameters:
     ///   - allocator: Memory allocator
     ///   - api_key: OpenAI API key (or use OPENAI_API_KEY env var)
-    ///   - model: Model identifier (e.g., "gpt-4-turbo", "gpt-4o")
+    ///   - model: Model identifier (e.g., "gpt-6-luna"); empty selects
+    ///     `default_model`
     ///
     /// Returns:
     ///   Initialized OpenAILLM instance
@@ -183,7 +189,7 @@ pub const OpenAILLM = struct {
         const model_copy = if (model_str.len > 0)
             try allocator.dupe(u8, model_str)
         else
-            try allocator.dupe(u8, "gpt-4-turbo");
+            try allocator.dupe(u8, default_model);
 
         self.* = OpenAILLM{
             .allocator = allocator,

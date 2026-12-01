@@ -7,6 +7,9 @@
 /// - Soft/hard limits: Warn on soft limits, reject on hard limits
 /// - Cost recording: After each call, record the response's real token usage
 ///   (read through `adapter/usage.zig`), including prompt-cache reads and writes
+/// - Free systems: A response from local inference (`models.free_systems`, e.g.
+///   Ollama) records its tokens at $0, unless explicit rates are set for its
+///   model, and never fails as an unknown model
 ///
 /// This is useful for:
 /// - Cost control and spend management
@@ -47,6 +50,7 @@ const Result = agent_mod.Result;
 const Message = @import("../../message.zig").Message;
 const IntrospectionResult = @import("../../introspection.zig").IntrospectionResult;
 const usage_mod = @import("../../adapter/usage.zig");
+const metadata_key_gen_ai_system = @import("../../adapter/llm.zig").metadata_key_gen_ai_system;
 const models = @import("models.zig");
 const CostTracker = @import("tracker.zig").CostTracker;
 const Allocator = std.mem.Allocator;
@@ -117,7 +121,9 @@ pub const BudgetLimiterConfig = struct {
     /// Default: null (such responses are priced as model "unknown")
     model: ?[]const u8 = null,
 
-    /// How to price a response from a model with no known price.
+    /// How to price a response from a model with no known price. Free
+    /// responses (`models.isFree`) are never unknown: they cost $0 unless
+    /// explicit rates are set for the model.
     /// Default: null, meaning `.err` when `allow_overage` is false (a hard cap
     /// must not silently price a model at near zero) and `.default_price`
     /// otherwise.
@@ -196,6 +202,16 @@ fn modelOf(response: *const Message) ?[]const u8 {
     const value = response.getMetadata("model") orelse return null;
     return switch (value) {
         .string => |s| if (s.len > 0) s else null,
+        else => null,
+    };
+}
+
+/// The response's `gen_ai_system` metadata (the provider system, such as
+/// "ollama"), if it is a string.
+fn systemOf(response: *const Message) ?[]const u8 {
+    const value = response.getMetadata(metadata_key_gen_ai_system) orelse return null;
+    return switch (value) {
+        .string => |s| s,
         else => null,
     };
 }
@@ -416,6 +432,15 @@ pub const BudgetLimiterDecorator = struct {
     /// The model ID comes from the response's `model` metadata, then
     /// `config.model`, then "unknown".
     ///
+    /// The rates are the first that apply (#1148):
+    ///   1. explicit user rates for the model (`ModelPricing.userRates`, set
+    ///      with `tracker.pricing().setRates(...)`)
+    ///   2. $0 for a free response (`models.isFree`: its `gen_ai_system` is
+    ///      "ollama" or "ollama_chat", or its model is a LiteLLM "ollama/" or
+    ///      "ollama_chat/" route), which is never an unknown model
+    ///   3. the built-in price table
+    ///   4. `unknown_model_policy`
+    ///
     /// Returns error.UnknownModel, after recording, under
     /// `UnknownModelPolicy.err` when the model has no known price, and sets
     /// `failure`. Other recording failures are logged and the call proceeds,
@@ -435,7 +460,11 @@ pub const BudgetLimiterDecorator = struct {
         const policy = self.unknown_model_policy;
 
         const pricing = self.cost_tracker.pricing();
-        const known = pricing.rates(model);
+        const known: ?models.ModelRates = blk: {
+            if (pricing.userRates(model)) |r| break :blk r;
+            if (models.isFree(systemOf(response), model)) break :blk models.free_rates;
+            break :blk pricing.rates(model);
+        };
         const model_rates = known orelse switch (policy) {
             .err, .max_known_price => pricing.maxRates(),
             .default_price => pricing.defaultRates(),
@@ -565,6 +594,12 @@ const StreamRecorder = struct {
 // Tests
 const testing = std.testing;
 const createDefaultIntrospectionResult = @import("../../introspection.zig").createDefaultIntrospectionResult;
+const AnthropicLLM = @import("../../adapter/anthropic.zig").AnthropicLLM;
+const BedrockLLM = @import("../../adapter/bedrock.zig").BedrockLLM;
+const GeminiLLM = @import("../../adapter/gemini.zig").GeminiLLM;
+const LiteLLMLLM = @import("../../adapter/litellm.zig").LiteLLMLLM;
+const OllamaLLM = @import("../../adapter/ollama.zig").OllamaLLM;
+const OpenAILLM = @import("../../adapter/openai.zig").OpenAILLM;
 
 test "BudgetLimiterConfig validation" {
     const valid_config = BudgetLimiterConfig{
@@ -649,6 +684,8 @@ const UsageAgent = struct {
     allocator: Allocator,
     model: ?[]const u8,
     usage: UsageShape,
+    /// The `gen_ai_system` metadata to stamp, as `ollama.zig` does.
+    system: ?[]const u8 = null,
     calls: usize = 0,
 
     fn agent(self: *UsageAgent) Agent {
@@ -669,6 +706,7 @@ const UsageAgent = struct {
         var msg = try Message.withText(self.allocator, .assistant, "ok");
         errdefer msg.deinit();
         if (self.model) |m| try msg.setMetadata("model", .{ .string = m });
+        if (self.system) |s| try msg.setMetadata(metadata_key_gen_ai_system, .{ .string = s });
         switch (self.usage) {
             .provider_json => |body| {
                 const parsed = try std.json.parseFromSlice(std.json.Value, self.allocator, body, .{});
@@ -1082,4 +1120,229 @@ test "BudgetLimiter stream from an unknown model ends in an error" {
     try testing.expectEqual(@as(?AgentError, AgentError.Cancelled), sink.err);
     try testing.expectEqualStrings("meta.llama3-1-70b-instruct-v1:0", h.limiter.lastFailure().unknownModel().?);
     try expectCost(15.00, try h.globalCost());
+}
+
+// #1148: a hard cap (the error policy) failed every call to a local model,
+// and recorded a charge for a call that cost nothing.
+test "BudgetLimiter free systems record $0 and never raise under a hard cap" {
+    const cases = [_]struct { name: []const u8, model: []const u8, system: ?[]const u8 }{
+        // ollama.zig: its default model, with the system it stamps.
+        .{ .name = "ollama default", .model = OllamaLLM.default_model, .system = OllamaLLM.gen_ai_system },
+        .{ .name = "ollama, system in another case", .model = "mistral", .system = "Ollama" },
+        // LiteLLM's Ollama chat route, as its system, with a bare model ID.
+        .{ .name = "ollama_chat system, bare model", .model = "llama2", .system = "ollama_chat" },
+        // litellm.zig: LiteLLM's Ollama routes, with no system key.
+        .{ .name = "litellm ollama/", .model = "ollama/llama2", .system = null },
+        .{ .name = "litellm ollama_chat/", .model = "ollama_chat/llama3.3", .system = null },
+    };
+
+    // Every case is checked, so a failure names all of them.
+    var failures: usize = 0;
+    cases: for (cases) |case| {
+        var h: Harness = undefined;
+        // $0.50 caps, which the usage would exceed if it were priced.
+        try h.init(case.model, .{ .provider_json =
+            \\{"prompt_tokens":1000000,"completion_tokens":2000000}
+        }, .{ .global_limit = 0.50, .per_session_limit = 0.50, .unknown_model_policy = .err });
+        defer h.deinit();
+        h.inner.system = case.system;
+
+        // A second call shows the cap was not reached.
+        for (0..2) |_| {
+            h.call(null) catch |err| {
+                std.debug.print("{s}: {s}\n", .{ case.name, @errorName(err) });
+                failures += 1;
+                continue :cases;
+            };
+        }
+        expectCost(0.0, try h.globalCost()) catch |err| {
+            std.debug.print("{s}\n", .{case.name});
+            return err;
+        };
+        try testing.expect(h.limiter.lastFailure().err == null);
+
+        // The tokens are still recorded; only the cost is 0.
+        const costs = try h.tracker.storage.query(null, null, null, null);
+        defer testing.allocator.free(costs);
+        try testing.expectEqual(@as(usize, 2), costs.len);
+        try testing.expectEqual(@as(usize, 1_000_000), costs[0].input_tokens);
+        try testing.expectEqual(@as(usize, 2_000_000), costs[0].output_tokens);
+        try testing.expectEqualStrings(case.model, costs[0].model);
+        try testing.expectEqual(@as(?UnknownModelPolicy, null), costs[0].unknown_model_policy);
+    }
+    try testing.expectEqual(@as(usize, 0), failures);
+}
+
+// Precedence: explicit user rates, then the free rule, then the built-in
+// table, then the unknown-model policy. A user who prices a local model (to
+// charge for GPU time, say) is charged those rates.
+test "BudgetLimiter explicit rates win over a free system" {
+    const cases = [_]struct { name: []const u8, model: []const u8, system: ?[]const u8, rates_for: []const u8 }{
+        .{ .name = "ollama system", .model = "llama2", .system = OllamaLLM.gen_ai_system, .rates_for = "llama2" },
+        .{ .name = "litellm ollama/ route", .model = "ollama/llama2", .system = null, .rates_for = "ollama/llama2" },
+        // Matched after normalization, as built-in rates are.
+        .{ .name = "normalized ID", .model = "llama2-20250101", .system = OllamaLLM.gen_ai_system, .rates_for = "llama2" },
+    };
+
+    for (cases) |case| {
+        var h: Harness = undefined;
+        try h.init(case.model, .{ .provider_json =
+            \\{"prompt_tokens":1000000,"completion_tokens":1000000}
+        }, .{ .global_limit = 100.0, .unknown_model_policy = .err });
+        defer h.deinit();
+        h.inner.system = case.system;
+
+        try h.tracker.pricing().setRates(case.rates_for, .{ .input = 5.00, .output = 7.00 });
+        h.call(null) catch |err| {
+            std.debug.print("{s}: {s}\n", .{ case.name, @errorName(err) });
+            return err;
+        };
+        expectCost(12.00, try h.globalCost()) catch |err| {
+            std.debug.print("{s}\n", .{case.name});
+            return err;
+        };
+    }
+}
+
+test "BudgetLimiter free system beats the built-in table" {
+    // "gpt-4o" is in the built-in table at $2.50/M input, but a response
+    // from an Ollama server that happens to serve a model of that name is
+    // free: built-in rates rank below the free rule.
+    var h: Harness = undefined;
+    try h.init("gpt-4o", .{ .provider_json =
+        \\{"prompt_tokens":1000000}
+    }, .{ .global_limit = 100.0 });
+    defer h.deinit();
+    h.inner.system = OllamaLLM.gen_ai_system;
+
+    try h.call(null);
+    try expectCost(0.0, try h.globalCost());
+}
+
+test "BudgetLimiter LiteLLM Ollama route is free whatever model the proxy reports" {
+    // litellm.zig stamps its route's provider as gen_ai_system, so the
+    // response is free even when its model carries no "ollama/" prefix.
+    for ([_][]const u8{ "ollama/llama2", "ollama_chat/llama3.3" }) |route| {
+        const litellm = try LiteLLMLLM.init(testing.allocator, "k", route, "");
+        defer litellm.deinit();
+
+        var h: Harness = undefined;
+        try h.init("llama2", .{ .provider_json =
+            \\{"prompt_tokens":1000000,"completion_tokens":1000000}
+        }, .{ .global_limit = 0.50, .unknown_model_policy = .err });
+        defer h.deinit();
+        h.inner.system = litellm.genAiSystem();
+
+        h.call(null) catch |err| {
+            std.debug.print("{s}: {s}\n", .{ route, @errorName(err) });
+            return err;
+        };
+        try expectCost(0.0, try h.globalCost());
+    }
+}
+
+test "BudgetLimiter streamed free responses complete normally" {
+    var h: Harness = undefined;
+    try h.init("ollama/llama2", .{ .provider_json =
+        \\{"prompt_tokens":1000000,"completion_tokens":1000000}
+    }, .{ .global_limit = 0.50 });
+    defer h.deinit();
+
+    var request = try Message.withText(testing.allocator, .user, "hi");
+    defer request.deinit();
+
+    var sink: StreamSink = .{};
+    try h.limiter.agent().processStream(request, sink.callbacks());
+    try testing.expectEqual(@as(usize, 2), sink.messages);
+    try testing.expect(sink.completed);
+    try testing.expectEqual(@as(?AgentError, null), sink.err);
+    try expectCost(0.0, try h.globalCost());
+}
+
+// Negative control for #1148: only the free systems and routes are free. An
+// unknown cloud model, or a local model name with no Ollama marker, still
+// fails under a hard cap and is recorded at the highest known rates.
+test "BudgetLimiter unknown cloud model still raises under a hard cap" {
+    const cases = [_]struct { model: []const u8, system: ?[]const u8 }{
+        .{ .model = "gpt-7-unreleased", .system = "openai" },
+        .{ .model = "llama2", .system = null },
+        .{ .model = "llama2", .system = "vllm" },
+        .{ .model = "openai/ollama", .system = null },
+    };
+
+    for (cases) |case| {
+        var h: Harness = undefined;
+        try h.init(case.model, .{ .provider_json =
+            \\{"prompt_tokens":1000000}
+        }, .{ .global_limit = 100.0, .unknown_model_policy = .err });
+        defer h.deinit();
+        h.inner.system = case.system;
+
+        var diagnostics: Diagnostics = .{};
+        testing.expectError(error.UnknownModel, h.call(&diagnostics)) catch |err| {
+            std.debug.print("{s} ({?s})\n", .{ case.model, case.system });
+            return err;
+        };
+        try testing.expectEqualStrings(case.model, diagnostics.unknownModel().?);
+        try expectCost(15.00, try h.globalCost());
+    }
+}
+
+// #1149 guard: every adapter's default model must price under a hard cap with
+// the error policy (or be free, per #1148). Since #1131 a hard cap rejects an
+// unpriced default outright, so a default that drifts out of the price table
+// fails every call. Each adapter is constructed with an empty model name.
+// openai_compatible.zig is not listed: it has no default model.
+test "BudgetLimiter every adapter's default model is priced or free" {
+    const a = testing.allocator;
+
+    const anthropic = try AnthropicLLM.init(a, "test-key", "");
+    defer anthropic.deinit();
+    const bedrock = try BedrockLLM.init(a, "test-key-id", "test-secret", "", "us-east-1");
+    defer bedrock.deinit();
+    const openai = try OpenAILLM.init(a, "sk-test", "");
+    defer openai.deinit();
+    const gemini = try GeminiLLM.init(a, "test-key", "");
+    defer gemini.deinit();
+    const litellm = try LiteLLMLLM.init(a, "test-key", "", "");
+    defer litellm.deinit();
+    const ollama = try OllamaLLM.init(a, "", "");
+    defer ollama.deinit();
+
+    const cases = [_]struct { adapter: []const u8, model: []const u8, system: ?[]const u8, want_model: []const u8, want: f64 }{
+        .{ .adapter = "anthropic", .model = anthropic.asLLM().model(), .system = null, .want_model = "claude-sonnet-5-5", .want = 2.00 + 10.00 },
+        .{ .adapter = "bedrock", .model = bedrock.asLLM().model(), .system = null, .want_model = "us.anthropic.claude-sonnet-5-5", .want = 2.00 + 10.00 },
+        .{ .adapter = "openai", .model = openai.asLLM().model(), .system = null, .want_model = "gpt-6-luna", .want = 0.10 + 0.50 },
+        .{ .adapter = "gemini", .model = gemini.asLLM().model(), .system = null, .want_model = "gemini-3.6-flash", .want = 1.50 + 7.50 },
+        .{ .adapter = "litellm", .model = litellm.asLLM().model(), .system = litellm.genAiSystem(), .want_model = "gpt-6-luna", .want = 0.10 + 0.50 },
+        .{ .adapter = "ollama", .model = ollama.asLLM().model(), .system = OllamaLLM.gen_ai_system, .want_model = "llama2", .want = 0.0 },
+    };
+
+    // Every adapter is checked, so a failure names all the bad defaults.
+    var failures: usize = 0;
+    for (cases) |case| {
+        var h: Harness = undefined;
+        try h.init(case.model, .{ .provider_json =
+            \\{"prompt_tokens":1000000,"completion_tokens":1000000}
+        }, .{ .global_limit = 1000.0, .unknown_model_policy = .err });
+        defer h.deinit();
+        h.inner.system = case.system;
+
+        h.call(null) catch |err| {
+            std.debug.print("adapter {s}: default model '{s}' failed under a hard cap: {s}\n", .{ case.adapter, case.model, @errorName(err) });
+            failures += 1;
+            continue;
+        };
+        if (!std.mem.eql(u8, case.want_model, case.model)) {
+            std.debug.print("adapter {s}: default model '{s}', want '{s}'\n", .{ case.adapter, case.model, case.want_model });
+            failures += 1;
+            continue;
+        }
+        const got = try h.globalCost();
+        if (@abs(got - case.want) > 1e-9) {
+            std.debug.print("adapter {s}: default model '{s}' recorded ${d:.4}, want ${d:.4}\n", .{ case.adapter, case.model, got, case.want });
+            failures += 1;
+        }
+    }
+    try testing.expectEqual(@as(usize, 0), failures);
 }

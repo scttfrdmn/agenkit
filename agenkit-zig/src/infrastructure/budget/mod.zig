@@ -27,7 +27,7 @@
 /// const cost = try tracker.recordCost(
 ///     "session-123",
 ///     "assistant",
-///     "claude-sonnet-4",
+///     "claude-sonnet-5-5",
 ///     1000,  // input tokens
 ///     500,   // output tokens
 ///     0,     // thinking tokens
@@ -58,7 +58,8 @@
 /// The limiter records each response's real token usage (read through
 /// `adapter/usage.zig`, prompt-cache tokens included) after the call, so the
 /// next call sees it. A response from a model with no known price fails with
-/// `error.UnknownModel` under a hard cap; see `UnknownModelPolicy`.
+/// `error.UnknownModel` under a hard cap; see `UnknownModelPolicy`. Responses
+/// from local inference are free and never unknown: see `isFree`.
 
 // Re-export all public APIs
 pub const Cost = @import("models.zig").Cost;
@@ -71,6 +72,10 @@ pub const UsageCost = @import("models.zig").UsageCost;
 pub const UnknownModelPolicy = @import("models.zig").UnknownModelPolicy;
 pub const Direction = @import("models.zig").Direction;
 pub const normalizeModelId = @import("models.zig").normalizeModelId;
+pub const free_systems = @import("models.zig").free_systems;
+pub const free_model_prefixes = @import("models.zig").free_model_prefixes;
+pub const free_rates = @import("models.zig").free_rates;
+pub const isFree = @import("models.zig").isFree;
 
 pub const Storage = @import("tracker.zig").Storage;
 pub const InMemoryStorage = @import("tracker.zig").InMemoryStorage;

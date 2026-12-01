@@ -63,7 +63,7 @@ class FreeSystemsSpec extends AnyFunSuite with Matchers:
   /** Every Scala LLM adapter, built with its default model. */
   private val defaultAdapters: List[(String, String, String => String, String => LlmClient, String)] = List(
     ("AnthropicAdapter", "/v1/messages", anthropicBody, url => AnthropicAdapter(apiKey = "k", baseUrl = url), "claude-sonnet-5-5"),
-    ("OpenAiAdapter", "/chat/completions", openAiBody, url => OpenAiAdapter(apiKey = "k", baseUrl = url), "gpt-6-luna")
+    ("OpenAiAdapter", "/chat/completions", openAiBody, url => OpenAiAdapter(apiKey = "k", baseUrl = url), "gpt-4o")
   )
 
   for (adapter, path, bodyFor, create, expected) <- defaultAdapters do

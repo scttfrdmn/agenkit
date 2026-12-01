@@ -131,7 +131,7 @@ type LLM interface {
 	// Model returns the model identifier for this LLM instance.
 	//
 	// Returns:
-	//   Model name/identifier (e.g., "claude-sonnet-5-5", "gpt-6-luna")
+	//   Model name/identifier (e.g., "claude-sonnet-5-5", "gpt-4o")
 	//
 	// Example:
 	//

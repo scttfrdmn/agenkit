@@ -127,9 +127,10 @@ func TestMaxRatesCoversLongContextAndCache(t *testing.T) {
 	}
 }
 
-// TestCurrentOpenAIAndGeminiDefaultsArePriced covers the rows added for the
-// v0.92.7 defaults (#1149). gemini-3.6-flash is priced at Google's 2027-01-01
-// rate, the higher of its two.
+// TestCurrentOpenAIAndGeminiDefaultsArePriced covers the rows added in #1149:
+// gemini-3.6-flash, the v0.92.7 Gemini default, priced at Google's 2027-01-01
+// rate (the higher of its two), and gpt-6-luna, priced ahead of the v0.92.8
+// OpenAI default switch (#1190).
 func TestCurrentOpenAIAndGeminiDefaultsArePriced(t *testing.T) {
 	p := NewModelPricing()
 	cases := map[string]map[string]float64{

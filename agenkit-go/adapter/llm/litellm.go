@@ -20,18 +20,18 @@ import (
 // using HTTP requests in OpenAI format.
 //
 // Supported providers through LiteLLM include:
-//   - OpenAI (gpt-6-luna)
+//   - OpenAI (gpt-4o)
 //   - Anthropic (claude-sonnet-5-5)
 //   - AWS Bedrock (bedrock/us.anthropic.claude-sonnet-5-5)
 //   - Google Gemini (gemini/gemini-3.6-flash)
-//   - Azure OpenAI (azure/gpt-6-luna)
+//   - Azure OpenAI (azure/gpt-4o)
 //   - Cohere (command-r-plus)
 //   - Local models (ollama/llama2, ollama/mistral)
 //   - And 100+ more!
 //
 // Example:
 //
-//	llm := NewLiteLLMLLM("http://localhost:4000", "gpt-6-luna")
+//	llm := NewLiteLLMLLM("http://localhost:4000", "gpt-4o")
 //	messages := []*agenkit.Message{
 //	    agenkit.NewMessage("user", "Hello!"),
 //	}
@@ -76,7 +76,7 @@ type LiteLLMLLM struct {
 // Example:
 //
 //	// OpenAI through LiteLLM
-//	llm := NewLiteLLMLLM("http://localhost:4000", "gpt-6-luna")
+//	llm := NewLiteLLMLLM("http://localhost:4000", "gpt-4o")
 //
 //	// Anthropic through LiteLLM
 //	llm := NewLiteLLMLLM("http://localhost:4000", "claude-sonnet-5-5")
@@ -91,7 +91,7 @@ func NewLiteLLMLLM(baseURL, model string) *LiteLLMLLM {
 		baseURL = "http://localhost:4000"
 	}
 	if model == "" {
-		model = "gpt-6-luna"
+		model = "gpt-4o"
 	}
 	return &LiteLLMLLM{
 		baseURL:    baseURL,
@@ -109,7 +109,7 @@ func NewLiteLLMLLM(baseURL, model string) *LiteLLMLLM {
 //
 // Example:
 //
-//	llm := NewLiteLLMLLMWithAuth("http://localhost:4000", "gpt-6-luna", "sk-litellm-...")
+//	llm := NewLiteLLMLLMWithAuth("http://localhost:4000", "gpt-4o", "sk-litellm-...")
 func NewLiteLLMLLMWithAuth(baseURL, model, apiKey string) *LiteLLMLLM {
 	llm := NewLiteLLMLLM(baseURL, model)
 	llm.apiKey = apiKey
@@ -278,7 +278,7 @@ func (l *LiteLLMLLM) Complete(ctx context.Context, messages []*agenkit.Message, 
 
 // litellmProviderPrefix extracts the "<provider>/" prefix LiteLLM uses to
 // route requests (e.g. "bedrock" from "bedrock/us.anthropic.claude-sonnet-5-5").
-// Falls back to "litellm" for bare model names (e.g. "gpt-6-luna"), where
+// Falls back to "litellm" for bare model names (e.g. "gpt-4o"), where
 // LiteLLM infers the provider from the model name itself rather than an
 // explicit prefix.
 func litellmProviderPrefix(model string) string {
@@ -471,7 +471,7 @@ func (l *LiteLLMLLM) makeRequest(ctx context.Context, req litellmRequest) (*http
 //
 // Example:
 //
-//	llm := NewLiteLLMLLM("http://localhost:4000", "gpt-6-luna")
+//	llm := NewLiteLLMLLM("http://localhost:4000", "gpt-4o")
 //	client := llm.Unwrap().(*http.Client)
 //	// Use for custom requests
 func (l *LiteLLMLLM) Unwrap() interface{} {

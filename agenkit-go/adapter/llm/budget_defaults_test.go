@@ -73,9 +73,9 @@ func TestDefaultModelsArePricedUnderHardCap(t *testing.T) {
 	}{
 		{"anthropic", NewAnthropicLLM("test-key", ""), "claude-sonnet-5-5", "anthropic", false},
 		{"bedrock", bedrock, "us.anthropic.claude-sonnet-5-5", "aws.bedrock", false},
-		{"openai", NewOpenAILLM("test-key", ""), "gpt-6-luna", "openai", false},
+		{"openai", NewOpenAILLM("test-key", ""), "gpt-4o", "openai", false},
 		{"gemini", gemini, "gemini-3.6-flash", "gcp.gemini", false},
-		{"litellm", litellm, "gpt-6-luna", litellmProviderPrefix(litellm.Model()), false},
+		{"litellm", litellm, "gpt-4o", litellmProviderPrefix(litellm.Model()), false},
 		{"ollama", NewOllamaLLM("", ""), "llama2", "ollama", true},
 	}
 	for _, tc := range cases {

@@ -124,7 +124,7 @@ def _ollama() -> LLM:
 DEFAULT_MODEL_ADAPTERS = [
     pytest.param(_anthropic, "claude-sonnet-5-5", 12.00, id="anthropic"),
     pytest.param(_bedrock, "us.anthropic.claude-sonnet-5-5", 12.00, id="bedrock"),
-    pytest.param(_openai, "gpt-6-luna", 0.60, id="openai"),
+    pytest.param(_openai, "gpt-4o", 12.50, id="openai"),
     pytest.param(_gemini, "gemini-3.6-flash", 9.00, id="gemini"),
     pytest.param(_ollama, "llama2", 0.00, id="ollama-free"),
 ]

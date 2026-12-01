@@ -265,7 +265,7 @@ results = await asyncio.gather(*[
 # Anthropic: claude-sonnet-5-5, claude-opus-5-5, claude-haiku-5-5
 
 # WRONG:
-llm = OpenAILLM(model="gpt-5")  # ❌ Doesn't exist
+llm = OpenAILLM(model="gpt-nonexistent-model")  # ❌ Doesn't exist
 
 # CORRECT:
 llm = OpenAILLM(model="gpt-6-luna")  # ✅ Valid model

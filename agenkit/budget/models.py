@@ -9,6 +9,7 @@ prices as published on 2026-11-30
 import logging
 import re
 from dataclasses import dataclass
+from typing import ClassVar
 
 from ..interfaces import Usage
 
@@ -79,6 +80,9 @@ class ModelRates:
         return cls(input_price, output_price, input_price * 0.1, input_price * 1.25)
 
 
+_FREE_RATES = ModelRates(0.0, 0.0, 0.0, 0.0)
+
+
 @dataclass(frozen=True)
 class UsageCost:
     """Per-category cost of one request."""
@@ -126,6 +130,7 @@ class ModelPricing:
     cloud platforms set their own prices (regional Bedrock endpoints for Claude
     4.5 and later cost about 10% more than global ones); use :meth:`set_rates`
     with the exact ID you call when the list price is not what you pay.
+    Local models (``FREE_SYSTEMS``, ``FREE_MODEL_PREFIXES``) cost $0.
 
     Example:
         >>> pricing = ModelPricing()
@@ -137,6 +142,7 @@ class ModelPricing:
     # Pricing data (per 1M tokens)
     PRICING = {
         # OpenAI
+        "gpt-6-luna": {"input": 0.10, "output": 0.50},  # derived cache read 0.01 is the list rate
         "gpt-4o": {"input": 2.50, "output": 10.00},
         "gpt-4-turbo": {"input": 10.00, "output": 30.00},
         "gpt-3.5-turbo": {"input": 0.50, "output": 1.50},
@@ -169,6 +175,9 @@ class ModelPricing:
         "claude-haiku-4-5": {"input": 1.00, "output": 5.00},
         "claude-haiku-3": {"input": 0.25, "output": 1.25},
         # Google
+        # Rate from 2027-01-01 (0.75/3.75 until then): higher, so a hard cap never under-counts.
+        # The derived cache read, 0.15, is the list rate.
+        "gemini-3.6-flash": {"input": 1.50, "output": 7.50},
         "gemini-2.0-flash-exp": {"input": 0.00, "output": 0.00},  # Free tier
         "gemini-pro": {"input": 0.50, "output": 1.50},
         # Generic fallback, used only for unknown models (see BudgetLimiter's
@@ -196,6 +205,19 @@ class ModelPricing:
     LONG_CONTEXT_PRICING: dict[str, tuple[int, ModelRates]] = {
         "claude-haiku-5-5": (100_000, ModelRates(0.50, 2.50, 0.05, 0.625)),
     }
+
+    # Local inference costs nothing (#1148). A response is free when its
+    # provider (gen_ai_system metadata) is listed here, compared
+    # case-insensitively, or its model ID has one of the LiteLLM routing
+    # prefixes below. LiteLLM stamps its route prefix as the system, so an
+    # ollama_chat/ route reports "ollama_chat". Rates the user set (set_rates,
+    # update_pricing) take precedence over this; this takes precedence over
+    # the built-in tables.
+    FREE_SYSTEMS: frozenset[str] = frozenset({"ollama", "ollama_chat"})
+    FREE_MODEL_PREFIXES: tuple[str, ...] = ("ollama/", "ollama_chat/")
+
+    # PRICING keys added or changed by update_pricing().
+    _USER_PRICED: ClassVar[set[str]] = set()
 
     def __init__(self) -> None:
         # Per-instance rates from set_rates(); checked before the shared tables.
@@ -233,16 +255,60 @@ class ModelPricing:
             )
         return rates
 
-    def rates(self, model: str) -> ModelRates | None:
+    def is_free(self, model: str, system: str | None = None) -> bool:
+        """
+        Report whether a response costs nothing because it ran locally (#1148).
+
+        Args:
+            model: Model ID from the response.
+            system: The response's provider, from its ``gen_ai_system``
+                metadata (``agenkit.interfaces.METADATA_KEY_GEN_AI_SYSTEM``).
+
+        Example:
+            >>> ModelPricing().is_free("llama2", system="ollama")
+            True
+            >>> ModelPricing().is_free("ollama/llama2")
+            True
+        """
+        if system is not None and system.strip().lower() in self.FREE_SYSTEMS:
+            return True
+        return model.strip().lower().startswith(self.FREE_MODEL_PREFIXES)
+
+    def _user_rates(self, model: str) -> ModelRates | None:
+        """Rates the user set for model with set_rates() or update_pricing(), or None."""
+        for key in (model, normalize_model_id(model)):
+            if key == "default":
+                continue
+            if key in self._overrides:
+                return self._overrides[key]
+            if key in self._USER_PRICED and key in self.PRICING:
+                return self._build_rates(key)
+        return None
+
+    def rates(self, model: str, system: str | None = None) -> ModelRates | None:
         """
         Return full rates for a model, or None if it is unknown.
 
-        Matching is exact first, then by :func:`normalize_model_id`.
+        Precedence: rates the user set (:meth:`set_rates`, then
+        :meth:`update_pricing`), then zero rates for a free response (see
+        :meth:`is_free`), then the built-in tables. Each is matched exactly
+        first, then by :func:`normalize_model_id`.
+
+        Args:
+            model: Model ID.
+            system: The response's provider, if known; see :meth:`is_free`.
 
         Example:
             >>> ModelPricing().rates("us.anthropic.claude-sonnet-5").input
             2.0
+            >>> ModelPricing().rates("llama2", system="ollama").input
+            0.0
         """
+        user_rates = self._user_rates(model)
+        if user_rates is not None:
+            return user_rates
+        if self.is_free(model, system):
+            return _FREE_RATES
         key = self._key(model)
         return self._build_rates(key) if key is not None else None
 
@@ -389,6 +455,7 @@ class ModelPricing:
             $5.00
         """
         cls.PRICING[model] = {"input": input_price, "output": output_price}
+        cls._USER_PRICED.add(model)
         logger.info(
             f"Updated pricing for {model}: ${input_price}/M input, ${output_price}/M output"
         )

@@ -17,17 +17,19 @@ from agenkit.budget import (
     BudgetLimiter,
     BudgetWarning,
     CostTracker,
+    ModelPricing,
     UnknownModelError,
 )
-from agenkit.interfaces import Agent, Message, Usage
+from agenkit.interfaces import METADATA_KEY_GEN_AI_SYSTEM, Agent, Message, Usage
 
 
 class UsageAgent(Agent):
     """Returns a fixed model and usage dict, as an LLM adapter does."""
 
-    def __init__(self, model: str, usage: dict[str, Any]):
+    def __init__(self, model: str, usage: dict[str, Any], system: str | None = None):
         self._model = model
         self._usage = usage
+        self._system = system
 
     @property
     def name(self) -> str:
@@ -38,9 +40,10 @@ class UsageAgent(Agent):
         return []
 
     async def process(self, message: Message) -> Message:
-        return Message(
-            role="agent", content="ok", metadata={"model": self._model, "usage": self._usage}
-        )
+        metadata: dict[str, Any] = {"model": self._model, "usage": self._usage}
+        if self._system is not None:
+            metadata[METADATA_KEY_GEN_AI_SYSTEM] = self._system
+        return Message(role="agent", content="ok", metadata=metadata)
 
 
 def _msg() -> Message:
@@ -141,6 +144,97 @@ async def test_unknown_model_under_hard_cap_raises_and_records_conservatively():
     assert exc.value.model == "meta.llama3-1-70b-instruct-v1:0"
     # Recorded at the highest known input rate ($15/M), not the $0.01/M default.
     assert await tracker.get_global_cost() == pytest.approx(15.00)
+
+
+# Local inference is free (#1148). Before the fix every one of these raised
+# UnknownModelError under a hard cap and recorded $15/M input.
+LOCAL_RESPONSES = [
+    pytest.param("llama2", "ollama", id="ollama-adapter-default"),
+    pytest.param("llama3.3:latest", "Ollama", id="system-case-insensitive"),
+    pytest.param("ollama/llama2", None, id="litellm-ollama-prefix"),
+    pytest.param("ollama_chat/llama2", "ollama_chat", id="litellm-ollama_chat-prefix"),
+    # LiteLLM stamps the route prefix as the system; the model alone is not free.
+    pytest.param("llama2", "ollama_chat", id="ollama_chat-system-bare-model"),
+]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("model", "system"), LOCAL_RESPONSES)
+async def test_local_model_is_free_under_hard_cap(model, system):
+    tracker = CostTracker()
+    agent = BudgetLimiter(tracker, global_budget=0.50, action="error")(
+        UsageAgent(model, {"prompt_tokens": 1_000_000, "completion_tokens": 1_000_000}, system)
+    )
+
+    await agent.process(_msg())
+    await agent.process(_msg())  # $0 so far, so the cap has not fired
+
+    costs = tracker.storage.costs
+    assert [c.total_cost for c in costs] == [0.0, 0.0]
+    # Tokens are still recorded; only the cost is zero.
+    assert costs[0].input_tokens == 1_000_000
+    assert costs[0].output_tokens == 1_000_000
+    assert "unknown_model_policy" not in costs[0].metadata
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("model", "system"),
+    [
+        pytest.param("gpt-7-preview", "openai", id="unknown-cloud-model"),
+        pytest.param("llama2", None, id="local-model-name-without-ollama-system"),
+        pytest.param("llama2", "aws.bedrock", id="local-model-name-on-cloud-provider"),
+    ],
+)
+async def test_unknown_cloud_model_still_raises_under_hard_cap(model, system):
+    """Negative control for #1148: only the Ollama marker makes a model free."""
+    tracker = CostTracker()
+    agent = BudgetLimiter(tracker, global_budget=100, action="error")(
+        UsageAgent(model, {"prompt_tokens": 1_000_000}, system)
+    )
+
+    with pytest.raises(UnknownModelError):
+        await agent.process(_msg())
+
+    assert await tracker.get_global_cost() == pytest.approx(15.00)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("priced_as", "model", "system"),
+    [
+        pytest.param("llama2", "llama2", "ollama", id="ollama-system"),
+        pytest.param("ollama/llama2", "ollama/llama2", None, id="litellm-prefix"),
+        # set_rates on the base name also covers a dated or prefixed ID.
+        pytest.param("llama2", "llama2-20260101", "ollama", id="normalized"),
+    ],
+)
+async def test_user_rates_beat_free_systems(priced_as, model, system):
+    """Rates the user set win over the free rule (#1148): explicit, then free, then table."""
+    tracker = CostTracker()
+    tracker.model_pricing.set_rates(priced_as, 1.00, 2.00)  # e.g. a paid GPU host
+    agent = BudgetLimiter(tracker, global_budget=100, action="error")(
+        UsageAgent(model, {"prompt_tokens": 1_000_000, "completion_tokens": 1_000_000}, system)
+    )
+
+    await agent.process(_msg())
+
+    assert await tracker.get_global_cost() == pytest.approx(3.00)
+
+
+@pytest.mark.asyncio
+async def test_update_pricing_beats_free_systems(monkeypatch):
+    monkeypatch.setattr(ModelPricing, "PRICING", dict(ModelPricing.PRICING))
+    monkeypatch.setattr(ModelPricing, "_USER_PRICED", set())
+    ModelPricing.update_pricing("llama2", 1.00, 2.00)
+    tracker = CostTracker()
+    agent = BudgetLimiter(tracker, global_budget=100, action="error")(
+        UsageAgent("llama2", {"prompt_tokens": 1_000_000, "completion_tokens": 1_000_000}, "ollama")
+    )
+
+    await agent.process(_msg())
+
+    assert await tracker.get_global_cost() == pytest.approx(3.00)
 
 
 @pytest.mark.asyncio

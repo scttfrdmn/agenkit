@@ -32,12 +32,28 @@ pub struct CostRecord {
     #[serde(default)]
     pub thinking_tokens: usize,
 
-    /// Total cost in USD
+    /// Total cost in USD, including thinking and prompt-cache costs
     pub cost: f64,
 
     /// Cost for thinking tokens in USD
     #[serde(default)]
     pub thinking_cost: f64,
+
+    /// Prompt tokens served from a provider prompt cache
+    #[serde(default)]
+    pub cache_read_tokens: usize,
+
+    /// Prompt tokens written to a provider prompt cache
+    #[serde(default)]
+    pub cache_creation_tokens: usize,
+
+    /// Cost for cache read tokens in USD (included in `cost`)
+    #[serde(default)]
+    pub cache_read_cost: f64,
+
+    /// Cost for cache write tokens in USD (included in `cost`)
+    #[serde(default)]
+    pub cache_creation_cost: f64,
 
     /// Optional metadata (e.g., request_id, endpoint)
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -71,6 +87,10 @@ impl CostRecord {
             thinking_tokens,
             cost,
             thinking_cost,
+            cache_read_tokens: 0,
+            cache_creation_tokens: 0,
+            cache_read_cost: 0.0,
+            cache_creation_cost: 0.0,
             metadata: None,
         }
     }
@@ -113,6 +133,22 @@ impl CostRecord {
         dict.insert(
             "thinking_cost".to_string(),
             serde_json::json!(self.thinking_cost),
+        );
+        dict.insert(
+            "cache_read_tokens".to_string(),
+            serde_json::json!(self.cache_read_tokens),
+        );
+        dict.insert(
+            "cache_creation_tokens".to_string(),
+            serde_json::json!(self.cache_creation_tokens),
+        );
+        dict.insert(
+            "cache_read_cost".to_string(),
+            serde_json::json!(self.cache_read_cost),
+        );
+        dict.insert(
+            "cache_creation_cost".to_string(),
+            serde_json::json!(self.cache_creation_cost),
         );
 
         if let Some(ref metadata) = self.metadata {

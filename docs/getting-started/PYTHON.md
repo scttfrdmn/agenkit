@@ -181,7 +181,7 @@ async def main():
     # Initialize LLM (validates parameters at construction)
     llm = OpenAILLM(
         api_key="your-api-key",  # Or set OPENAI_API_KEY env var
-        model="gpt-6-luna",
+        model="gpt-4o",
         temperature=0.7,  # Validated: must be 0-2
         max_tokens=1024,  # Validated: must be > 0
     )
@@ -240,7 +240,7 @@ from agenkit.patterns import ReflectionAgent
 from agenkit.adapters.llm import OpenAILLM
 
 async def main():
-    llm = OpenAILLM(model="gpt-6-luna")
+    llm = OpenAILLM(model="gpt-4o")
 
     agent = ReflectionAgent(
         llm=llm,
@@ -285,7 +285,7 @@ class SearchTool(Tool):
         )
 
 async def main():
-    llm = OpenAILLM(model="gpt-6-luna")
+    llm = OpenAILLM(model="gpt-4o")
     tools = [SearchTool()]
 
     agent = ReActAgent(llm=llm, tools=tools, max_iterations=5)

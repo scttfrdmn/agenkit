@@ -413,7 +413,7 @@ async function exampleAgentWithTools(agent: OpenAICompatibleAgent): Promise<void
     .commit<{ query: string }, { answer: string }>();
 
   console.log('\n   // Mastra equivalent:');
-  console.log('   const agent = new Agent({ name: "answer", instructions: "...", model: openai("gpt-6-luna") });');
+  console.log('   const agent = new Agent({ name: "answer", instructions: "...", model: openai("gpt-4o") });');
   console.log('   const workflow = new Workflow({ name: "lookup_and_answer" })');
   console.log('     .step(lookupStep)');
   console.log('     .then(answerStep)');

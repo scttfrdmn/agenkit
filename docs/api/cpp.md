@@ -165,7 +165,7 @@ public:
 #include <agenkit/adapters/openai_agent.hpp>
 
 struct OpenAIConfig {
-    std::string model       = "gpt-6-luna";
+    std::string model       = "gpt-4o";
     std::string api_key;              // or OPENAI_API_KEY env var
     int         max_tokens  = 4096;
     double      temperature = 0.7;

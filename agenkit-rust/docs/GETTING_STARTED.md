@@ -768,7 +768,7 @@ use std::env;
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let agent = OpenAIAgent::new(
         env::var("OPENAI_API_KEY")?,
-        "gpt-6-luna",
+        "gpt-4o",
     )
     .with_temperature(0.7)?
     .with_max_tokens(1024)?;

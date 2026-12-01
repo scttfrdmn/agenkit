@@ -31,7 +31,7 @@ Pricing data for major LLM providers:
 
 - **Anthropic**: current Claude models at list prices as of 2026-11-30, with
   per-model prompt-cache rates and the Haiku 5.5 tier above 100K prompt tokens
-- **OpenAI**: GPT-6 Luna, o3, o3-mini
+- **OpenAI**: GPT-4o, o3, o3-mini
 - **Google**: Gemini 3.6 Flash
 
 Bedrock inference-profile IDs (`us.anthropic.claude-sonnet-5`), ARNs, `-v1:0`
@@ -179,7 +179,7 @@ python examples/budget/cost_tracking_demo.py
 | Claude Opus 5.5 | $4.00 | $20.00 |
 | Claude Sonnet 5 / 5.5 | $2.00 | $10.00 |
 | Claude Haiku 5.5 (≤100K prompt) | $0.10 | $0.50 |
-| GPT-6 Luna | $0.10 | $0.50 |
+| GPT-4o | $2.50 | $10.00 |
 | o3 | $5.00 | $15.00 |
 | Gemini 3.6 Flash | $1.50 | $7.50 |
 

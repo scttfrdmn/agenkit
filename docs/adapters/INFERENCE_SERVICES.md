@@ -1595,7 +1595,7 @@ from agenkit.adapters.llm import OpenAILLM
 
 llm = OpenAILLM(
     api_key="sk-...",
-    model="gpt-6-luna"
+    model="gpt-4o"
 )
 
 # After (vLLM)

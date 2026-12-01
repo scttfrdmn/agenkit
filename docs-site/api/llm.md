@@ -178,7 +178,7 @@ class OpenAILLM(LLM):
     def __init__(
         self,
         api_key: str | None = None,
-        model: str = "gpt-6-luna",
+        model: str = "gpt-4o",
         **client_kwargs: Any,
     ):
         """
@@ -186,14 +186,15 @@ class OpenAILLM(LLM):
 
         Args:
             api_key: OpenAI API key (or set OPENAI_API_KEY env var)
-            model: Model identifier (default: gpt-6-luna)
+            model: Model identifier (default: gpt-4o)
             **client_kwargs: Additional arguments for AsyncOpenAI client
         """
 ```
 
 **Supported Models:**
 
-- `gpt-6-luna` - GPT-6 Luna (default)
+- `gpt-4o` - GPT-4o (default)
+- `gpt-4o-mini` - Smaller, cheaper GPT-4o
 
 **Additional Parameters:**
 
@@ -210,7 +211,7 @@ from agenkit.adapters.llm import OpenAILLM
 
 llm = OpenAILLM(
     api_key="sk-...",
-    model="gpt-6-luna",
+    model="gpt-4o",
     organization="org-...",
 )
 
@@ -495,9 +496,9 @@ LiteLLM uses prefixed model names:
 
 | Provider | Format | Example |
 |----------|--------|---------|
-| OpenAI | `<model>` | `gpt-6-luna` |
+| OpenAI | `<model>` | `gpt-4o` |
 | Anthropic | `<model>` | `claude-sonnet-5-5` |
-| Azure OpenAI | `azure/<deployment>` | `azure/gpt-6-luna` |
+| Azure OpenAI | `azure/<deployment>` | `azure/gpt-4o` |
 | AWS Bedrock | `bedrock/<model>` | `bedrock/us.anthropic.claude-sonnet-5-5` |
 | Ollama | `ollama/<model>` | `ollama/llama2` |
 | Cohere | `command-<model>` | `command-nightly` |
@@ -511,14 +512,14 @@ LiteLLM uses prefixed model names:
 from agenkit.adapters.llm import LiteLLMLLM
 
 # OpenAI
-llm = LiteLLMLLM(model="gpt-6-luna", api_key="sk-...")
+llm = LiteLLMLLM(model="gpt-4o", api_key="sk-...")
 
 # Anthropic
 llm = LiteLLMLLM(model="claude-sonnet-5-5", api_key="sk-ant-...")
 
 # Azure OpenAI
 llm = LiteLLMLLM(
-    model="azure/gpt-6-luna",
+    model="azure/gpt-4o",
     api_key="...",
     api_base="https://your-resource.openai.azure.com",
     api_version="2024-02-15-preview",

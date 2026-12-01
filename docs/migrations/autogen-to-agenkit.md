@@ -87,13 +87,13 @@ from autogen import ConversableAgent
 assistant = ConversableAgent(
     name="assistant",
     system_message="You are a helpful AI assistant.",
-    llm_config={"model": "gpt-6-luna"}
+    llm_config={"model": "gpt-4o"}
 )
 
 user_proxy = ConversableAgent(
     name="user_proxy",
     human_input_mode="NEVER",
-    llm_config={"model": "gpt-6-luna"}
+    llm_config={"model": "gpt-4o"}
 )
 
 # Initiate conversation
@@ -111,7 +111,7 @@ from agenkit.adapters import OpenAIAdapter
 
 # Define assistant
 assistant = ConversationalAgent(
-    llm=OpenAIAdapter(model="gpt-6-luna"),
+    llm=OpenAIAdapter(model="gpt-4o"),
     system_prompt="You are a helpful AI assistant.",
     max_history=10
 )
@@ -135,7 +135,7 @@ print(result.content)
 assistant = ConversableAgent(
     name="assistant",
     system_message="You are a helpful assistant.",
-    llm_config={"model": "gpt-6-luna"}
+    llm_config={"model": "gpt-4o"}
 )
 
 user_proxy = ConversableAgent(
@@ -157,7 +157,7 @@ from agenkit.adapters import OpenAIAdapter
 
 # Create conversational agent with automatic memory
 assistant = ConversationalAgent(
-    llm=OpenAIAdapter(model="gpt-6-luna"),
+    llm=OpenAIAdapter(model="gpt-4o"),
     system_prompt="You are a helpful assistant.",
     max_history=10  # Keeps last 10 messages
 )
@@ -193,19 +193,19 @@ from autogen import ConversableAgent, GroupChat, GroupChatManager
 researcher = ConversableAgent(
     name="Researcher",
     system_message="You are a researcher. Gather information.",
-    llm_config={"model": "gpt-6-luna"}
+    llm_config={"model": "gpt-4o"}
 )
 
 analyst = ConversableAgent(
     name="Analyst",
     system_message="You are an analyst. Analyze data.",
-    llm_config={"model": "gpt-6-luna"}
+    llm_config={"model": "gpt-4o"}
 )
 
 writer = ConversableAgent(
     name="Writer",
     system_message="You are a writer. Create reports.",
-    llm_config={"model": "gpt-6-luna"}
+    llm_config={"model": "gpt-4o"}
 )
 
 # Create group chat
@@ -217,7 +217,7 @@ group_chat = GroupChat(
 
 manager = GroupChatManager(
     groupchat=group_chat,
-    llm_config={"model": "gpt-6-luna"}
+    llm_config={"model": "gpt-4o"}
 )
 
 # Initiate
@@ -241,7 +241,7 @@ from agenkit.adapters import OpenAIAdapter
 # Define specialized agents
 class ResearcherAgent(Agent):
     def __init__(self):
-        self.llm = OpenAIAdapter(model="gpt-6-luna")
+        self.llm = OpenAIAdapter(model="gpt-4o")
 
     @property
     def name(self) -> str:
@@ -260,7 +260,7 @@ class ResearcherAgent(Agent):
 
 class AnalystAgent(Agent):
     def __init__(self):
-        self.llm = OpenAIAdapter(model="gpt-6-luna")
+        self.llm = OpenAIAdapter(model="gpt-4o")
 
     @property
     def name(self) -> str:
@@ -279,7 +279,7 @@ class AnalystAgent(Agent):
 
 class WriterAgent(Agent):
     def __init__(self):
-        self.llm = OpenAIAdapter(model="gpt-6-luna")
+        self.llm = OpenAIAdapter(model="gpt-4o")
 
     @property
     def name(self) -> str:
@@ -352,7 +352,7 @@ def calculate(expression: str) -> float:
 # Register functions
 assistant = ConversableAgent(
     name="assistant",
-    llm_config={"model": "gpt-6-luna", "functions": [search_web, calculate]}
+    llm_config={"model": "gpt-4o", "functions": [search_web, calculate]}
 )
 
 # Use
@@ -394,7 +394,7 @@ class CalculatorTool(Tool):
 
 # Create ReAct agent with tools
 assistant = ReActAgent(
-    llm=OpenAIAdapter(model="gpt-6-luna"),
+    llm=OpenAIAdapter(model="gpt-4o"),
     tools=[SearchTool(), CalculatorTool()],
     max_iterations=5
 )
@@ -429,7 +429,7 @@ def custom_reply(recipient, messages, sender, config):
 
 agent = ConversableAgent(
     name="custom_agent",
-    llm_config={"model": "gpt-6-luna"}
+    llm_config={"model": "gpt-4o"}
 )
 
 agent.register_reply(
@@ -445,7 +445,7 @@ from agenkit.adapters import OpenAIAdapter
 
 class CustomAgent(Agent):
     def __init__(self):
-        self.llm = OpenAIAdapter(model="gpt-6-luna")
+        self.llm = OpenAIAdapter(model="gpt-4o")
 
     @property
     def name(self) -> str:
@@ -609,7 +609,7 @@ researcher = ConversableAgent(
         "You are a research specialist. "
         "Find and summarize relevant information on requested topics."
     ),
-    llm_config={"model": "gpt-6-luna"}
+    llm_config={"model": "gpt-4o"}
 )
 
 fact_checker = ConversableAgent(
@@ -618,7 +618,7 @@ fact_checker = ConversableAgent(
         "You are a fact-checker. "
         "Verify the accuracy of research findings."
     ),
-    llm_config={"model": "gpt-6-luna"}
+    llm_config={"model": "gpt-4o"}
 )
 
 synthesizer = ConversableAgent(
@@ -627,7 +627,7 @@ synthesizer = ConversableAgent(
         "You are a synthesizer. "
         "Combine research and fact-checks into a coherent summary."
     ),
-    llm_config={"model": "gpt-6-luna"}
+    llm_config={"model": "gpt-4o"}
 )
 
 # Create group chat
@@ -639,7 +639,7 @@ group_chat = GroupChat(
 
 manager = GroupChatManager(
     groupchat=group_chat,
-    llm_config={"model": "gpt-6-luna"}
+    llm_config={"model": "gpt-4o"}
 )
 
 # Use
@@ -665,7 +665,7 @@ from agenkit.middleware import RetryMiddleware, TimeoutMiddleware
 # Define agents
 class ResearcherAgent(Agent):
     def __init__(self):
-        self.llm = OpenAIAdapter(model="gpt-6-luna")
+        self.llm = OpenAIAdapter(model="gpt-4o")
 
     @property
     def name(self) -> str:
@@ -688,7 +688,7 @@ class ResearcherAgent(Agent):
 
 class FactCheckerAgent(Agent):
     def __init__(self):
-        self.llm = OpenAIAdapter(model="gpt-6-luna")
+        self.llm = OpenAIAdapter(model="gpt-4o")
 
     @property
     def name(self) -> str:
@@ -716,7 +716,7 @@ class FactCheckerAgent(Agent):
 
 class SynthesizerAgent(Agent):
     def __init__(self):
-        self.llm = OpenAIAdapter(model="gpt-6-luna")
+        self.llm = OpenAIAdapter(model="gpt-4o")
 
     @property
     def name(self) -> str:
@@ -783,7 +783,7 @@ from agenkit.patterns import AgentsAsToolsAgent
 
 # Orchestrator can call sub-agents as tools
 orchestrator = AgentsAsToolsAgent(
-    orchestrator_llm=OpenAIAdapter(model="gpt-6-luna"),
+    orchestrator_llm=OpenAIAdapter(model="gpt-4o"),
     available_agents={
         "researcher": ResearcherAgent(),
         "analyst": AnalystAgent()
@@ -898,7 +898,7 @@ ReAct (2 tools): ~100ms (20x faster)
 class LLMRouter(Agent):
     def __init__(self, agents: dict[str, Agent]):
         self.agents = agents
-        self.llm = OpenAIAdapter(model="gpt-6-luna")
+        self.llm = OpenAIAdapter(model="gpt-4o")
 
     async def process(self, message: Message) -> Message:
         # Ask LLM which agent to route to

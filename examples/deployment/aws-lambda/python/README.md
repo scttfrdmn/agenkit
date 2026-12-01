@@ -132,7 +132,7 @@ openai.api_key = os.environ["OPENAI_API_KEY"]
 class OpenAILLM:
     async def process(self, message: Message) -> Message:
         response = await openai.ChatCompletion.acreate(
-            model="gpt-6-luna", messages=[{"role": "user", "content": message.content}]
+            model="gpt-4o", messages=[{"role": "user", "content": message.content}]
         )
         return Message(role="assistant", content=response.choices[0].message.content)
 ```

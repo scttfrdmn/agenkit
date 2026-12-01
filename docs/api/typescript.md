@@ -68,7 +68,7 @@ Implements `Agent`. Response metadata fields: `input_tokens`, `output_tokens`, `
 
 ```typescript
 new OpenAIClient({
-    model?: string;       // default: "gpt-6-luna"
+    model?: string;       // default: "gpt-4o"
     apiKey: string;       // or OPENAI_API_KEY env var
     maxTokens?: number;   // default: 4096
     temperature?: number; // default: 0.7

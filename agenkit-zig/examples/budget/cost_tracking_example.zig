@@ -29,7 +29,7 @@ pub fn main() !void {
     _ = try tracker.recordCost(
         "session-alice",
         "assistant",
-        "gpt-6-luna", // Cheap model for simple queries
+        "gpt-4o-mini", // Cheap model for simple queries
         500, // input tokens
         200, // output tokens
         0, // thinking tokens
@@ -53,7 +53,7 @@ pub fn main() !void {
     _ = try tracker.recordCost(
         "session-alice",
         "assistant",
-        "gpt-6-luna",
+        "gpt-4o-mini",
         300,
         150,
         0,

@@ -95,7 +95,7 @@ func example1BasicMetrics() {
 	fmt.Println("\nUse case: Monitor LLM API latency and error rates")
 
 	// Create agent and wrap with metrics
-	agent := NewLLMAgent("gpt-6-luna", 100*time.Millisecond, 0.1)
+	agent := NewLLMAgent("gpt-4o", 100*time.Millisecond, 0.1)
 	monitored := middleware.NewMetricsDecorator(agent)
 
 	// Simulate production traffic
@@ -133,7 +133,7 @@ func example2PerformanceComparison() {
 
 	// Create agents for different providers
 	agents := map[string]*middleware.MetricsDecorator{
-		"GPT-6 Luna":        middleware.NewMetricsDecorator(NewLLMAgent("gpt-6-luna", 300*time.Millisecond, 0.02)),
+		"GPT-4o":            middleware.NewMetricsDecorator(NewLLMAgent("gpt-4o", 300*time.Millisecond, 0.02)),
 		"Claude Sonnet 5.5": middleware.NewMetricsDecorator(NewLLMAgent("claude-sonnet-5-5", 200*time.Millisecond, 0.01)),
 		"Gemini 3.6 Flash":  middleware.NewMetricsDecorator(NewLLMAgent("gemini-3.6-flash", 150*time.Millisecond, 0.05)),
 	}
@@ -165,7 +165,7 @@ func example2PerformanceComparison() {
 	fmt.Println("\nDECISION FRAMEWORK:")
 	fmt.Println("  - Gemini 3.6 Flash: Fastest but highest error rate")
 	fmt.Println("  - Claude Sonnet 5.5: Best balance of speed and reliability")
-	fmt.Println("  - GPT-6 Luna: Slowest but most reliable")
+	fmt.Println("  - GPT-4o: Slowest but most reliable")
 	fmt.Println("  Choose based on your SLA requirements!")
 }
 

@@ -503,7 +503,7 @@ async def example_native_plugin() -> None:
     print("Example 1: Native Plugin (MathPlugin)")
     print("=" * 60)
 
-    llm = OpenAILLM(model="gpt-6-luna", api_key="test-key")
+    llm = OpenAILLM(model="gpt-4o", api_key="test-key")
 
     # Build kernel and register math plugin
     kernel = Kernel()
@@ -514,7 +514,7 @@ async def example_native_plugin() -> None:
     kernel.add_plugin(math_plugin)
 
     print("\n   kernel = Kernel()")
-    print("   kernel.add_service(OpenAILLM(model='gpt-6-luna', ...))")
+    print("   kernel.add_service(OpenAILLM(model='gpt-4o', ...))")
     print("   math_plugin = KernelPlugin.from_object(MathPlugin(), 'MathPlugin')")
     print("   kernel.add_plugin(math_plugin)")
 
@@ -539,7 +539,7 @@ async def example_semantic_plugin() -> None:
     print("Example 2: Semantic Plugin (LLM-Powered Functions)")
     print("=" * 60)
 
-    llm = OpenAILLM(model="gpt-6-luna", api_key="test-key")
+    llm = OpenAILLM(model="gpt-4o", api_key="test-key")
 
     kernel = Kernel()
     kernel.add_service(llm)
@@ -573,7 +573,7 @@ async def example_kernel_arguments() -> None:
     print("Example 3: KernelArguments + invoke_prompt")
     print("=" * 60)
 
-    llm = OpenAILLM(model="gpt-6-luna", api_key="test-key")
+    llm = OpenAILLM(model="gpt-4o", api_key="test-key")
     kernel = Kernel()
     kernel.add_service(llm)
 
@@ -604,7 +604,7 @@ async def example_chat_history() -> None:
     print("Example 4: ChatHistory (Multi-Turn Conversation)")
     print("=" * 60)
 
-    llm = OpenAILLM(model="gpt-6-luna", api_key="test-key")
+    llm = OpenAILLM(model="gpt-4o", api_key="test-key")
     kernel = Kernel()
     kernel.add_service(llm)
 
@@ -637,7 +637,7 @@ async def example_planner_pattern() -> None:
     print("Example 5: Sequential Planner (Multi-Step Orchestration)")
     print("=" * 60)
 
-    llm = OpenAILLM(model="gpt-6-luna", api_key="test-key")
+    llm = OpenAILLM(model="gpt-4o", api_key="test-key")
 
     kernel = Kernel()
     kernel.add_service(llm)

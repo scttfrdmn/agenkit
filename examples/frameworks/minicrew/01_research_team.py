@@ -41,7 +41,7 @@ async def research_team_example():
         return
 
     # Create LLM
-    llm = OpenAILLM(api_key=api_key, model="gpt-6-luna")
+    llm = OpenAILLM(api_key=api_key, model="gpt-4o")
 
     # Create crew members
     print("\n👥 Creating crew members...")
@@ -120,7 +120,7 @@ async def specialized_roles_example():
 
     from minicrew import CrewMember
 
-    llm = OpenAILLM(api_key=api_key, model="gpt-6-luna")
+    llm = OpenAILLM(api_key=api_key, model="gpt-4o")
 
     # Create specialized roles
     print("\n👥 Creating specialized crew...")
@@ -196,7 +196,7 @@ async def context_passing_example():
         print("❌ OPENAI_API_KEY not set")
         return
 
-    llm = OpenAILLM(api_key=api_key, model="gpt-6-luna")
+    llm = OpenAILLM(api_key=api_key, model="gpt-4o")
 
     # Create crew
     researcher = create_researcher(llm)

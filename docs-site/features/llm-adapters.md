@@ -23,7 +23,7 @@ First-class support with dedicated adapters:
 | Provider | Adapter | Models | Use Case |
 |----------|---------|--------|----------|
 | **Anthropic** | `AnthropicLLM` | Claude Sonnet 5.5, Opus 5.5, Haiku 5.5 | Best reasoning, long context |
-| **OpenAI** | `OpenAILLM` | GPT-6 Luna | General purpose, function calling |
+| **OpenAI** | `OpenAILLM` | GPT-4o, GPT-4o mini | General purpose, function calling |
 | **Google Gemini** | `GeminiLLM` | Gemini 3.6 Flash | Google Cloud integration |
 | **AWS Bedrock** | `BedrockLLM` | Claude, Llama, Mistral, Titan | Enterprise AWS deployments |
 | **Ollama** | `OllamaLLM` | Llama 2/3, Mistral, CodeLlama | Local/on-premises |
@@ -133,7 +133,7 @@ from agenkit.adapters.llm import OpenAILLM
 
 llm = OpenAILLM(
     api_key="your-api-key",
-    model="gpt-6-luna"
+    model="gpt-4o"
 )
 
 response = await llm.complete(
@@ -189,10 +189,10 @@ response = await llm.complete(messages)
 from agenkit.adapters.llm import LiteLLMLLM
 
 # OpenAI via LiteLLM
-llm = LiteLLMLLM(model="gpt-6-luna", api_key="...")
+llm = LiteLLMLLM(model="gpt-4o", api_key="...")
 
 # Azure OpenAI
-llm = LiteLLMLLM(model="azure/gpt-6-luna", api_key="...")
+llm = LiteLLMLLM(model="azure/gpt-4o", api_key="...")
 
 # Local Ollama
 llm = LiteLLMLLM(model="ollama/llama2")
@@ -437,7 +437,7 @@ if "usage" in response.metadata:
 | Task | Recommended Models |
 |------|-------------------|
 | **Complex Reasoning** | Claude Opus 5.5, Claude Sonnet 5.5 |
-| **Fast/Cheap** | Claude Haiku 5.5, GPT-6 Luna, Gemini 3.6 Flash |
+| **Fast/Cheap** | Claude Haiku 5.5, GPT-4o mini, Gemini 3.6 Flash |
 | **Long Context** | Claude Sonnet 5.5 / Opus 5.5 (1M) |
 | **Code Generation** | Claude Sonnet 5.5, Claude Opus 5.5, CodeLlama (Ollama) |
 | **Local/Private** | Ollama (Llama 2/3, Mistral) |
@@ -468,7 +468,7 @@ See the [examples/llm/](https://github.com/scttfrdmn/agenkit/tree/main/examples/
 
 - **Best overall**: Claude Sonnet 5.5 (via Anthropic or Bedrock)
 - **Fastest**: Gemini 3.6 Flash, Claude Haiku 5.5
-- **Cheapest**: GPT-6 Luna, Claude Haiku 5.5
+- **Cheapest**: Claude Haiku 5.5, GPT-4o mini
 - **Most capable**: Claude Opus 5.5
 - **Local/Private**: Ollama with Llama 2/3
 

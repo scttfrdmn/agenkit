@@ -334,7 +334,7 @@ async def example_ab_testing():
         name="ab-test",
         agents=[
             LLMAgent("claude-opus", "Claude-Opus-5.5", latency=0.5, quality=0.95),
-            LLMAgent("gpt-6-luna", "GPT-6-Luna", latency=0.2, quality=0.75),
+            LLMAgent("gpt-4o-mini", "GPT-4o-mini", latency=0.2, quality=0.75),
             LLMAgent("claude-sonnet", "Claude-Sonnet-5.5", latency=0.3, quality=0.90),
             LLMAgent("llama", "Llama-3", latency=0.1, quality=0.70),
         ],

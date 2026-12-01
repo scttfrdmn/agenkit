@@ -251,7 +251,7 @@ async function exampleStreamText(model: MockModel): Promise<void> {
   console.log('='.repeat(60));
 
   console.log('\n   // Vercel AI SDK equivalent:');
-  console.log("   const { textStream } = await streamText({ model: openai('gpt-6-luna'), prompt: '...' });");
+  console.log("   const { textStream } = await streamText({ model: openai('gpt-4o'), prompt: '...' });");
   console.log('   for await (const chunk of textStream) process.stdout.write(chunk);');
   console.log('\n   // Agenkit equivalent:');
   console.log('   for await (const chunk of agent.processStream(message)) {');
@@ -321,7 +321,7 @@ async function exampleGenerateText(model: MockModel): Promise<void> {
   console.log('='.repeat(60));
 
   console.log('\n   // Vercel AI SDK equivalent:');
-  console.log("   const { text } = await generateText({ model: openai('gpt-6-luna'), prompt: '...' });");
+  console.log("   const { text } = await generateText({ model: openai('gpt-4o'), prompt: '...' });");
   console.log('\n   // Agenkit equivalent:');
   console.log('   const response = await agent.process(createMessage("user", prompt));');
 

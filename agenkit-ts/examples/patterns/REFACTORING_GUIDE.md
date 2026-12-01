@@ -33,7 +33,7 @@ if (!process.env.OPENAI_API_KEY) {
 }
 
 const baseLLM = new OpenAIAdapter({
-  model: 'gpt-6-luna',
+  model: 'gpt-4o',
   temperature: 0.7,
 });
 ```

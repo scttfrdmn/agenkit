@@ -38,7 +38,7 @@ python3 main.py interactive
 |-------|---------------|---------|----------|
 | claude-opus-5-5 | $0.020 | 9.5/10 | Critical requests |
 | claude-sonnet-5-5 | $0.010 | 9.0/10 | Complex requests |
-| gpt-6-luna | $0.0005 | 7.5/10 | Standard requests |
+| gpt-4o-mini | $0.0006 | 7.5/10 | Standard requests |
 | llama-2-70b | $0.0002 | 6.5/10 | Simple requests |
 
 Costs are the list output-token price per 1K tokens (self-hosted Llama is a nominal figure).
@@ -46,7 +46,7 @@ Costs are the list output-token price per 1K tokens (self-hosted Llama is a nomi
 ## Routing Logic
 
 - **Simple** (< 50 tokens, basic queries) → llama-2-70b ($0.0002/1K)
-- **Medium** (50-200 tokens, standard) → gpt-6-luna ($0.0005/1K)
+- **Medium** (50-200 tokens, standard) → gpt-4o-mini ($0.0006/1K)
 - **Complex** (> 200 tokens, analysis) → claude-sonnet-5-5 ($0.010/1K)
 - **Critical** (medical, legal, financial) → claude-opus-5-5 ($0.020/1K)
 
@@ -172,7 +172,7 @@ Typical savings: **70-90%** compared to always using premium models
 
 Example scenarios (1K tokens per query):
 - 100 simple queries: Save $1.98 (llama-2 vs claude-opus-5-5)
-- 100 medium queries: Save $1.95 (gpt-6-luna vs claude-opus-5-5)
+- 100 medium queries: Save $1.94 (gpt-4o-mini vs claude-opus-5-5)
 - Mixed workload: Save 80%+ on average
 
 ---

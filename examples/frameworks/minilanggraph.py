@@ -422,7 +422,7 @@ async def example_simple_graph() -> None:
     print("Example 1: Simple 2-Node Graph (preprocess → generate)")
     print("=" * 60)
 
-    llm = OpenAILLM(model="gpt-6-luna", api_key="test-key")
+    llm = OpenAILLM(model="gpt-4o", api_key="test-key")
 
     def preprocess_node(state: GraphState) -> GraphState:
         """Normalize and clean the input text."""
@@ -471,7 +471,7 @@ async def example_conditional_routing() -> None:
     print("Example 2: Conditional Routing (classify_intent → branch)")
     print("=" * 60)
 
-    llm = OpenAILLM(model="gpt-6-luna", api_key="test-key")
+    llm = OpenAILLM(model="gpt-4o", api_key="test-key")
 
     def classify_intent(state: GraphState) -> GraphState:
         """Classify message intent to set routing key."""
@@ -548,7 +548,7 @@ async def example_agent_tool_loop() -> None:
     print("Example 3: Agent Loop with ToolNode (agent → tools → agent)")
     print("=" * 60)
 
-    llm = OpenAILLM(model="gpt-6-luna", api_key="test-key")
+    llm = OpenAILLM(model="gpt-4o", api_key="test-key")
 
     calculator = SimpleTool(
         name="calculator",
@@ -620,7 +620,7 @@ async def example_memory_saver() -> None:
     print("Example 4: MemorySaver (state persistence across runs)")
     print("=" * 60)
 
-    llm = OpenAILLM(model="gpt-6-luna", api_key="test-key")
+    llm = OpenAILLM(model="gpt-4o", api_key="test-key")
     memory = MemorySaver()
 
     chat_node = make_llm_node(llm, "Continue the conversation helpfully.", "chat")

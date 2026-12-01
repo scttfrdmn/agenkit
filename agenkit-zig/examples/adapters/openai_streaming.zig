@@ -22,7 +22,7 @@ pub fn main() !void {
     var llm_impl = try OpenAILLM.init(
         allocator,
         "", // Will read from OPENAI_API_KEY env var
-        "gpt-6-luna",
+        "gpt-4o",
     );
     defer llm_impl.deinit();
 

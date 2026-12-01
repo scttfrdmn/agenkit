@@ -120,7 +120,7 @@ pub const Client = struct {
 const openai = agenkit.adapter.openai;
 
 pub const Config = struct {
-    model:       []const u8 = "gpt-6-luna",
+    model:       []const u8 = "gpt-4o",
     api_key:     []const u8,          // or OPENAI_API_KEY env var
     max_tokens:  u32        = 4096,
     temperature: f32        = 0.7,

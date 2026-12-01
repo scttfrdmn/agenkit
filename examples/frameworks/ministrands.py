@@ -224,7 +224,7 @@ async def example_linear_graph() -> None:
     print("=" * 60)
 
     # Create LLM (using test key for demo)
-    llm = OpenAILLM(model="gpt-6-luna", api_key="test-key")
+    llm = OpenAILLM(model="gpt-4o", api_key="test-key")
 
     # Create agents
     researcher = StrandAgent(
@@ -281,7 +281,7 @@ async def example_branching_graph() -> None:
     print("Example 2: Branching Graph (Conditional Routing)")
     print("=" * 60)
 
-    llm = OpenAILLM(model="gpt-6-luna", api_key="test-key")
+    llm = OpenAILLM(model="gpt-4o", api_key="test-key")
 
     # Create specialist agents
     billing_agent = StrandAgent(

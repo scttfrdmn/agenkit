@@ -286,7 +286,7 @@ import { OpenAIAdapter } from '@agenkit/core/adapters';
 
 const llm = new OpenAIAdapter({
   apiKey: process.env.OPENAI_API_KEY,
-  model: 'gpt-6-luna'
+  model: 'gpt-4o'
 });
 
 const response = await llm.generate(message);

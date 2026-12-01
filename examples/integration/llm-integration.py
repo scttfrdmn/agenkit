@@ -46,7 +46,7 @@ async def example_openai() -> None:
 
     llm = OpenAILLM(
         api_key=api_key,
-        model="gpt-6-luna",
+        model="gpt-4o",
         temperature=0.7,
         max_tokens=150,
     )
@@ -123,7 +123,7 @@ async def example_production_middleware() -> None:
     # Create base LLM
     base_llm = OpenAILLM(
         api_key=api_key,
-        model="gpt-6-luna",
+        model="gpt-4o",
         temperature=0.7,
     )
 
@@ -165,7 +165,7 @@ async def example_streaming() -> None:
 
     llm = OpenAILLM(
         api_key=api_key,
-        model="gpt-6-luna",
+        model="gpt-4o",
     )
 
     print('  Streaming response: "Tell me a haiku about code"')

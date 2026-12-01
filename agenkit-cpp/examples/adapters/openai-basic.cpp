@@ -54,7 +54,7 @@ int main() {
     try {
         OpenAIConfig config;
         config.api_key = api_key;
-        config.model = "gpt-6-luna";
+        config.model = "gpt-4o";
         config.temperature = 0.7;
         config.max_tokens = 1024;
 
@@ -97,7 +97,7 @@ int main() {
         {
             OpenAIConfig config;
             config.api_key = api_key;
-            config.model = "gpt-6-luna";
+            config.model = "gpt-4o";
             config.max_tokens = 100;
 
             OpenAIAgent gpt(config);
@@ -118,7 +118,7 @@ int main() {
         {
             OpenAIConfig config;
             config.api_key = api_key;
-            config.model = "gpt-6-luna";
+            config.model = "gpt-4o";
             config.max_tokens = 30;
 
             OpenAIAgent gpt(config);
@@ -147,7 +147,7 @@ int main() {
         for (double temp : {0.2, 0.7, 1.5}) {
             OpenAIConfig config;
             config.api_key = api_key;
-            config.model = "gpt-6-luna";
+            config.model = "gpt-4o";
             config.temperature = temp;
             config.max_tokens = 50;
 
@@ -175,7 +175,7 @@ int main() {
         // Test with invalid API key
         OpenAIConfig config;
         config.api_key = "invalid-key";
-        config.model = "gpt-6-luna";
+        config.model = "gpt-4o";
         config.timeout = std::chrono::milliseconds{5000};
 
         OpenAIAgent gpt(config);

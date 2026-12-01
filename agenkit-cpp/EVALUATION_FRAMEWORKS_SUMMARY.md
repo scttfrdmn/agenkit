@@ -86,7 +86,7 @@ C++ has achieved **100% evaluation framework parity** with Python, Go, and TypeS
 - Continuous parameters (e.g., temperature: 0.0-1.0)
 - Discrete values (e.g., max_tokens: {128, 256, 512, 1024})
 - Integer ranges (e.g., top_k: 1-100)
-- Categorical options (e.g., model: ["gpt-6-luna", "claude"])
+- Categorical options (e.g., model: ["gpt-4o", "claude"])
 
 ### 5. A/B Testing (Phase 2 - High Priority)
 **Files:** `ab_testing.hpp/cpp`

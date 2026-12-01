@@ -144,7 +144,8 @@ void example_model_pricing() {
         "claude-haiku-5-5",
         "claude-sonnet-5-5",
         "claude-opus-5-5",
-        "gpt-6-luna"
+        "gpt-4o-mini",
+        "gpt-4o"
     };
 
     auto comparison = pricing->compare_models_detailed(comparison_models, 1000, 500);

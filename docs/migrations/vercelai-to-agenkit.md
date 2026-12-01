@@ -68,7 +68,7 @@
 | `TextStreamPart` union | `Message` with chunk content | Simpler |
 | `createOpenAI(config)` | `new OpenAICompatibleAgent(config)` | Direct |
 | `createAnthropic(config)` | `new AnthropicAgent(config)` (Python/TS) | Direct |
-| `openai('gpt-6-luna')` | `new OpenAICompatibleAgent({ model: 'gpt-6-luna' })` | Direct |
+| `openai('gpt-4o')` | `new OpenAICompatibleAgent({ model: 'gpt-4o' })` | Direct |
 | `experimental_streamData` | `Message.metadata` | Standard field |
 | `formatStreamPart()` | Not needed — `Message` is already structured | Simpler |
 
@@ -84,7 +84,7 @@ import { generateText } from 'ai';
 import { openai } from '@ai-sdk/openai';
 
 const { text } = await generateText({
-  model: openai('gpt-6-luna'),
+  model: openai('gpt-4o'),
   prompt: 'Explain what Agenkit is in one sentence.',
 });
 console.log(text);
@@ -97,7 +97,7 @@ import { OpenAICompatibleAgent } from 'agenkit/llm';
 
 const agent = new OpenAICompatibleAgent({
   baseURL: 'https://api.openai.com/v1',
-  model: 'gpt-6-luna',
+  model: 'gpt-4o',
   apiKey: process.env.OPENAI_API_KEY!,
 });
 
@@ -122,7 +122,7 @@ import { streamText } from 'ai';
 import { openai } from '@ai-sdk/openai';
 
 const { textStream } = await streamText({
-  model: openai('gpt-6-luna'),
+  model: openai('gpt-4o'),
   prompt: 'Write a haiku about TypeScript.',
 });
 
@@ -138,7 +138,7 @@ import { OpenAICompatibleAgent } from 'agenkit/llm';
 
 const agent = new OpenAICompatibleAgent({
   baseURL: 'https://api.openai.com/v1',
-  model: 'gpt-6-luna',
+  model: 'gpt-4o',
   apiKey: process.env.OPENAI_API_KEY!,
 });
 
@@ -165,7 +165,7 @@ import { openai } from '@ai-sdk/openai';
 import { z } from 'zod';
 
 const result = await streamText({
-  model: openai('gpt-6-luna'),
+  model: openai('gpt-4o'),
   prompt: 'What is the weather in Tokyo?',
   tools: {
     weather: tool({
@@ -194,7 +194,7 @@ import { OpenAICompatibleAgent } from 'agenkit/llm';
 
 const llm = new OpenAICompatibleAgent({
   baseURL: 'https://api.openai.com/v1',
-  model: 'gpt-6-luna',
+  model: 'gpt-4o',
   apiKey: process.env.OPENAI_API_KEY!,
 });
 
@@ -231,7 +231,7 @@ import { openai } from '@ai-sdk/openai';
 import { z } from 'zod';
 
 const { object } = await generateObject({
-  model: openai('gpt-6-luna'),
+  model: openai('gpt-4o'),
   prompt: 'Describe the Agenkit framework.',
   schema: z.object({
     name: z.string(),
@@ -258,7 +258,7 @@ interface FrameworkInfo {
 
 const agent = new OpenAICompatibleAgent({
   baseURL: 'https://api.openai.com/v1',
-  model: 'gpt-6-luna',
+  model: 'gpt-4o',
   apiKey: process.env.OPENAI_API_KEY!,
 });
 
@@ -291,11 +291,11 @@ const messages: CoreMessage[] = [
   { role: 'user', content: 'How do I reverse a string in TypeScript?' },
 ];
 
-const { text } = await generateText({ model: openai('gpt-6-luna'), messages });
+const { text } = await generateText({ model: openai('gpt-4o'), messages });
 messages.push({ role: 'assistant', content: text });
 messages.push({ role: 'user', content: 'Show me the same in Python.' });
 
-const { text: text2 } = await generateText({ model: openai('gpt-6-luna'), messages });
+const { text: text2 } = await generateText({ model: openai('gpt-4o'), messages });
 console.log(text2);
 ```
 
@@ -306,7 +306,7 @@ import { OpenAICompatibleAgent } from 'agenkit/llm';
 
 const llm = new OpenAICompatibleAgent({
   baseURL: 'https://api.openai.com/v1',
-  model: 'gpt-6-luna',
+  model: 'gpt-4o',
   apiKey: process.env.OPENAI_API_KEY!,
 });
 
@@ -370,7 +370,7 @@ import { AGUIProtocol } from 'agenkit/agui';
 
 const llm = new OpenAICompatibleAgent({
   baseURL: 'https://api.openai.com/v1',
-  model: 'gpt-6-luna',
+  model: 'gpt-4o',
   apiKey: process.env.OPENAI_API_KEY!,
 });
 
@@ -442,7 +442,7 @@ interface Message {
 **Vercel AI SDK:**
 ```typescript
 import { openai } from '@ai-sdk/openai';
-const model = openai('gpt-6-luna');
+const model = openai('gpt-4o');
 ```
 
 **Agenkit:**
@@ -450,7 +450,7 @@ const model = openai('gpt-6-luna');
 import { OpenAICompatibleAgent } from 'agenkit/llm';
 const agent = new OpenAICompatibleAgent({
   baseURL: 'https://api.openai.com/v1',
-  model: 'gpt-6-luna',
+  model: 'gpt-4o',
   apiKey: process.env.OPENAI_API_KEY!,
 });
 ```

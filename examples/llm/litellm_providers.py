@@ -27,7 +27,7 @@ async def openai_via_litellm():
         return
 
     # LiteLLM uses OpenAI's model naming
-    llm = LiteLLMLLM(model="gpt-6-luna", api_key=api_key)
+    llm = LiteLLMLLM(model="gpt-4o", api_key=api_key)
 
     messages = [Message(role="user", content="What is LiteLLM?")]
 
@@ -101,7 +101,7 @@ async def provider_agnostic_function():
     openai_key = os.getenv("OPENAI_API_KEY")
     if openai_key:
         print("OpenAI:")
-        result = await ask_question("gpt-6-luna", openai_key)
+        result = await ask_question("gpt-4o", openai_key)
         print(f"  {result}\n")
 
     anthropic_key = os.getenv("ANTHROPIC_API_KEY")
@@ -128,7 +128,7 @@ async def streaming_via_litellm():
         print("❌ OPENAI_API_KEY not set")
         return
 
-    llm = LiteLLMLLM(model="gpt-6-luna", api_key=api_key)
+    llm = LiteLLMLLM(model="gpt-4o", api_key=api_key)
 
     messages = [Message(role="user", content="Count from 1 to 10.")]
 
@@ -164,7 +164,7 @@ async def azure_openai_example():
     try:
         # LiteLLM format for Azure: "azure/<deployment-name>"
         llm = LiteLLMLLM(
-            model="azure/gpt-6-luna",
+            model="azure/gpt-4o",
             api_key=azure_api_key,
             api_base=azure_api_base,
             api_version=azure_api_version,

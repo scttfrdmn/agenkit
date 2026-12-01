@@ -28,15 +28,15 @@ pub fn main() !void {
 
     // Initialize LiteLLM adapter
     // Works with any model supported by LiteLLM:
-    // - OpenAI: gpt-6-luna
+    // - OpenAI: gpt-4o
     // - Anthropic: claude-opus-5-5, claude-sonnet-5-5, claude-haiku-5-5
     // - Cohere: command-r-plus
-    // - Azure: azure/gpt-6-luna
+    // - Azure: azure/gpt-4o
     // - And 100+ more!
     var llm_impl = LiteLLMLLM.init(
         allocator,
         "", // Empty for local proxy, or set LITELLM_API_KEY
-        "gpt-6-luna", // Any LiteLLM-supported model
+        "gpt-4o", // Any LiteLLM-supported model
         "http://localhost:4000",
     ) catch |err| {
         std.debug.print("Error: Failed to initialize LiteLLM adapter: {}\n", .{err});
@@ -103,13 +103,13 @@ fn simpleCompletion(allocator: std.mem.Allocator, llm: llm_mod.LLM) !void {
 fn modelRouting(allocator: std.mem.Allocator) !void {
     std.debug.print("Demonstrates routing to different LLM providers...\n\n", .{});
 
-    // Example: Try GPT-6 Luna for fast responses
-    std.debug.print("Using GPT-6 Luna (fast, cost-effective):\n", .{});
+    // Example: Try GPT-4o mini for fast responses
+    std.debug.print("Using GPT-4o mini (fast, cost-effective):\n", .{});
 
     var fast_llm_impl = LiteLLMLLM.init(
         allocator,
         "",
-        "gpt-6-luna",
+        "gpt-4o-mini",
         "http://localhost:4000",
     ) catch |err| {
         std.debug.print("Error: {}\n", .{err});
@@ -157,7 +157,7 @@ fn costAwareRouting(allocator: std.mem.Allocator) !void {
     var cheap_llm_impl = LiteLLMLLM.init(
         allocator,
         "",
-        "gpt-6-luna", // $0.10 input / $0.50 output per 1M tokens
+        "gpt-4o-mini", // $0.15 input / $0.60 output per 1M tokens
         "http://localhost:4000",
     ) catch |err| {
         std.debug.print("Error: {}\n", .{err});
@@ -182,7 +182,7 @@ fn costAwareRouting(allocator: std.mem.Allocator) !void {
     };
     defer response1.deinit();
 
-    std.debug.print("Response (gpt-6-luna): {s}\n\n", .{response1.content.text});
+    std.debug.print("Response (gpt-4o-mini): {s}\n\n", .{response1.content.text});
 
     std.debug.print("Complex Query (would use premium model): {s}\n", .{complex_query});
     std.debug.print("(In production, this would route to claude-opus-5-5)\n", .{});

@@ -204,7 +204,7 @@ import { openai } from '@ai-sdk/openai';
 
 const agent = new MastraAgent({
   name: 'assistant',
-  model: openai('gpt-6-luna'),
+  model: openai('gpt-4o'),
   instructions: 'You are a helpful assistant.',
 });
 
@@ -219,7 +219,7 @@ import { createMessage } from 'agenkit';
 
 const agent = new OpenAICompatibleAgent({
   baseURL: 'https://api.openai.com/v1',
-  model: 'gpt-6-luna',
+  model: 'gpt-4o',
   systemPrompt: 'You are a helpful assistant.',
 });
 

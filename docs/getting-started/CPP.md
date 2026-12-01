@@ -183,7 +183,7 @@ int main() {
     // Initialize LLM (validates parameters at construction)
     auto llm = agenkit::OpenAILLM(
         std::getenv("OPENAI_API_KEY"),
-        "gpt-6-luna"
+        "gpt-4o"
     );
 
     // Set options (validated)
@@ -261,7 +261,7 @@ Agenkit provides **18 core patterns** for building AI agents (see the [Agent Pat
 int main() {
     auto llm = std::make_shared<agenkit::OpenAILLM>(
         std::getenv("OPENAI_API_KEY"),
-        "gpt-6-luna"
+        "gpt-4o"
     );
 
     auto agent = agenkit::ReflectionAgent(
@@ -325,7 +325,7 @@ public:
 int main() {
     auto llm = std::make_shared<agenkit::OpenAILLM>(
         std::getenv("OPENAI_API_KEY"),
-        "gpt-6-luna"
+        "gpt-4o"
     );
 
     std::vector<std::shared_ptr<agenkit::Tool>> tools = {

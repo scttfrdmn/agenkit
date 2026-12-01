@@ -34,7 +34,7 @@ import io.agenkit.adapters.OpenAiAdapter;
 import io.agenkit.core.Message;
 import io.agenkit.patterns.ConversationalAgent;
 
-var llm = new OpenAiAdapter(System.getenv("OPENAI_API_KEY"), "gpt-6-luna");
+var llm = new OpenAiAdapter(System.getenv("OPENAI_API_KEY"), "gpt-4o");
 var agent = new ConversationalAgent("assistant", llm);
 
 Message response = agent.process(Message.of("user", "Hello!")).get();

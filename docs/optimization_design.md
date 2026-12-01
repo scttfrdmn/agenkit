@@ -56,7 +56,7 @@ search_space = {
     "temperature": (0.0, 1.0),      # continuous
     "top_p": (0.0, 1.0),             # continuous
     "max_tokens": [128, 256, 512],   # discrete
-    "model": ["gpt-6-luna", "claude-sonnet-5-5"]   # categorical
+    "model": ["gpt-4o", "claude-sonnet-5-5"]   # categorical
 }
 
 # Create optimizer
@@ -204,7 +204,7 @@ space.add_continuous("top_p", low=0.0, high=1.0)
 space.add_discrete("max_tokens", values=[128, 256, 512, 1024])
 
 # Categorical parameters
-space.add_categorical("model", values=["gpt-6-luna", "claude-sonnet-5-5", "llama-2"])
+space.add_categorical("model", values=["gpt-4o", "claude-sonnet-5-5", "llama-2"])
 
 # Integer parameters
 space.add_integer("n_examples", low=0, high=10)

@@ -146,7 +146,7 @@ async function main() {
   // Initialize LLM (validates parameters at construction)
   const llm = new OpenAILLM({
     apiKey: process.env.OPENAI_API_KEY!,
-    model: 'gpt-6-luna',
+    model: 'gpt-4o',
     temperature: 0.7,   // Validated: 0-2
     maxTokens: 1024     // Validated: >0
   });
@@ -206,7 +206,7 @@ import { ReflectionAgent } from 'agenkit/patterns';
 import { OpenAILLM } from 'agenkit/llm';
 
 async function main() {
-  const llm = new OpenAILLM({ model: 'gpt-6-luna' });
+  const llm = new OpenAILLM({ model: 'gpt-4o' });
 
   const agent = new ReflectionAgent(llm, {
     maxIterations: 3,
@@ -263,7 +263,7 @@ class SearchTool implements Tool {
 }
 
 async function main() {
-  const llm = new OpenAILLM({ model: 'gpt-6-luna' });
+  const llm = new OpenAILLM({ model: 'gpt-4o' });
   const tools = [new SearchTool()];
 
   const agent = new ReActAgent(llm, tools, {

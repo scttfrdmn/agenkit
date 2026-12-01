@@ -44,7 +44,7 @@ async def basic_swapping():
     openai_key = os.getenv("OPENAI_API_KEY")
     if openai_key:
         print("OpenAI GPT:")
-        llm = OpenAILLM(api_key=openai_key, model="gpt-6-luna")
+        llm = OpenAILLM(api_key=openai_key, model="gpt-4o")
         response = await llm.complete(messages, max_tokens=50)
         print(f"  {response.content}\n")
 
@@ -74,7 +74,7 @@ async def compare_responses():
 
     openai_key = os.getenv("OPENAI_API_KEY")
     if openai_key:
-        providers["OpenAI"] = OpenAILLM(api_key=openai_key, model="gpt-6-luna")
+        providers["OpenAI"] = OpenAILLM(api_key=openai_key, model="gpt-4o")
 
     gemini_key = os.getenv("GEMINI_API_KEY")
     if gemini_key and GEMINI_AVAILABLE:
@@ -120,7 +120,7 @@ async def fallback_pattern():
         print("❌ OPENAI_API_KEY not set")
         return
 
-    fallback = OpenAILLM(api_key=openai_key, model="gpt-6-luna")
+    fallback = OpenAILLM(api_key=openai_key, model="gpt-4o")
 
     try:
         response = await complete_with_fallback(primary, fallback, messages, max_tokens=50)
@@ -149,7 +149,7 @@ async def ab_testing():
         return
 
     model_a = AnthropicLLM(api_key=anthropic_key, model="claude-haiku-5-5")
-    model_b = OpenAILLM(api_key=openai_key, model="gpt-6-luna")
+    model_b = OpenAILLM(api_key=openai_key, model="gpt-4o")
 
     for i, prompt in enumerate(test_prompts, 1):
         print(f"Test {i}: {prompt}")
@@ -164,7 +164,7 @@ async def ab_testing():
 
         # Model B
         response_b = await model_b.complete(messages, max_tokens=100)
-        print("  Model B (GPT-6 Luna):")
+        print("  Model B (GPT-4o):")
         print(f"    {response_b.content[:100]}...")
         print()
 

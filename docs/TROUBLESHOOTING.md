@@ -102,7 +102,7 @@ userIDExtractor := func(msg *Message) *string {
 # Temperature: 0.0 - 2.0
 llm = OpenAILLM(
     api_key="...",
-    model="gpt-6-luna",
+    model="gpt-4o",
     temperature=0.7  # ✅ Valid (0-2)
 )
 
@@ -137,7 +137,7 @@ llm = OpenAILLM(max_tokens=1024)  # ✅ Valid
 // Use functional options with valid ranges
 llm, err := llm.NewOpenAI(
     llm.WithAPIKey(os.Getenv("OPENAI_API_KEY")),
-    llm.WithModel("gpt-6-luna"),
+    llm.WithModel("gpt-4o"),
     llm.WithTemperature(0.7),  // Must be 0-2
 )
 if err != nil {
@@ -213,13 +213,13 @@ async def main():
 import os
 llm = OpenAILLM(
     api_key=os.getenv("OPENAI_API_KEY"),
-    model="gpt-6-luna"
+    model="gpt-4o"
 )
 
 # Option 2: Direct (for testing only)
 llm = OpenAILLM(
     api_key="sk-...",
-    model="gpt-6-luna"
+    model="gpt-4o"
 )
 ```
 
@@ -261,14 +261,14 @@ results = await asyncio.gather(*[
 **Solution:**
 ```python
 # Check available models
-# OpenAI: gpt-6-luna
+# OpenAI: gpt-4o
 # Anthropic: claude-sonnet-5-5, claude-opus-5-5, claude-haiku-5-5
 
 # WRONG:
 llm = OpenAILLM(model="gpt-nonexistent-model")  # ❌ Doesn't exist
 
 # CORRECT:
-llm = OpenAILLM(model="gpt-6-luna")  # ✅ Valid model
+llm = OpenAILLM(model="gpt-4o")  # ✅ Valid model
 ```
 
 ---

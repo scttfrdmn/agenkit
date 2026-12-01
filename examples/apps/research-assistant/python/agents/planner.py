@@ -12,7 +12,7 @@ class PlannerAgent(Agent):
     """Breaks research questions into steps."""
 
     def __init__(self, openai_api_key: str):
-        self._llm = OpenAILLM(api_key=openai_api_key, model="gpt-6-luna")
+        self._llm = OpenAILLM(api_key=openai_api_key, model="gpt-4o")
         self._name = "planner"
 
     @property

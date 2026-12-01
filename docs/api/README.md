@@ -24,7 +24,7 @@ All implementations share the following conceptual structure:
 ### LLM Adapters
 Adapters wrap Anthropic and OpenAI APIs (and optional providers such as Bedrock, Gemini, Ollama, LiteLLM) and conform to the `Agent` interface so they can be used directly or composed inside patterns.
 
-Default models: `claude-sonnet-5-5` (Anthropic), `gpt-6-luna` (OpenAI).
+Default models: `claude-sonnet-5-5` (Anthropic), `gpt-4o` (OpenAI).
 
 ### Patterns
 Eighteen reusable agent patterns are provided in all languages:

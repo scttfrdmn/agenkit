@@ -42,7 +42,7 @@ import (
 
 func main() {
     // Create adapter
-    llmAdapter := llm.NewOpenAILLM("sk-...", "gpt-6-luna")
+    llmAdapter := llm.NewOpenAILLM("sk-...", "gpt-4o")
 
     // Simple completion
     ctx := context.Background()
@@ -117,7 +117,7 @@ response, err := llmAdapter.Complete(ctx, messages)
 var llmAdapter llm.LLM
 
 if provider == "openai" {
-    llmAdapter = llm.NewOpenAILLM(apiKey, "gpt-6-luna")
+    llmAdapter = llm.NewOpenAILLM(apiKey, "gpt-4o")
 } else {
     llmAdapter = llm.NewAnthropicLLM(apiKey, "claude-sonnet-5-5")
 }

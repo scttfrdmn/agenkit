@@ -40,7 +40,7 @@ Real LLM provider integrations for production use:
 
 | Adapter | File | Use Case |
 |---------|------|----------|
-| **OpenAI** | [llm/openai_example.go](llm/openai_example.go) | GPT-6 Luna integration |
+| **OpenAI** | [llm/openai_example.go](llm/openai_example.go) | GPT-4o integration |
 | **Anthropic** | [llm/anthropic_example.go](llm/anthropic_example.go) | Claude integration (Sonnet 5.5, Opus 5.5, Haiku 5.5) |
 | **Provider Swap** | [llm/provider_swap_example.go](llm/provider_swap_example.go) | Switching between providers without code changes |
 
@@ -126,7 +126,7 @@ generator := &MockCodeGenerator{}
 
 // Production: Real LLM
 generator := openai.NewAgent(openai.Config{
-    Model:  "gpt-6-luna",
+    Model:  "gpt-4o",
     APIKey: os.Getenv("OPENAI_API_KEY"),
 })
 
@@ -164,7 +164,7 @@ ollama pull llama2
 #### Cloud Providers (Paid)
 Move to cloud providers when ready:
 ```bash
-# OpenAI (GPT-6 Luna)
+# OpenAI (GPT-4o)
 export OPENAI_API_KEY="sk-..."
 go run examples/llm/openai_example.go
 

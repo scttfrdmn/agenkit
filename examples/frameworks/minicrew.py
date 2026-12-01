@@ -172,7 +172,7 @@ async def example_research_crew() -> None:
     print("=" * 60)
 
     # Create LLM (using test key for demo)
-    llm = OpenAILLM(model="gpt-6-luna", api_key="test-key")
+    llm = OpenAILLM(model="gpt-4o", api_key="test-key")
 
     # Create agents with roles
     researcher = CrewAgent(
@@ -237,7 +237,7 @@ async def example_parallel_crew() -> None:
     print("Example 2: Analysis Crew (Parallel Process)")
     print("=" * 60)
 
-    llm = OpenAILLM(model="gpt-6-luna", api_key="test-key")
+    llm = OpenAILLM(model="gpt-4o", api_key="test-key")
 
     # Create specialist agents
     sentiment_analyst = CrewAgent(

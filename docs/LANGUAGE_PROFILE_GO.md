@@ -295,7 +295,7 @@ msg := agenkit.Message{
     Content: "Response",
     Metadata: map[string]interface{}{
         "confidence": 0.95,
-        "model":      "gpt-6-luna",
+        "model":      "gpt-4o",
     },
 }
 

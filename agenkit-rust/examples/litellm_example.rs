@@ -12,7 +12,7 @@
 //!
 //! 2. Start the LiteLLM proxy:
 //!    ```bash
-//!    litellm --model gpt-6-luna
+//!    litellm --model gpt-4o
 //!    # Or for other models:
 //!    # litellm --model claude-sonnet-5-5
 //!    # litellm --model bedrock/us.anthropic.claude-sonnet-5-5
@@ -36,7 +36,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let config = LiteLLMConfig {
         base_url: "http://localhost:4000".to_string(),
-        model: "gpt-6-luna".to_string(),
+        model: "gpt-4o".to_string(),
         ..Default::default()
     };
 
@@ -59,7 +59,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         Err(e) => {
             eprintln!("Error: {}", e);
             eprintln!("\nMake sure LiteLLM proxy is running on http://localhost:4000");
-            eprintln!("Start it with: litellm --model gpt-6-luna");
+            eprintln!("Start it with: litellm --model gpt-4o");
         }
     }
 
@@ -101,7 +101,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("-------------------------------");
     println!("LiteLLM supports 100+ providers. Examples:\n");
     println!("OpenAI models:");
-    println!("  - gpt-6-luna\n");
+    println!("  - gpt-4o\n");
     println!("Anthropic models:");
     println!("  - claude-sonnet-5-5, claude-opus-5-5, claude-haiku-5-5\n");
     println!("AWS Bedrock models:");
@@ -111,7 +111,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("Local Ollama models:");
     println!("  - ollama/llama2, ollama/mistral\n");
     println!("Azure OpenAI:");
-    println!("  - azure/gpt-6-luna\n");
+    println!("  - azure/gpt-4o\n");
     println!("Cohere:");
     println!("  - command-r-plus\n");
 

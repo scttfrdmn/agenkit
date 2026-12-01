@@ -166,7 +166,7 @@ async fn main() -> Result<(), AgentError> {
     // Initialize LLM (validates parameters at construction)
     let llm = OpenAILLM::new(
         env::var("OPENAI_API_KEY").expect("OPENAI_API_KEY not set"),
-        "gpt-6-luna".to_string(),
+        "gpt-4o".to_string(),
     )
     .with_temperature(0.7)?    // Validated: 0-2
     .with_max_tokens(1024)?;   // Validated: >0
@@ -233,7 +233,7 @@ use agenkit::adapters::OpenAILLM;
 async fn main() -> Result<(), AgentError> {
     let llm = OpenAILLM::new(
         env::var("OPENAI_API_KEY")?,
-        "gpt-6-luna".to_string(),
+        "gpt-4o".to_string(),
     );
 
     let agent = ReflectionAgent::new(llm)
@@ -303,7 +303,7 @@ impl Tool for SearchTool {
 async fn main() -> Result<(), AgentError> {
     let llm = OpenAILLM::new(
         env::var("OPENAI_API_KEY")?,
-        "gpt-6-luna".to_string(),
+        "gpt-4o".to_string(),
     );
 
     let tools: Vec<Box<dyn Tool>> = vec![Box::new(SearchTool)];

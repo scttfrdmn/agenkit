@@ -177,7 +177,7 @@ msg = Message(role="user", content="Hello", metadata={})
 response = Message(
     role="assistant",
     content="Hi there!",
-    metadata={"model": "gpt-6-luna"}
+    metadata={"model": "gpt-4o"}
 )
 
 # System message
@@ -539,7 +539,7 @@ from agenkit.adapters.llm import OpenAILLM
 
 llm = OpenAILLM(
     api_key="sk-...",  # or env: OPENAI_API_KEY
-    model="gpt-6-luna",
+    model="gpt-4o",
     temperature=0.7,  # 0.0-2.0 (validated)
     max_tokens=1024,  # >0 (validated)
     top_p=0.9,        # 0.0-1.0 (validated)
@@ -552,7 +552,7 @@ import "github.com/yourusername/agenkit-go/adapter/llm"
 
 llm, err := llm.NewOpenAI(
     llm.WithAPIKey(os.Getenv("OPENAI_API_KEY")),
-    llm.WithModel("gpt-6-luna"),
+    llm.WithModel("gpt-4o"),
     llm.WithTemperature(0.7),
     llm.WithMaxTokens(1024),
 )
@@ -564,7 +564,7 @@ import { OpenAILLM } from 'agenkit/llm';
 
 const llm = new OpenAILLM({
   apiKey: process.env.OPENAI_API_KEY!,
-  model: 'gpt-6-luna',
+  model: 'gpt-4o',
   temperature: 0.7,
   maxTokens: 1024,
 });

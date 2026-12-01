@@ -85,7 +85,7 @@ class QASignature(dspy.Signature):
     question: str = dspy.InputField()
     answer: str = dspy.OutputField()
 
-lm = dspy.LM("openai/gpt-6-luna")
+lm = dspy.LM("openai/gpt-4o")
 dspy.configure(lm=lm)
 
 predictor = dspy.Predict(QASignature)
@@ -98,7 +98,7 @@ print(result.answer)
 from agenkit.adapters.llm import OpenAILLM
 from agenkit import Message
 
-llm = OpenAILLM(model="gpt-6-luna", api_key=api_key)
+llm = OpenAILLM(model="gpt-4o", api_key=api_key)
 
 # Signature → system prompt describing input/output schema
 system_prompt = """Answer questions with short factual answers.
@@ -261,11 +261,11 @@ response = await agent.process(Message(role="user", content="What framework uses
 
 ```python
 # Before (global state)
-dspy.configure(lm=dspy.LM("openai/gpt-6-luna", api_key=key))
+dspy.configure(lm=dspy.LM("openai/gpt-4o", api_key=key))
 
 # After (explicit, testable)
 from agenkit.adapters.llm import OpenAILLM
-llm = OpenAILLM(model="gpt-6-luna", api_key=key)
+llm = OpenAILLM(model="gpt-4o", api_key=key)
 ```
 
 ### Step 2: Replace Signature with system prompt

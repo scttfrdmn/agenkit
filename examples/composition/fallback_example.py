@@ -83,7 +83,7 @@ class StandardLLMAgent(Agent):
 
     @property
     def name(self) -> str:
-        return "gpt-6-luna"
+        return "gpt-4o-mini"
 
     @property
     def capabilities(self) -> list[str]:
@@ -100,7 +100,7 @@ class StandardLLMAgent(Agent):
         return Message(
             role="agent",
             content="Standard response: Good quality answer.",
-            metadata={"model": "gpt-6-luna", "cost": 0.0005, "quality": 0.80},
+            metadata={"model": "gpt-4o-mini", "cost": 0.0007, "quality": 0.80},
         )
 
 
@@ -143,7 +143,7 @@ async def example_cost_optimization():
 
     # Process multiple requests
     print("Processing 10 requests with cost optimization...")
-    print("Strategy: Try Claude Opus 5.5 → GPT-6 Luna → Llama-3\n")
+    print("Strategy: Try Claude Opus 5.5 → GPT-4o mini → Llama-3\n")
 
     total_cost = 0.0
     results = []
@@ -181,8 +181,8 @@ async def example_cost_optimization():
 
     print("\n💡 Cost Optimization Strategy:")
     print("   - First 5 requests: Use Claude Opus 5.5 (within quota)")
-    print("   - After quota: Fallback to GPT-6 Luna (40× cheaper)")
-    print("   - If GPT-6 Luna fails: Fallback to local Llama (free)")
+    print("   - After quota: Fallback to GPT-4o mini (~30× cheaper)")
+    print("   - If GPT-4o mini fails: Fallback to local Llama (free)")
     print("   - Result: Maintain service with 50-90% cost savings")
 
 
@@ -590,7 +590,7 @@ async def main():
 
 REAL-WORLD PATTERNS:
 ✅ Multi-region: us-east → us-west → eu-west
-✅ Cost tiers: Claude Opus 5.5 → GPT-6 Luna → local model
+✅ Cost tiers: Claude Opus 5.5 → GPT-4o mini → local model
 ✅ Quality: Premium → standard → basic
 ✅ Auth: Authenticated → public service
 ✅ Circuit breaker: Primary → backup

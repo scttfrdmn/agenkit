@@ -247,7 +247,7 @@ from agenkit.patterns import SequentialAgent
 
 class LLMAgent(Agent):
     def __init__(self, name, system_prompt):
-        self.llm = OpenAILLM(api_key=os.getenv("OPENAI_API_KEY"), model="gpt-6-luna")
+        self.llm = OpenAILLM(api_key=os.getenv("OPENAI_API_KEY"), model="gpt-4o")
         # ... implementation
 
 

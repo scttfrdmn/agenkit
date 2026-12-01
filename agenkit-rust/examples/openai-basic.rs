@@ -25,11 +25,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         std::env::var("OPENAI_API_KEY").expect("OPENAI_API_KEY environment variable not set");
 
     // Example 1: Simple completion
-    print_separator("Example 1: Simple Completion with GPT-6 Luna");
+    print_separator("Example 1: Simple Completion with GPT-4o");
 
     let config = OpenAIConfig {
         api_key: api_key.clone(),
-        model: "gpt-6-luna".to_string(),
+        model: "gpt-4o".to_string(),
         temperature: 0.7,
         max_tokens: 150,
         ..Default::default()
@@ -66,7 +66,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("Detailed Response (max_tokens = 200):");
     let detailed_config = OpenAIConfig {
         api_key: api_key.clone(),
-        model: "gpt-6-luna".to_string(),
+        model: "gpt-4o".to_string(),
         temperature: 0.7,
         max_tokens: 200,
         ..Default::default()
@@ -90,7 +90,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("Concise Response (max_tokens = 60):");
     let concise_config = OpenAIConfig {
         api_key: api_key.clone(),
-        model: "gpt-6-luna".to_string(),
+        model: "gpt-4o".to_string(),
         temperature: 0.7,
         max_tokens: 60,
         ..Default::default()
@@ -118,7 +118,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("Low Temperature (0.2) - Focused:");
     let low_temp_config = OpenAIConfig {
         api_key: api_key.clone(),
-        model: "gpt-6-luna".to_string(),
+        model: "gpt-4o".to_string(),
         temperature: 0.2,
         max_tokens: 100,
         ..Default::default()
@@ -137,7 +137,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("High Temperature (0.9) - Creative:");
     let high_temp_config = OpenAIConfig {
         api_key: api_key.clone(),
-        model: "gpt-6-luna".to_string(),
+        model: "gpt-4o".to_string(),
         temperature: 0.9,
         max_tokens: 100,
         ..Default::default()
@@ -156,7 +156,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("Testing with invalid API key:");
     let bad_config = OpenAIConfig {
         api_key: "invalid-key".to_string(),
-        model: "gpt-6-luna".to_string(),
+        model: "gpt-4o".to_string(),
         ..Default::default()
     };
     let bad_agent = OpenAIAgent::new(bad_config);

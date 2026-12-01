@@ -421,7 +421,7 @@ if (session_id.has_value()) {
 }
 
 // Or with value_or for defaults
-auto model = find_metadata(msg, "model").value_or("gpt-6-luna");
+auto model = find_metadata(msg, "model").value_or("gpt-4o");
 ```
 
 ### std::variant for Type-Safe Unions
@@ -607,7 +607,7 @@ if (result.is_ok()) {
 
 adapters::OpenAIConfig config;
 config.api_key = std::getenv("OPENAI_API_KEY");
-config.model   = "gpt-6-luna";
+config.model   = "gpt-4o";
 
 auto llm = std::make_shared<adapters::OpenAIAgent>(config);
 ```

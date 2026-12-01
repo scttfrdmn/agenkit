@@ -505,7 +505,7 @@ import { OpenAIAgent } from '@agenkit/core';
 
 const agent = new OpenAIAgent({
   apiKey: process.env.OPENAI_API_KEY!,
-  model: 'gpt-6-luna',
+  model: 'gpt-4o',
 });
 
 // Stream chunks to stdout
@@ -550,7 +550,7 @@ import { OpenAIAgent, createMessage } from '@agenkit/core';
 
 const agent = new OpenAIAgent({
   apiKey: process.env.OPENAI_API_KEY!,
-  model: 'gpt-6-luna',
+  model: 'gpt-4o',
   temperature: 0.7,  // 0.0 to 2.0
   maxTokens: 1024,   // max tokens in response
   systemPrompt: 'You are a helpful assistant.',
@@ -616,7 +616,7 @@ import { OpenAIAgent, createMessage } from '@agenkit/core';
 
 const agent = new OpenAIAgent({
   apiKey: process.env.OPENAI_API_KEY!,
-  model: 'gpt-6-luna',
+  model: 'gpt-4o',
 });
 
 // The agent tracks conversation history internally

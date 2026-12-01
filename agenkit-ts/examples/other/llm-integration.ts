@@ -34,7 +34,7 @@ async function main() {
   if (process.env.OPENAI_API_KEY) {
     const openaiAgent = new OpenAIAgent({
       apiKey: process.env.OPENAI_API_KEY,
-      model: 'gpt-6-luna',
+      model: 'gpt-4o',
       temperature: 0.7,
       maxTokens: 150,
     });
@@ -88,7 +88,7 @@ async function main() {
     // Create base agent
     const baseAgent = new OpenAIAgent({
       apiKey: process.env.OPENAI_API_KEY,
-      model: 'gpt-6-luna',
+      model: 'gpt-4o',
       temperature: 0.7,
     });
 
@@ -134,7 +134,7 @@ async function main() {
   if (process.env.OPENAI_API_KEY) {
     const streamingAgent = new OpenAIAgent({
       apiKey: process.env.OPENAI_API_KEY,
-      model: 'gpt-6-luna',
+      model: 'gpt-4o',
       stream: true,
     });
 

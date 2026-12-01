@@ -87,10 +87,10 @@ output:
 # LLM settings
 llm:
   # Model for reviewers
-  reviewer_model: gpt-6-luna
+  reviewer_model: gpt-4o-mini
 
   # Model for consensus building
-  consensus_model: gpt-6-luna
+  consensus_model: gpt-4o
 
   # Temperature
   temperature: 0.5

@@ -97,7 +97,7 @@ Pass custom environment variables to Lambda:
 ```hcl
 environment_variables = {
   OPENAI_API_KEY     = "sk-..."          # Not recommended - use Secrets Manager
-  MODEL_NAME         = "gpt-6-luna"
+  MODEL_NAME         = "gpt-4o"
   MAX_RETRIES        = "3"
   CUSTOM_SETTING     = "value"
 }

@@ -261,7 +261,7 @@ def __(has_openai, mo, os):
         from agenkit.adapters.llm import OpenAILLM
         from agenkit.patterns import ConversationalAgent
 
-        llm = OpenAILLM(api_key=os.getenv("OPENAI_API_KEY"), model="gpt-6-luna")
+        llm = OpenAILLM(api_key=os.getenv("OPENAI_API_KEY"), model="gpt-4o")
 
         openai_agent = ConversationalAgent(
             llm=llm, system_prompt="You are a helpful AI assistant. Be concise and friendly."

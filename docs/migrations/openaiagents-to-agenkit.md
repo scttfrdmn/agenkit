@@ -102,7 +102,7 @@ from agenkit.patterns import ReActAgent
 from agenkit import Message
 import asyncio
 
-llm = OpenAILLM(model="gpt-6-luna", api_key=os.environ["OPENAI_API_KEY"])
+llm = OpenAILLM(model="gpt-4o", api_key=os.environ["OPENAI_API_KEY"])
 
 class GetWeatherTool:
     name = "get_weather"
@@ -245,12 +245,12 @@ agent = Agent(
     name="assistant",
     instructions="Be helpful.",
     tools=[search_tool],
-    model="gpt-6-luna",
+    model="gpt-4o",
 )
 
 # After
 from agenkit.patterns import ReActAgent
-llm = OpenAILLM(model="gpt-6-luna", api_key=key)
+llm = OpenAILLM(model="gpt-4o", api_key=key)
 agent = ReActAgent(llm=llm, tools=[search_tool])
 # For system prompt: pass as first Message(role="system", ...) in process()
 ```
@@ -310,7 +310,7 @@ async def test_routing():
 
 1. **`result.final_output` vs `response.content`**: Agenkit returns a `Message` with `.content` string
 2. **Handoffs vs RouterAgent**: OAI handoffs are implicit (agent decides); Agenkit RouterAgent uses an explicit classifier function
-3. **Model string**: OAI SDK takes `"gpt-6-luna"` as `Agent.model`; Agenkit takes it as `OpenAILLM(model="gpt-6-luna")`
+3. **Model string**: OAI SDK takes `"gpt-4o"` as `Agent.model`; Agenkit takes it as `OpenAILLM(model="gpt-4o")`
 4. **Sync runner**: `Runner.run_sync()` → wrap with `asyncio.run()`
 
 ---

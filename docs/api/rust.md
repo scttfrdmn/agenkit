@@ -81,7 +81,7 @@ impl AnthropicClient {
 
 ```rust
 pub struct OpenAIConfig {
-    pub model: String,          // default: "gpt-6-luna"
+    pub model: String,          // default: "gpt-4o"
     pub api_key: String,        // or OPENAI_API_KEY env var
     pub max_tokens: u32,        // default: 4096
     pub temperature: f64,       // default: 0.7

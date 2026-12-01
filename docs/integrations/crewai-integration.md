@@ -61,7 +61,7 @@ class AgenkitCrewMember(CrewAgent):
 from agenkit.patterns import ReActAgent, AnalysisAgent
 from agenkit.adapters import OpenAIAdapter
 
-llm = OpenAIAdapter(api_key="key", model="gpt-6-luna")
+llm = OpenAIAdapter(api_key="key", model="gpt-4o")
 
 # Create Agenkit agents
 researcher_agent = ReActAgent(llm=llm)
@@ -534,7 +534,7 @@ class ProductionHybridCrewSystem:
         self.technical_crew = self._create_technical_crew()
 
         # Create Agenkit orchestrator
-        llm = OpenAIAdapter(api_key="key", model="gpt-6-luna")
+        llm = OpenAIAdapter(api_key="key", model="gpt-4o")
         orchestrator = OrchestrationAgent(llm=llm)
 
         # Add Agenkit middleware

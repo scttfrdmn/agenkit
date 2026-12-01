@@ -267,7 +267,7 @@ async def example_tool_calling() -> None:
     print("=" * 60)
 
     # Create LLM (using test key for demo)
-    llm = OpenAILLM(model="gpt-6-luna", api_key="test-key")
+    llm = OpenAILLM(model="gpt-4o", api_key="test-key")
 
     # Create agent with tools
     agent = ToolCallingAgent(llm=llm, tools=[search_tool, calculator_tool], max_iterations=5)
@@ -286,7 +286,7 @@ async def example_code_agent() -> None:
     print("Example 2: Code Agent (Code-First Approach)")
     print("=" * 60)
 
-    llm = OpenAILLM(model="gpt-6-luna", api_key="test-key")
+    llm = OpenAILLM(model="gpt-4o", api_key="test-key")
 
     # Create code agent
     agent = CodeAgent(llm=llm, tools=[search_tool, calculator_tool])

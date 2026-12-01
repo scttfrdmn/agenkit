@@ -59,7 +59,7 @@ let msg = MessageBuilder::user()
     .text("Hello, world!")
     .with_metadata_capacity(5)  // Pre-allocate for 5 metadata entries
     .metadata("session_id", json!("abc123"))
-    .metadata("model", json!("gpt-6-luna"))
+    .metadata("model", json!("gpt-4o"))
     .build();
 ```
 
@@ -319,7 +319,7 @@ for item in items {
 ```rust
 // Before
 let msg = Message::with_text("assistant", response)
-    .with_metadata("model", json!("gpt-6-luna"))
+    .with_metadata("model", json!("gpt-4o"))
     .with_metadata("tokens", json!(150));
 
 // After
@@ -327,7 +327,7 @@ use agenkit::optimizations::MessageBuilder;
 let msg = MessageBuilder::assistant()
     .text(response)
     .with_metadata_capacity(2)
-    .metadata("model", json!("gpt-6-luna"))
+    .metadata("model", json!("gpt-4o"))
     .metadata("tokens", json!(150))
     .build();
 ```

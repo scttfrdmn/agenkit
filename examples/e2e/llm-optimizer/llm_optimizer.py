@@ -120,9 +120,9 @@ MODELS = {
         latency_ms=1500,
         provider="anthropic",
     ),
-    "gpt-6-luna": LLMModel(
-        name="gpt-6-luna",
-        cost_per_1k_tokens=0.0005,
+    "gpt-4o-mini": LLMModel(
+        name="gpt-4o-mini",
+        cost_per_1k_tokens=0.0006,
         max_tokens=4096,
         quality_score=7.5,
         latency_ms=500,
@@ -231,7 +231,7 @@ class LLMRouter:
         if self.budget_limit and self.cost_tracker.total_cost >= self.budget_limit:
             return RoutingDecision(
                 primary_model="llama-2-70b",
-                fallback_models=["gpt-6-luna"],
+                fallback_models=["gpt-4o-mini"],
                 reasoning="Budget limit reached, using cheapest model",
                 estimated_cost=MODELS["llama-2-70b"].cost_per_1k_tokens
                 * classification.estimated_tokens
@@ -252,7 +252,7 @@ class LLMRouter:
         elif classification.level == ComplexityLevel.COMPLEX:
             return RoutingDecision(
                 primary_model="claude-sonnet-5-5",
-                fallback_models=["claude-opus-5-5", "gpt-6-luna"],
+                fallback_models=["claude-opus-5-5", "gpt-4o-mini"],
                 reasoning="Complex request, using high-quality model",
                 estimated_cost=MODELS["claude-sonnet-5-5"].cost_per_1k_tokens
                 * classification.estimated_tokens
@@ -262,7 +262,7 @@ class LLMRouter:
         elif classification.level == ComplexityLevel.SIMPLE:
             return RoutingDecision(
                 primary_model="llama-2-70b",
-                fallback_models=["gpt-6-luna"],
+                fallback_models=["gpt-4o-mini"],
                 reasoning="Simple request, using cost-effective model",
                 estimated_cost=MODELS["llama-2-70b"].cost_per_1k_tokens
                 * classification.estimated_tokens
@@ -271,10 +271,10 @@ class LLMRouter:
 
         else:  # MEDIUM
             return RoutingDecision(
-                primary_model="gpt-6-luna",
+                primary_model="gpt-4o-mini",
                 fallback_models=["llama-2-70b", "claude-sonnet-5-5"],
                 reasoning="Standard request, balancing cost and quality",
-                estimated_cost=MODELS["gpt-6-luna"].cost_per_1k_tokens
+                estimated_cost=MODELS["gpt-4o-mini"].cost_per_1k_tokens
                 * classification.estimated_tokens
                 / 1000,
             )

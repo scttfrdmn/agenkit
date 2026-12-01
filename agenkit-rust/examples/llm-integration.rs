@@ -36,7 +36,7 @@ async fn example_openai() {
 
     let config = OpenAIConfig {
         api_key,
-        model: "gpt-6-luna".to_string(),
+        model: "gpt-4o".to_string(),
         temperature: 0.7,
         max_tokens: 150,
         ..Default::default()

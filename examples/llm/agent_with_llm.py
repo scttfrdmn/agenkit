@@ -98,7 +98,7 @@ async def swappable_agent():
 
     # Switch to OpenAI (agent code stays the same!)
     print("Switching to OpenAI GPT...")
-    agent.llm = OpenAILLM(api_key=openai_key, model="gpt-6-luna")
+    agent.llm = OpenAILLM(api_key=openai_key, model="gpt-4o")
 
     response = await agent.chat("What about 3+3?")
     print(f"GPT: {response}\n")
@@ -136,7 +136,7 @@ async def specialized_agents():
         print("❌ OPENAI_API_KEY not set")
         return
 
-    llm = OpenAILLM(api_key=api_key, model="gpt-6-luna")
+    llm = OpenAILLM(api_key=api_key, model="gpt-4o")
 
     # Create specialized agents
     python_expert = SpecializedAgent(llm, "Python programming")
@@ -247,7 +247,7 @@ async def production_agent_example():
 
     # Primary and fallback LLMs
     primary = AnthropicLLM(api_key=anthropic_key, model="claude-haiku-5-5")
-    fallback = OpenAILLM(api_key=openai_key, model="gpt-6-luna")
+    fallback = OpenAILLM(api_key=openai_key, model="gpt-4o")
 
     agent = ProductionAgent(primary_llm=primary, fallback_llm=fallback)
 

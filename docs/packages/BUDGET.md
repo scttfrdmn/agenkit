@@ -111,16 +111,16 @@ func main() {
 ```python
 from agenkit.budget import BudgetTracker
 
-# GPT-6 Luna
+# GPT-4o
 tracker_openai = BudgetTracker(
     max_tokens=100000,
     max_cost=5.0,
-    model="gpt-6-luna"
+    model="gpt-4o"
 )
 ```
 
 **Pricing** (per 1M tokens):
-- GPT-6 Luna: $0.10 input, $0.50 output
+- GPT-4o: $2.50 input, $10.00 output ($1.25 cached input)
 
 ### Anthropic Claude Models
 
@@ -194,12 +194,12 @@ from agenkit.budget import MultiModelBudgetTracker
 
 # Track multiple models with shared budget
 tracker = MultiModelBudgetTracker(
-    models=["gpt-6-luna", "claude-haiku-5-5", "claude-sonnet-5-5"],
+    models=["gpt-4o", "claude-haiku-5-5", "claude-sonnet-5-5"],
     max_cost=50.0  # Shared $50 budget
 )
 
 # Track usage per model
-tracker.add_tokens("gpt-6-luna", prompt=100, completion=500)
+tracker.add_tokens("gpt-4o", prompt=100, completion=500)
 tracker.add_tokens("claude-haiku-5-5", prompt=200, completion=800)
 tracker.add_tokens("claude-sonnet-5-5", prompt=150, completion=600)
 
@@ -214,11 +214,11 @@ for model, stats in breakdown.items():
 **Go:**
 ```go
 tracker := budget.NewMultiModelBudgetTracker(
-    []string{"gpt-6-luna", "claude-haiku-5-5", "claude-sonnet-5-5"},
+    []string{"gpt-4o", "claude-haiku-5-5", "claude-sonnet-5-5"},
     50.0,
 )
 
-tracker.AddTokens("gpt-6-luna", 100, 500)
+tracker.AddTokens("gpt-4o", 100, 500)
 tracker.AddTokens("claude-haiku-5-5", 200, 800)
 tracker.AddTokens("claude-sonnet-5-5", 150, 600)
 

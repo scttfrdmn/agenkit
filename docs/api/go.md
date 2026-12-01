@@ -67,7 +67,7 @@ func NewAnthropicClient(cfg AnthropicConfig) (*AnthropicClient, error)
 
 ```go
 type OpenAIConfig struct {
-    Model       string  // default: "gpt-6-luna"
+    Model       string  // default: "gpt-4o"
     APIKey      string  // falls back to OPENAI_API_KEY env var
     MaxTokens   int     // default: 4096
     Temperature float64 // default: 0.7

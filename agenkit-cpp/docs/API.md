@@ -634,7 +634,7 @@ namespace agenkit::adapters {
 
 struct OpenAIConfig {
     std::string api_key;
-    std::string model       = "gpt-6-luna";
+    std::string model       = "gpt-4o";
     double      temperature = 1.0;   // 0.0 – 2.0, validated
     int         max_tokens  = 4096;  // > 0, validated
     double      top_p       = 1.0;

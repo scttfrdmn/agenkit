@@ -29,7 +29,7 @@ async def basic_completion():
 
     llm = OpenAILLM(
         api_key=api_key,
-        model="gpt-6-luna",  # Fast and cost-effective
+        model="gpt-4o",
     )
 
     # Create a message
@@ -62,7 +62,7 @@ async def streaming_example():
         print("❌ OPENAI_API_KEY not set")
         return
 
-    llm = OpenAILLM(api_key=api_key, model="gpt-6-luna")
+    llm = OpenAILLM(api_key=api_key, model="gpt-4o")
 
     messages = [Message(role="user", content="Write a haiku about AI agents.")]
 
@@ -91,7 +91,7 @@ async def conversation_example():
         print("❌ OPENAI_API_KEY not set")
         return
 
-    llm = OpenAILLM(api_key=api_key, model="gpt-6-luna")
+    llm = OpenAILLM(api_key=api_key, model="gpt-4o")
 
     # Build conversation history
     messages = [
@@ -125,21 +125,21 @@ async def cost_tracking():
         print("❌ OPENAI_API_KEY not set")
         return
 
-    llm = OpenAILLM(api_key=api_key, model="gpt-6-luna")
+    llm = OpenAILLM(api_key=api_key, model="gpt-4o")
 
     messages = [Message(role="user", content="Explain machine learning in 50 words.")]
 
     response = await llm.complete(messages, max_tokens=100)
 
-    # Calculate approximate cost (GPT-6 Luna list pricing)
+    # Calculate approximate cost (GPT-4o list pricing)
     if "usage" in response.metadata:
         usage = response.metadata["usage"]
         prompt_tokens = usage.get("prompt_tokens", 0)
         completion_tokens = usage.get("completion_tokens", 0)
 
-        # GPT-6 Luna: $0.10/1M input, $0.50/1M output
-        input_cost = (prompt_tokens / 1_000_000) * 0.10
-        output_cost = (completion_tokens / 1_000_000) * 0.50
+        # GPT-4o: $2.50/1M input, $10.00/1M output
+        input_cost = (prompt_tokens / 1_000_000) * 2.50
+        output_cost = (completion_tokens / 1_000_000) * 10.00
         total_cost = input_cost + output_cost
 
         print(f"Prompt tokens: {prompt_tokens}")

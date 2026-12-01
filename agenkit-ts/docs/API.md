@@ -296,7 +296,7 @@ createMessage('assistant', { type: 'json', data: {} }, { source: 'llm' });
 
 // Object syntax
 createMessage({ role: 'user', content: 'Hello!' });
-createMessage({ role: 'assistant', content: 'Hi!', metadata: { model: 'gpt-6-luna' } });
+createMessage({ role: 'assistant', content: 'Hi!', metadata: { model: 'gpt-4o' } });
 ```
 
 **Returns:** A `Message` with `timestamp` set to the current ISO 8601 time if not provided.
@@ -437,7 +437,7 @@ class OpenAIAgent implements Agent {
 
 interface OpenAIAgentConfig {
   apiKey: string;
-  model: string;           // e.g., 'gpt-6-luna'
+  model: string;           // e.g., 'gpt-4o'
   temperature?: number;    // 0.0 to 2.0 (default: 1.0)
   maxTokens?: number;      // max tokens in response (default: 1024)
   topP?: number;           // 0.0 to 1.0 (default: 1.0)
@@ -454,7 +454,7 @@ import { OpenAIAgent, createMessage } from '@agenkit/core';
 
 const agent = new OpenAIAgent({
   apiKey: process.env.OPENAI_API_KEY!,
-  model: 'gpt-6-luna',
+  model: 'gpt-4o',
   temperature: 0.7,
   maxTokens: 2048,
   systemPrompt: 'You are a TypeScript expert.',

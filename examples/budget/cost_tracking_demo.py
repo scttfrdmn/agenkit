@@ -144,7 +144,7 @@ async def example_model_comparison():
     pricing = ModelPricing()
 
     # Compare models for same workload
-    models = ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5", "gpt-6-luna", "o3"]
+    models = ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5", "gpt-4o", "o3"]
     input_tokens = 100000  # 100K tokens
     output_tokens = 50000  # 50K tokens
 

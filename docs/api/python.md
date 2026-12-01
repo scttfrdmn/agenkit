@@ -54,7 +54,7 @@ Implements `Agent`. Calls the Anthropic Messages API. Response `metadata` includ
 
 ```python
 OpenAIClient(
-    model: str = "gpt-6-luna",
+    model: str = "gpt-4o",
     api_key: str | None = None,     # falls back to OPENAI_API_KEY env var
     max_tokens: int = 4096,
     temperature: float = 0.7,

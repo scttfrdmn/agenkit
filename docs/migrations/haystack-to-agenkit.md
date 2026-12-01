@@ -94,7 +94,7 @@ pipeline = Pipeline()
 pipeline.add_component("prompt_builder", PromptBuilder(
     template="Translate to French: {{text}}"
 ))
-pipeline.add_component("llm", OpenAIGenerator(model="gpt-6-luna"))
+pipeline.add_component("llm", OpenAIGenerator(model="gpt-4o"))
 pipeline.connect("prompt_builder", "llm")
 
 # Run
@@ -122,7 +122,7 @@ class TranslateAgent(Agent):
         ))
 
 # Setup
-llm = OpenAIAdapter(model="gpt-6-luna")
+llm = OpenAIAdapter(model="gpt-4o")
 translator = TranslateAgent(llm)
 
 # Run
@@ -220,7 +220,7 @@ class RetrievalTool(Tool):
         return "\n".join(results) if results else "No results found"
 
 # Create ReAct agent with retrieval
-llm = OpenAIAdapter(model="gpt-6-luna")
+llm = OpenAIAdapter(model="gpt-4o")
 retrieval_tool = RetrievalTool(documents)
 rag_agent = ReActAgent(llm=llm, tools=[retrieval_tool])
 
@@ -256,7 +256,7 @@ def calculator_tool(expression: str) -> str:
 
 # Create agent
 agent = Agent(
-    llm=OpenAIGenerator(model="gpt-6-luna"),
+    llm=OpenAIGenerator(model="gpt-4o"),
     tools=[
         Tool(name="search", func=search_tool, description="Search the web"),
         Tool(name="calculator", func=calculator_tool, description="Calculate")
@@ -317,7 +317,7 @@ class CalculatorTool(Tool):
         return str(eval(kwargs["expression"]))
 
 # Create ReAct agent
-llm = OpenAIAdapter(model="gpt-6-luna")
+llm = OpenAIAdapter(model="gpt-4o")
 agent = ReActAgent(
     llm=llm,
     tools=[SearchTool(), CalculatorTool()],
@@ -490,7 +490,7 @@ class HaystackComponentAdapter(Agent):
         )
 
 # Usage
-haystack_llm = OpenAIGenerator(model="gpt-6-luna")
+haystack_llm = OpenAIGenerator(model="gpt-4o")
 adapter = HaystackComponentAdapter(haystack_llm)
 
 result = await adapter.process(Message(
@@ -713,7 +713,7 @@ pipeline.add_component("prompt", PromptBuilder(template="""
 Context: {% for doc in documents %}{{ doc.content }}{% endfor %}
 Question: {{ question }}
 """))
-pipeline.add_component("llm", OpenAIGenerator(model="gpt-6-luna"))
+pipeline.add_component("llm", OpenAIGenerator(model="gpt-4o"))
 
 pipeline.connect("retriever", "prompt.documents")
 pipeline.connect("prompt", "llm")
@@ -767,7 +767,7 @@ class KnowledgeTool(Tool):
         return "\n".join(results) if results else "No information found"
 
 # Create RAG agent
-llm = OpenAIAdapter(model="gpt-6-luna")
+llm = OpenAIAdapter(model="gpt-4o")
 rag_agent = ReActAgent(
     llm=llm,
     tools=[KnowledgeTool(documents)],

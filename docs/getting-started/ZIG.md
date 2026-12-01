@@ -254,7 +254,7 @@ pub fn main() !void {
     var llm_impl = try OpenAILLM.init(
         allocator,
         std.process.getEnvVarOwned(allocator, "OPENAI_API_KEY") catch unreachable,
-        "gpt-6-luna",
+        "gpt-4o",
     );
     defer llm_impl.deinit();
     const llm = llm_impl.asLLM();
@@ -340,7 +340,7 @@ pub fn main() !void {
     var llm_impl = try OpenAILLM.init(
         allocator,
         std.process.getEnvVarOwned(allocator, "OPENAI_API_KEY") catch unreachable,
-        "gpt-6-luna",
+        "gpt-4o",
     );
     defer llm_impl.deinit();
     const llm = llm_impl.asLLM();
@@ -442,7 +442,7 @@ pub fn main() !void {
     var llm_impl = try agenkit.adapters.OpenAILLM.init(
         allocator,
         std.process.getEnvVarOwned(allocator, "OPENAI_API_KEY") catch unreachable,
-        "gpt-6-luna",
+        "gpt-4o",
     );
     defer llm_impl.deinit();
 

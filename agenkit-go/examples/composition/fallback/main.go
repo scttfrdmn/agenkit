@@ -88,7 +88,7 @@ func NewStandardLLM(failureRate float64) *StandardLLM {
 	return &StandardLLM{failureRate: failureRate}
 }
 
-func (a *StandardLLM) Name() string           { return "gpt-6-luna" }
+func (a *StandardLLM) Name() string           { return "gpt-4o-mini" }
 func (a *StandardLLM) Capabilities() []string { return []string{"text_generation", "standard"} }
 func (a *StandardLLM) Introspect() *agenkit.IntrospectionResult {
 	return &agenkit.IntrospectionResult{
@@ -106,8 +106,8 @@ func (a *StandardLLM) Process(ctx context.Context, message *agenkit.Message) (*a
 	time.Sleep(150 * time.Millisecond)
 
 	return agenkit.NewMessage("agent", "Standard response: Good quality answer.").
-		WithMetadata("model", "gpt-6-luna").
-		WithMetadata("cost", 0.0005).
+		WithMetadata("model", "gpt-4o-mini").
+		WithMetadata("cost", 0.0007).
 		WithMetadata("quality", 0.80), nil
 }
 
@@ -148,7 +148,7 @@ func example1CostOptimization() {
 	)
 
 	fmt.Println("\nProcessing 10 requests with cost optimization...")
-	fmt.Println("Strategy: Try Claude Opus 5.5 → GPT-6 Luna → Llama-3")
+	fmt.Println("Strategy: Try Claude Opus 5.5 → GPT-4o mini → Llama-3")
 
 	ctx := context.Background()
 	var totalCost float64
@@ -183,8 +183,8 @@ func example1CostOptimization() {
 
 	fmt.Println("\nCOST OPTIMIZATION STRATEGY:")
 	fmt.Println("  - First 5 requests: Use Claude Opus 5.5 (within quota)")
-	fmt.Println("  - After quota: Fallback to GPT-6 Luna (40× cheaper)")
-	fmt.Println("  - If GPT-6 Luna fails: Fallback to local Llama (free)")
+	fmt.Println("  - After quota: Fallback to GPT-4o mini (~30× cheaper)")
+	fmt.Println("  - If GPT-4o mini fails: Fallback to local Llama (free)")
 	fmt.Println("  - Result: Maintain service with 50-90% cost savings")
 }
 
@@ -426,7 +426,7 @@ func main() {
 
 REAL-WORLD PATTERNS:
 ✓ Multi-region: us-east → us-west → eu-west
-✓ Cost tiers: Claude Opus 5.5 → GPT-6 Luna → local model
+✓ Cost tiers: Claude Opus 5.5 → GPT-4o mini → local model
 ✓ Quality: Premium → standard → basic
 ✓ Auth: Authenticated → public service
 ✓ Circuit breaker: Primary → backup

@@ -102,7 +102,7 @@ class ResearchAgent(Agent):
 
     def __init__(self, tools: list):
         self.react = ReActAgent(
-            llm=OpenAIAdapter(model="gpt-6-luna"),
+            llm=OpenAIAdapter(model="gpt-4o"),
             tools=tools,
             max_iterations=5
         )
@@ -204,7 +204,7 @@ researcher = ResearchAgent(tools=[search_tool])
 
 class WriterAgent(Agent):
     def __init__(self):
-        self.llm = OpenAIAdapter(model="gpt-6-luna")
+        self.llm = OpenAIAdapter(model="gpt-4o")
 
     @property
     def name(self) -> str:
@@ -226,7 +226,7 @@ class WriterAgent(Agent):
 
 class EditorAgent(Agent):
     def __init__(self):
-        self.llm = OpenAIAdapter(model="gpt-6-luna")
+        self.llm = OpenAIAdapter(model="gpt-4o")
 
     @property
     def name(self) -> str:
@@ -281,7 +281,7 @@ crew = Crew(
     agents=[manager, researcher, writer, qa_specialist],
     tasks=tasks,
     process=Process.hierarchical,
-    manager_llm=ChatOpenAI(model="gpt-6-luna")
+    manager_llm=ChatOpenAI(model="gpt-4o")
 )
 
 result = crew.kickoff()
@@ -301,7 +301,7 @@ specialist_agents = {
 
 # Create planning agent that coordinates specialists
 planner = PlanningAgent(
-    llm=OpenAIAdapter(model="gpt-6-luna"),
+    llm=OpenAIAdapter(model="gpt-4o"),
     available_agents=specialist_agents,
     max_steps=10
 )
@@ -318,7 +318,7 @@ result = await planner.process(
 class ManagerAgent(Agent):
     def __init__(self, team: dict[str, Agent]):
         self.team = team
-        self.llm = OpenAIAdapter(model="gpt-6-luna")
+        self.llm = OpenAIAdapter(model="gpt-4o")
 
     @property
     def name(self) -> str:
@@ -405,7 +405,7 @@ junior_researcher = ResearchAgent(tools=[search_tool])
 class SeniorResearcherAgent(Agent):
     def __init__(self, junior: Agent):
         self.junior = junior
-        self.llm = OpenAIAdapter(model="gpt-6-luna")
+        self.llm = OpenAIAdapter(model="gpt-4o")
 
     @property
     def name(self) -> str:
@@ -446,7 +446,7 @@ class SeniorResearcherAgent(Agent):
 
 # Or use Agents-as-Tools pattern directly
 senior = AgentsAsToolsAgent(
-    orchestrator_llm=OpenAIAdapter(model="gpt-6-luna"),
+    orchestrator_llm=OpenAIAdapter(model="gpt-4o"),
     available_agents={"junior_researcher": junior_researcher}
 )
 
@@ -481,7 +481,7 @@ from agenkit.patterns import ConversationalAgent
 
 # Create conversational agent with memory
 support_agent = ConversationalAgent(
-    llm=OpenAIAdapter(model="gpt-6-luna"),
+    llm=OpenAIAdapter(model="gpt-4o"),
     system_prompt=(
         "You are a customer support agent. "
         "Assist customers with their issues professionally and empathetically."
@@ -547,7 +547,7 @@ class SearchTool(Tool):
 
 # Use with ReAct
 agent = ReActAgent(
-    llm=OpenAIAdapter(model="gpt-6-luna"),
+    llm=OpenAIAdapter(model="gpt-4o"),
     tools=[SearchTool()],
     max_iterations=5
 )
@@ -707,7 +707,7 @@ class ContentResearcher(Agent):
 
     def __init__(self):
         self.react = ReActAgent(
-            llm=OpenAIAdapter(model="gpt-6-luna"),
+            llm=OpenAIAdapter(model="gpt-4o"),
             tools=[SearchTool()],
             max_iterations=5
         )
@@ -738,7 +738,7 @@ class ContentWriter(Agent):
     """Professional writer with 10 years of experience."""
 
     def __init__(self):
-        self.llm = OpenAIAdapter(model="gpt-6-luna")
+        self.llm = OpenAIAdapter(model="gpt-4o")
 
     @property
     def name(self) -> str:
@@ -763,7 +763,7 @@ class Editor(Agent):
     """Meticulous editor focused on clarity and impact."""
 
     def __init__(self):
-        self.llm = OpenAIAdapter(model="gpt-6-luna")
+        self.llm = OpenAIAdapter(model="gpt-4o")
 
     @property
     def name(self) -> str:
@@ -889,7 +889,7 @@ researcher = RoleBasedAgent(
     role="Researcher",
     goal="Find and synthesize information",
     backstory="You are an expert researcher...",
-    llm=OpenAIAdapter(model="gpt-6-luna")
+    llm=OpenAIAdapter(model="gpt-4o")
 )
 ```
 

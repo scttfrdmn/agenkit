@@ -59,7 +59,7 @@
 
 | Pydantic AI | Agenkit Equivalent | Notes |
 |------------|-------------------|-------|
-| `Agent("openai:gpt-6-luna")` | `OpenAILLM(model="gpt-6-luna")` | Explicit adapter |
+| `Agent("openai:gpt-4o")` | `OpenAILLM(model="gpt-4o")` | Explicit adapter |
 | `agent.run(prompt)` | `await agent.process(Message(...))` | Async |
 | `agent.run_sync(prompt)` | `asyncio.run(agent.process(...))` | Explicit event loop |
 | `@agent.tool` | `Tool` class | Class-based |
@@ -79,7 +79,7 @@
 ```python
 from pydantic_ai import Agent
 
-agent = Agent("openai:gpt-6-luna", system_prompt="You are a helpful assistant.")
+agent = Agent("openai:gpt-4o", system_prompt="You are a helpful assistant.")
 result = agent.run_sync("What is the capital of France?")
 print(result.data)
 ```
@@ -89,7 +89,7 @@ print(result.data)
 from agenkit.adapters.llm import OpenAILLM
 from agenkit import Message
 
-llm = OpenAILLM(model="gpt-6-luna", api_key=os.environ["OPENAI_API_KEY"])
+llm = OpenAILLM(model="gpt-4o", api_key=os.environ["OPENAI_API_KEY"])
 response = await llm.complete([
     Message(role="system", content="You are a helpful assistant."),
     Message(role="user", content="What is the capital of France?"),
@@ -105,7 +105,7 @@ print(response.content)
 ```python
 from pydantic_ai import Agent
 
-agent = Agent("openai:gpt-6-luna")
+agent = Agent("openai:gpt-4o")
 
 @agent.tool
 async def get_weather(city: str) -> str:
@@ -121,7 +121,7 @@ from agenkit.patterns import ReActAgent
 from agenkit import Message
 from agenkit.adapters.llm import OpenAILLM
 
-llm = OpenAILLM(model="gpt-6-luna", api_key=api_key)
+llm = OpenAILLM(model="gpt-4o", api_key=api_key)
 
 class GetWeatherTool:
     name = "get_weather"
@@ -150,7 +150,7 @@ from pydantic_ai import Agent, RunContext
 class DatabaseConn:
     user_id: int
 
-agent = Agent("openai:gpt-6-luna", deps_type=DatabaseConn)
+agent = Agent("openai:gpt-4o", deps_type=DatabaseConn)
 
 @agent.tool
 async def get_user_info(ctx: RunContext[DatabaseConn]) -> str:
@@ -190,7 +190,7 @@ class WeatherReport(BaseModel):
     temperature: float
     condition: str
 
-agent = Agent("openai:gpt-6-luna", result_type=WeatherReport)
+agent = Agent("openai:gpt-4o", result_type=WeatherReport)
 result = await agent.run("Get weather for Seattle")
 report: WeatherReport = result.data
 print(f"{report.city}: {report.temperature}°C, {report.condition}")
@@ -223,7 +223,7 @@ print(f"{report.city}: {report.temperature}°C, {report.condition}")
 ```python
 from pydantic_ai import Agent, ModelRetry
 
-agent = Agent("openai:gpt-6-luna", result_type=MyModel, retries=3)
+agent = Agent("openai:gpt-4o", result_type=MyModel, retries=3)
 
 @agent.result_validator
 async def validate_result(ctx: RunContext, result: MyModel) -> MyModel:
@@ -253,11 +253,11 @@ agent = ReActAgent(
 
 ```python
 # Before
-agent = Agent("openai:gpt-6-luna", system_prompt="Be helpful.")
+agent = Agent("openai:gpt-4o", system_prompt="Be helpful.")
 
 # After
 from agenkit.adapters.llm import OpenAILLM
-llm = OpenAILLM(model="gpt-6-luna", api_key=key)
+llm = OpenAILLM(model="gpt-4o", api_key=key)
 system_message = Message(role="system", content="Be helpful.")
 ```
 

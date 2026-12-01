@@ -264,7 +264,7 @@ import os
 
 llm = OpenAILLM(
     api_key=os.getenv("OPENAI_API_KEY"),  # ✅ From environment
-    model="gpt-6-luna"
+    model="gpt-4o"
 )
 ```
 

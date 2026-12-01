@@ -566,7 +566,7 @@ async def example_single_agent() -> None:
     print("Example 1: Single ADKAgent with Tools")
     print("=" * 60)
 
-    llm = OpenAILLM(model="gpt-6-luna", api_key="test-key")
+    llm = OpenAILLM(model="gpt-4o", api_key="test-key")
 
     agent = ADKAgent(
         name="research_agent",
@@ -579,7 +579,7 @@ async def example_single_agent() -> None:
 
     print("\n   agent = ADKAgent(")
     print("       name='research_agent',")
-    print("       model=OpenAILLM(model='gpt-6-luna', api_key='test-key'),")
+    print("       model=OpenAILLM(model='gpt-4o', api_key='test-key'),")
     print("       instruction='You are a research assistant...',")
     print("       tools=[web_search, fetch_page],")
     print("   )")
@@ -605,7 +605,7 @@ async def example_sequential_agent() -> None:
     print("Example 2: SequentialADKAgent (Researcher → Writer Pipeline)")
     print("=" * 60)
 
-    llm = OpenAILLM(model="gpt-6-luna", api_key="test-key")
+    llm = OpenAILLM(model="gpt-4o", api_key="test-key")
 
     researcher = ADKAgent(
         name="researcher",
@@ -642,7 +642,7 @@ async def example_parallel_agent() -> None:
     print("Example 3: ParallelADKAgent (Three Specialists in Parallel)")
     print("=" * 60)
 
-    llm = OpenAILLM(model="gpt-6-luna", api_key="test-key")
+    llm = OpenAILLM(model="gpt-4o", api_key="test-key")
 
     tech_analyst = ADKAgent(
         name="tech_analyst",
@@ -684,7 +684,7 @@ async def example_loop_agent() -> None:
     print("Example 4: LoopADKAgent (Iterative Refinement)")
     print("=" * 60)
 
-    llm = OpenAILLM(model="gpt-6-luna", api_key="test-key")
+    llm = OpenAILLM(model="gpt-4o", api_key="test-key")
 
     refiner = ADKAgent(
         name="refiner",
@@ -719,7 +719,7 @@ async def example_session_runner() -> None:
     print("Example 5: InMemorySessionService + Runner (Session Management)")
     print("=" * 60)
 
-    llm = OpenAILLM(model="gpt-6-luna", api_key="test-key")
+    llm = OpenAILLM(model="gpt-4o", api_key="test-key")
 
     agent = ADKAgent(
         name="chat_agent",

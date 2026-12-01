@@ -35,7 +35,7 @@ async function main() {
 
   // Create OpenAI adapter
   const adapter = new OpenAIAdapter({
-    model: 'gpt-6-luna',
+    model: 'gpt-4o',
     temperature: 0.7,
     maxTokens: 1024,
   });
@@ -114,14 +114,14 @@ async function main() {
   console.log(`Full response length: ${fullResponse.length} characters`);
   console.log();
 
-  // Example 4: A short, low-temperature answer
+  // Example 4: Different models
   console.log('-'.repeat(60));
-  console.log('Example 4: Short answers (low temperature, small maxTokens)');
+  console.log('Example 4: Using GPT-4o mini (faster, cheaper)');
   console.log('-'.repeat(60));
   console.log();
 
   const fastAdapter = new OpenAIAdapter({
-    model: 'gpt-6-luna',
+    model: 'gpt-4o-mini',
     temperature: 0.5,
     maxTokens: 100,
   });
@@ -137,8 +137,9 @@ async function main() {
   const response4 = await fastAdapter.process(message4);
   console.log(`Assistant (${fastAdapter.name()}): ${response4.content}`);
   console.log();
-  console.log(`Cost:`);
-  console.log(`  GPT-6 Luna: ~$0.10 / 1M tokens (input), ~$0.50 / 1M tokens (output)`);
+  console.log(`Cost comparison:`);
+  console.log(`  GPT-4o: ~$2.50 / 1M tokens (input), ~$10.00 / 1M tokens (output)`);
+  console.log(`  GPT-4o mini: ~$0.15 / 1M tokens (input), ~$0.60 / 1M tokens (output)`);
   console.log();
 
   console.log('-'.repeat(60));

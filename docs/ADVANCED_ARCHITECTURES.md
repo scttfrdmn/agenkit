@@ -267,7 +267,7 @@ class DatabaseAugmentedAgent implements Agent {
 from agenkit.patterns import ReActAgent, FallbackAgent
 
 # Primary: OpenAI with tools
-primary = ReActAgent(OpenAILLM(model="gpt-6-luna"), tools)
+primary = ReActAgent(OpenAILLM(model="gpt-4o"), tools)
 
 # Backup: Claude with same tools
 backup = ReActAgent(AnthropicLLM(model="claude-sonnet-5-5"), tools)

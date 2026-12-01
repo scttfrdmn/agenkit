@@ -58,7 +58,7 @@ var memory = new VectorMemory(maxMessages: 500);
 ## Adapters
 
 ```csharp
-var openai    = new OpenAiAdapter(apiKey, model: "gpt-6-luna");
+var openai    = new OpenAiAdapter(apiKey, model: "gpt-4o");
 var anthropic = new AnthropicAdapter(apiKey, model: "claude-sonnet-5-5");
 var mock      = new MockAdapter("deterministic response"); // for tests
 ```

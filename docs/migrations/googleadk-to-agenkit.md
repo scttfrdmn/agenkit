@@ -67,7 +67,7 @@
 | `InMemorySessionService()` | `ConversationalAgent` | Built-in |
 | `Content(parts=[Part(text=x)])` | `Message(role="user", content=x)` | Simpler |
 | `runner.run(agent, user_id, session_id, msg)` | `await agent.process(message)` | Async |
-| `LiteLlm(model="gemini/gemini-3.6-flash")` | `OpenAILLM(model="gpt-6-luna")` | Any model |
+| `LiteLlm(model="gemini/gemini-3.6-flash")` | `OpenAILLM(model="gpt-4o")` | Any model |
 
 ---
 
@@ -114,7 +114,7 @@ from agenkit.adapters.llm import OpenAILLM
 from agenkit.patterns import ReActAgent
 from agenkit import Message
 
-llm = OpenAILLM(model="gpt-6-luna", api_key=os.environ["OPENAI_API_KEY"])
+llm = OpenAILLM(model="gpt-4o", api_key=os.environ["OPENAI_API_KEY"])
 
 class GetWeatherTool:
     name = "get_weather"
@@ -290,7 +290,7 @@ model = LiteLlm(model="gemini/gemini-3.6-flash")
 
 # After
 from agenkit.adapters.llm import OpenAILLM
-llm = OpenAILLM(model="gpt-6-luna", api_key=api_key)
+llm = OpenAILLM(model="gpt-4o", api_key=api_key)
 # Or use OllamaLLM for local models
 ```
 

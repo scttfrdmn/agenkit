@@ -54,7 +54,7 @@ import { OpenAIAgent } from '@agenkit/core';
 
 const agent = new OpenAIAgent({
   apiKey: process.env.OPENAI_API_KEY!,
-  model: 'gpt-6-luna',
+  model: 'gpt-4o',
 });
 
 const response = await agent.process({

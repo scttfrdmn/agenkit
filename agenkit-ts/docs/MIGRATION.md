@@ -975,7 +975,7 @@ if (sessionId !== undefined) {
 import { ChatOpenAI } from '@langchain/openai';
 import { HumanMessage } from '@langchain/core/messages';
 
-const model = new ChatOpenAI({ model: 'gpt-6-luna' });
+const model = new ChatOpenAI({ model: 'gpt-4o' });
 const response = await model.invoke([new HumanMessage('Hello!')]);
 console.log(response.content);
 ```
@@ -984,7 +984,7 @@ console.log(response.content);
 ```typescript
 import { OpenAIAgent, createMessage } from '@agenkit/core';
 
-const agent = new OpenAIAgent({ apiKey: process.env.OPENAI_API_KEY!, model: 'gpt-6-luna' });
+const agent = new OpenAIAgent({ apiKey: process.env.OPENAI_API_KEY!, model: 'gpt-4o' });
 const response = await agent.process(createMessage('user', 'Hello!'));
 console.log(response.content);
 ```
@@ -1045,7 +1045,7 @@ import { streamText } from 'ai';
 import { openai } from '@ai-sdk/openai';
 
 const { textStream } = await streamText({
-  model: openai('gpt-6-luna'),
+  model: openai('gpt-4o'),
   prompt: 'What is TypeScript?',
 });
 
@@ -1060,7 +1060,7 @@ import { OpenAIAgent, createMessage } from '@agenkit/core';
 
 const agent = new OpenAIAgent({
   apiKey: process.env.OPENAI_API_KEY!,
-  model: 'gpt-6-luna',
+  model: 'gpt-4o',
 });
 
 for await (const chunk of agent.processStream!(createMessage('user', 'What is TypeScript?'))) {
@@ -1076,7 +1076,7 @@ import { generateText, tool } from 'ai';
 import { z } from 'zod';
 
 const { text } = await generateText({
-  model: openai('gpt-6-luna'),
+  model: openai('gpt-4o'),
   tools: {
     weather: tool({
       description: 'Get weather',
@@ -1125,7 +1125,7 @@ import { openai } from '@mastra/openai';
 const agent = new Agent({
   name: 'assistant',
   instructions: 'You are a helpful assistant.',
-  model: openai('gpt-6-luna'),
+  model: openai('gpt-4o'),
 });
 
 const response = await agent.generate('Hello!');
@@ -1137,7 +1137,7 @@ import { OpenAIAgent, createMessage } from '@agenkit/core';
 
 const agent = new OpenAIAgent({
   apiKey: process.env.OPENAI_API_KEY!,
-  model: 'gpt-6-luna',
+  model: 'gpt-4o',
   systemPrompt: 'You are a helpful assistant.',
 });
 

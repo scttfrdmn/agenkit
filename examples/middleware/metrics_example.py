@@ -80,7 +80,7 @@ class LLMAgent(Agent):
         return Message(
             role="agent",
             content=f"Response from {self._name}",
-            metadata={"model": "gpt-6-luna", "tokens": 150},
+            metadata={"model": "gpt-4o", "tokens": 150},
         )
 
 
@@ -90,7 +90,7 @@ async def example_basic_metrics():
     print("Use case: Monitor LLM API latency and error rates\n")
 
     # Create agent and wrap with metrics
-    agent = LLMAgent(name="gpt-6-luna", mean_latency=0.1, error_rate=0.1)
+    agent = LLMAgent(name="gpt-4o", mean_latency=0.1, error_rate=0.1)
     monitored_agent = MetricsDecorator(agent)
 
     # Simulate production traffic
@@ -125,7 +125,7 @@ async def example_performance_comparison():
     print("Use case: A/B test different LLM providers\n")
 
     # Create agents for different providers
-    gpt_agent = MetricsDecorator(LLMAgent(name="gpt-6-luna", mean_latency=0.3, error_rate=0.02))
+    gpt_agent = MetricsDecorator(LLMAgent(name="gpt-4o", mean_latency=0.3, error_rate=0.02))
 
     claude_agent = MetricsDecorator(
         LLMAgent(name="claude-sonnet-5-5", mean_latency=0.2, error_rate=0.01)
@@ -137,7 +137,7 @@ async def example_performance_comparison():
 
     # Run same workload on all agents
     agents = [
-        ("GPT-6 Luna", gpt_agent),
+        ("GPT-4o", gpt_agent),
         ("Claude Sonnet 5.5", claude_agent),
         ("Gemini 3.6 Flash", gemini_agent),
     ]
@@ -163,7 +163,7 @@ async def example_performance_comparison():
     print("\n💡 Decision Framework:")
     print("   - Gemini 3.6 Flash: Fastest but highest error rate")
     print("   - Claude Sonnet 5.5: Best balance of speed and reliability")
-    print("   - GPT-6 Luna: Slowest but most reliable")
+    print("   - GPT-4o: Slowest but most reliable")
     print("   Choose based on your SLA requirements!")
 
 

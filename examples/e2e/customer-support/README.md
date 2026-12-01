@@ -355,7 +355,7 @@ import openai
 
 async def _formulate_answer(self, query, context_parts, confidence):
     response = await openai.ChatCompletion.acreate(
-        model="gpt-6-luna",
+        model="gpt-4o",
         messages=[
             {"role": "system", "content": "You are a helpful support agent."},
             {"role": "user", "content": f"Context: {context_parts[0]}\\n\\nQuestion: {query}"},

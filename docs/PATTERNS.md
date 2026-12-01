@@ -1569,7 +1569,7 @@ from agenkit.adapters import OpenAIAgent, AnthropicAgent, OllamaAgent
 from agenkit import Message
 
 # Create agents for different providers
-openai_agent = OpenAIAgent(model="gpt-6-luna")
+openai_agent = OpenAIAgent(model="gpt-4o")
 anthropic_agent = AnthropicAgent(model="claude-sonnet-5-5")
 ollama_agent = OllamaAgent(model="llama3.3")  # Local fallback
 

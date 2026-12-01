@@ -55,7 +55,7 @@ async def streaming_with_progress():
         print("❌ OPENAI_API_KEY not set")
         return
 
-    llm = OpenAILLM(api_key=api_key, model="gpt-6-luna")
+    llm = OpenAILLM(api_key=api_key, model="gpt-4o")
 
     messages = [Message(role="user", content="Explain neural networks in 100 words.")]
 
@@ -161,7 +161,7 @@ async def multiple_providers():
     openai_key = os.getenv("OPENAI_API_KEY")
     if openai_key:
         print("OpenAI GPT (streaming):")
-        llm = OpenAILLM(api_key=openai_key, model="gpt-6-luna")
+        llm = OpenAILLM(api_key=openai_key, model="gpt-4o")
 
         start = time.time()
         chunk_count = 0

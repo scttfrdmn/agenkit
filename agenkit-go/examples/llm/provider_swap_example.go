@@ -34,7 +34,7 @@ func main() {
 		if apiKey == "" {
 			log.Fatal("OPENAI_API_KEY environment variable not set")
 		}
-		llmAdapter = llm.NewOpenAILLM(apiKey, "gpt-6-luna")
+		llmAdapter = llm.NewOpenAILLM(apiKey, "gpt-4o")
 
 	case "anthropic":
 		apiKey := os.Getenv("ANTHROPIC_API_KEY")

@@ -543,7 +543,8 @@ LLM costs vary by 40x between the cheapest and most expensive models. A cost-awa
 | claude-haiku-5-5 | $0.10 | $0.50 | Classification, extraction, simple Q&A |
 | claude-sonnet-5-5 | $2.00 | $10.00 | General reasoning, summarization |
 | claude-opus-5-5 | $4.00 | $20.00 | Complex multi-step reasoning, code review |
-| gpt-6-luna | $0.10 | $0.50 | Simple chat, FAQ, general purpose |
+| gpt-4o-mini | $0.15 | $0.60 | Simple chat, FAQ |
+| gpt-4o | $2.50 | $10.00 | General purpose |
 
 ### CostAwareRouter
 

@@ -207,18 +207,18 @@ pub const ModelOptimizer = struct {
         // Token count estimation (roughly 4 chars per token)
         const estimated_tokens = query.len / 4;
 
-        // Complexity indicators
+        // Complexity indicators (case-insensitive: "Explain ..." counts)
         const has_code = std.mem.indexOf(u8, query, "```") != null or
-            std.mem.indexOf(u8, query, "function") != null or
-            std.mem.indexOf(u8, query, "class") != null;
+            std.ascii.indexOfIgnoreCase(query, "function") != null or
+            std.ascii.indexOfIgnoreCase(query, "class") != null;
 
-        const has_math = std.mem.indexOf(u8, query, "calculate") != null or
-            std.mem.indexOf(u8, query, "solve") != null or
-            std.mem.indexOf(u8, query, "equation") != null;
+        const has_math = std.ascii.indexOfIgnoreCase(query, "calculate") != null or
+            std.ascii.indexOfIgnoreCase(query, "solve") != null or
+            std.ascii.indexOfIgnoreCase(query, "equation") != null;
 
-        const has_reasoning = std.mem.indexOf(u8, query, "explain") != null or
-            std.mem.indexOf(u8, query, "analyze") != null or
-            std.mem.indexOf(u8, query, "why") != null;
+        const has_reasoning = std.ascii.indexOfIgnoreCase(query, "explain") != null or
+            std.ascii.indexOfIgnoreCase(query, "analyze") != null or
+            std.ascii.indexOfIgnoreCase(query, "why") != null;
 
         // Count sentences (rough estimate)
         var sentence_count: usize = 0;
@@ -417,9 +417,10 @@ test "ModelOptimizer selectModel" {
             std.mem.eql(u8, model1, "claude-sonnet-4"),
     );
 
-    // Complex query should route to advanced
+    // Complex query should route to advanced. It needs the heuristic's
+    // indicators: reasoning ("Explain"), code ("function"), math ("solve").
     const model2 = try optimizer.selectModel(
-        "Explain quantum entanglement and write a Python simulation demonstrating the EPR paradox with detailed mathematical analysis.",
+        "Explain quantum entanglement, then write a Python function that simulates the EPR paradox and solve the Bell inequality.",
     );
     try testing.expect(
         std.mem.eql(u8, model2, "o1") or

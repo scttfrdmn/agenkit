@@ -357,6 +357,13 @@ test {
     _ = @import("middleware/mod.zig");
     // Also test infrastructure
     _ = @import("infrastructure/mod.zig");
+    // The budget files are listed one by one: nothing imported them before
+    // #1131, so none of them compiled and their tests never ran.
+    _ = @import("infrastructure/budget/mod.zig");
+    _ = @import("infrastructure/budget/models.zig");
+    _ = @import("infrastructure/budget/tracker.zig");
+    _ = @import("infrastructure/budget/limiter.zig");
+    _ = @import("infrastructure/budget/optimizer.zig");
     // Also test agent skills
     _ = @import("skills.zig");
     _ = @import("skills/loader.zig");

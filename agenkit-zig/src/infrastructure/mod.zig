@@ -2,7 +2,7 @@
 ///
 /// This module provides production-ready infrastructure for:
 /// - Checkpointing: Durable execution with state persistence
-/// - Budget tracking: Cost monitoring and limits (coming soon)
+/// - Budget tracking: Cost monitoring, limits and usage-based cost recording
 /// - Memory systems: Hierarchical conversation memory ✅
 /// - Load balancing: Distribute requests across multiple agents ✅
 /// - Health checks: Kubernetes-style probes with monitoring ✅
@@ -15,6 +15,8 @@ pub const checkpointing = struct {
     pub const CheckpointManager = @import("checkpointing/manager.zig").CheckpointManager;
     pub const DurableAgent = @import("checkpointing/durable.zig").DurableAgent;
 };
+
+pub const budget = @import("budget/mod.zig");
 
 pub const memory = struct {
     // Base types

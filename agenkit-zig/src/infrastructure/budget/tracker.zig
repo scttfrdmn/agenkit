@@ -15,7 +15,7 @@
 ///       "session-1", "assistant", "claude-sonnet-4",
 ///       1000, 500, 0, null
 ///   );
-///   defer allocator.destroy(cost);
+///   defer cost.destroy();
 ///
 ///   const total = try tracker.getSessionCost("session-1", null, null);
 const std = @import("std");
@@ -24,6 +24,9 @@ const Allocator = std.mem.Allocator;
 const models = @import("models.zig");
 const Cost = models.Cost;
 const ModelPricing = models.ModelPricing;
+const ModelRates = models.ModelRates;
+const UnknownModelPolicy = models.UnknownModelPolicy;
+const Usage = @import("../../adapter/usage.zig").Usage;
 
 /// Storage interface for cost records.
 ///
@@ -91,7 +94,7 @@ pub const InMemoryStorage = struct {
         return .{
             .allocator = allocator,
             .mutex = .{},
-            .costs = .{},
+            .costs = .empty,
         };
     }
 
@@ -140,23 +143,11 @@ pub const InMemoryStorage = struct {
         self.mutex.lock();
         defer self.mutex.unlock();
 
-        // Create a deep copy of the cost to store
+        // Store a deep copy (metadata is not copied).
         const cost_copy = try self.allocator.create(Cost);
-        cost_copy.* = Cost{
-            .allocator = self.allocator,
-            .session_id = try self.allocator.dupe(u8, cost.session_id),
-            .agent_name = try self.allocator.dupe(u8, cost.agent_name),
-            .model = try self.allocator.dupe(u8, cost.model),
-            .input_tokens = cost.input_tokens,
-            .output_tokens = cost.output_tokens,
-            .thinking_tokens = cost.thinking_tokens,
-            .input_cost = cost.input_cost,
-            .output_cost = cost.output_cost,
-            .thinking_cost = cost.thinking_cost,
-            .total_cost = cost.total_cost,
-            .timestamp = cost.timestamp,
-            .metadata = std.json.Value{ .null = {} }, // TODO: Implement deep copy of metadata
-        };
+        errdefer self.allocator.destroy(cost_copy);
+        cost_copy.* = try cost.clone(self.allocator);
+        errdefer cost_copy.deinit();
 
         try self.costs.append(self.allocator, cost_copy);
     }
@@ -225,7 +216,7 @@ pub const InMemoryStorage = struct {
 ///       "user-123", "assistant", "claude-sonnet-4",
 ///       1000, 500, 0, null
 ///   );
-///   defer allocator.destroy(cost);
+///   defer cost.destroy();
 ///
 ///   const total = try tracker.getSessionCost("user-123", null, null);
 ///   std.debug.print("Session cost: ${d:.2}\n", .{total});
@@ -254,6 +245,7 @@ pub const CostTracker = struct {
             owned_ptr = mem_storage;
             break :blk mem_storage.storage();
         };
+        errdefer if (owned_ptr) |ptr| allocator.destroy(ptr);
 
         return .{
             .allocator = allocator,
@@ -284,14 +276,14 @@ pub const CostTracker = struct {
     ///   metadata: Optional metadata (JSON object)
     ///
     /// Returns:
-    ///   Cost record (caller owns memory)
+    ///   Cost record (caller owns memory; free with `cost.destroy()`)
     ///
     /// Example:
     ///   const cost = try tracker.recordCost(
     ///       "session-1", "assistant", "claude-sonnet-4",
     ///       1000, 500, 0, null
     ///   );
-    ///   defer allocator.destroy(cost);
+    ///   defer cost.destroy();
     ///   std.debug.print("Total: ${d:.4}\n", .{cost.total_cost});
     pub fn recordCost(
         self: *CostTracker,
@@ -317,16 +309,73 @@ pub const CostTracker = struct {
 
         // Set metadata if provided
         if (metadata) |m| {
-            cost.metadata.object.deinit();
+            cost.metadata.object.deinit(self.allocator);
             cost.metadata = m;
         }
 
-        // Store cost record
-        try self.storage.store(&cost);
+        return self.storeAndReturn(&cost);
+    }
 
-        // Return owned copy
+    /// The tracker's model pricing, so callers can price models that are not
+    /// in the default table:
+    ///
+    ///   try tracker.pricing().setRates("us.anthropic.claude-sonnet-5",
+    ///       .{ .input = 2.20, .output = 11.00 });
+    pub fn pricing(self: *CostTracker) *ModelPricing {
+        return &self.model_pricing;
+    }
+
+    /// Record the cost of one response's token usage, including prompt-cache
+    /// reads and writes. Unknown models use the "default" rates, as
+    /// `recordCost` does; `BudgetLimiterDecorator` applies its
+    /// UnknownModelPolicy instead.
+    ///
+    /// Returns:
+    ///   Cost record (caller owns memory; free with `cost.destroy()`)
+    ///
+    /// Example:
+    ///   if (usageFromMessage(&response)) |usage| {
+    ///       const cost = try tracker.recordUsage("session-1", "assistant",
+    ///           "us.anthropic.claude-sonnet-5", usage);
+    ///       defer cost.destroy();
+    ///   }
+    pub fn recordUsage(
+        self: *CostTracker,
+        session_id: []const u8,
+        agent_name: []const u8,
+        model: []const u8,
+        usage: Usage,
+    ) !*Cost {
+        const model_rates = self.model_pricing.rates(model) orelse self.model_pricing.defaultRates();
+        return self.recordUsageAt(session_id, agent_name, model, usage, model_rates, null);
+    }
+
+    /// Record usage priced at `model_rates`. `unknown_model_policy` is stored
+    /// on the record when the model had no known price and the rates came
+    /// from that policy. This is the entry point `BudgetLimiterDecorator` uses.
+    ///
+    /// Returns:
+    ///   Cost record (caller owns memory; free with `cost.destroy()`)
+    pub fn recordUsageAt(
+        self: *CostTracker,
+        session_id: []const u8,
+        agent_name: []const u8,
+        model: []const u8,
+        usage: Usage,
+        model_rates: ModelRates,
+        unknown_model_policy: ?UnknownModelPolicy,
+    ) !*Cost {
+        var cost = try Cost.fromUsage(self.allocator, session_id, agent_name, model, usage, model_rates, unknown_model_policy);
+        return self.storeAndReturn(&cost);
+    }
+
+    /// Store `cost` and move it to the heap. On error `cost` is freed.
+    fn storeAndReturn(self: *CostTracker, cost: *Cost) !*Cost {
+        errdefer cost.deinit();
+        try self.storage.store(cost);
+
         const cost_ptr = try self.allocator.create(Cost);
-        cost_ptr.* = cost;
+        cost_ptr.* = cost.*;
         return cost_ptr;
     }
 
@@ -467,7 +516,7 @@ pub const CostTracker = struct {
     ///
     /// Example:
     ///   var stats = try tracker.getSessionStats("session-1");
-    ///   defer stats.object.deinit();
+    ///   defer stats.object.deinit(allocator);
     ///   if (stats.object.get("total_cost")) |cost| {
     ///       std.debug.print("Total: ${d:.2}\n", .{cost.float});
     ///   }
@@ -478,35 +527,35 @@ pub const CostTracker = struct {
         const costs = try self.storage.query(session_id, null, null, null);
         defer self.allocator.free(costs);
 
-        if (costs.len == 0) {
-            var obj = std.json.ObjectMap.empty;
-            try obj.put("total_cost", .{ .float = 0.0 });
-            try obj.put("total_requests", .{ .integer = 0 });
-            try obj.put("total_input_tokens", .{ .integer = 0 });
-            try obj.put("total_output_tokens", .{ .integer = 0 });
-            try obj.put("total_thinking_tokens", .{ .integer = 0 });
-            return std.json.Value{ .object = obj };
-        }
-
         var total_cost: f64 = 0.0;
         var total_input_tokens: usize = 0;
         var total_output_tokens: usize = 0;
         var total_thinking_tokens: usize = 0;
+        var total_cache_read_tokens: usize = 0;
+        var total_cache_creation_tokens: usize = 0;
 
         for (costs) |cost| {
             total_cost += cost.total_cost;
             total_input_tokens += cost.input_tokens;
             total_output_tokens += cost.output_tokens;
             total_thinking_tokens += cost.thinking_tokens;
+            total_cache_read_tokens += cost.cache_read_tokens;
+            total_cache_creation_tokens += cost.cache_creation_tokens;
         }
 
+        const a = self.allocator;
         var obj = std.json.ObjectMap.empty;
-        try obj.put("total_cost", .{ .float = total_cost });
-        try obj.put("total_requests", .{ .integer = @intCast(costs.len) });
-        try obj.put("total_input_tokens", .{ .integer = @intCast(total_input_tokens) });
-        try obj.put("total_output_tokens", .{ .integer = @intCast(total_output_tokens) });
-        try obj.put("total_thinking_tokens", .{ .integer = @intCast(total_thinking_tokens) });
-        try obj.put("avg_cost_per_request", .{ .float = total_cost / @as(f64, @floatFromInt(costs.len)) });
+        errdefer obj.deinit(a);
+        try obj.put(a, "total_cost", .{ .float = total_cost });
+        try obj.put(a, "total_requests", .{ .integer = @intCast(costs.len) });
+        try obj.put(a, "total_input_tokens", .{ .integer = @intCast(total_input_tokens) });
+        try obj.put(a, "total_output_tokens", .{ .integer = @intCast(total_output_tokens) });
+        try obj.put(a, "total_thinking_tokens", .{ .integer = @intCast(total_thinking_tokens) });
+        try obj.put(a, "total_cache_read_tokens", .{ .integer = @intCast(total_cache_read_tokens) });
+        try obj.put(a, "total_cache_creation_tokens", .{ .integer = @intCast(total_cache_creation_tokens) });
+        if (costs.len > 0) {
+            try obj.put(a, "avg_cost_per_request", .{ .float = total_cost / @as(f64, @floatFromInt(costs.len)) });
+        }
 
         return std.json.Value{ .object = obj };
     }
@@ -664,7 +713,7 @@ test "CostTracker getSessionStats" {
 
     // Get stats
     var stats = try tracker.getSessionStats("session-1");
-    defer stats.object.deinit();
+    defer stats.object.deinit(allocator);
 
     // Verify stats
     try std.testing.expect(stats.object.get("total_cost") != null);
@@ -713,4 +762,44 @@ test "CostTracker getCostByModel" {
     // Verify costs exist for both models
     try std.testing.expect(breakdown.get("gpt-4o") != null);
     try std.testing.expect(breakdown.get("claude-sonnet-4") != null);
+}
+
+test "CostTracker recordUsage stores the cache breakdown" {
+    const allocator = std.testing.allocator;
+
+    var tracker = try CostTracker.init(allocator, null);
+    defer tracker.deinit();
+
+    const cost = try tracker.recordUsage("s", "a", "global.anthropic.claude-opus-5-5", .{
+        .prompt_tokens = 1_000_000,
+        .cache_read_tokens = 1_000_000,
+        .cache_creation_tokens = 1_000_000,
+    });
+    defer cost.destroy();
+
+    // Opus 5.5: $4 input, $0.20 cache read, $5 5m cache write.
+    try std.testing.expectApproxEqAbs(@as(f64, 9.20), cost.total_cost, 1e-9);
+    try std.testing.expectApproxEqAbs(@as(f64, 9.20), try tracker.getTotalCost(null, null), 1e-9);
+
+    // The stored copy keeps the cache fields.
+    var stats = try tracker.getSessionStats("s");
+    defer stats.object.deinit(allocator);
+    try std.testing.expectEqual(@as(i64, 1_000_000), stats.object.get("total_cache_read_tokens").?.integer);
+    try std.testing.expectEqual(@as(i64, 1_000_000), stats.object.get("total_cache_creation_tokens").?.integer);
+
+    // An unknown model is priced at the default rates, as recordCost does.
+    const unknown = try tracker.recordUsage("s", "a", "local-model", .{ .prompt_tokens = 1_000_000 });
+    defer unknown.destroy();
+    try std.testing.expectApproxEqAbs(@as(f64, 0.01), unknown.total_cost, 1e-9);
+}
+
+test "CostTracker getSessionStats of an empty session" {
+    const allocator = std.testing.allocator;
+
+    var tracker = try CostTracker.init(allocator, null);
+    defer tracker.deinit();
+
+    var stats = try tracker.getSessionStats("none");
+    defer stats.object.deinit(allocator);
+    try std.testing.expectEqual(@as(i64, 0), stats.object.get("total_requests").?.integer);
 }

@@ -30,6 +30,7 @@ const std = @import("std");
 const ioc = @import("../io_compat.zig");
 const agkenv = @import("../env_compat.zig");
 const llm = @import("llm.zig");
+const usage_mod = @import("usage.zig");
 const Message = @import("../message.zig").Message;
 const Role = @import("../message.zig").Role;
 /// LiteLLM streaming iterator
@@ -390,8 +391,6 @@ pub const LiteLLMLLM = struct {
 
     /// Parse LiteLLM API response (OpenAI-compatible)
     fn parseResponse(self: *LiteLLMLLM, allocator: Allocator, response_body: []const u8) !*Message {
-        _ = self;
-
         const parsed = try std.json.parseFromSlice(
             std.json.Value,
             allocator,
@@ -419,19 +418,47 @@ pub const LiteLLMLLM = struct {
             try msg.setMetadata("finish_reason", finish_reason);
         }
 
+        // `parsed` is freed on return, so anything kept must be owned: usage
+        // is copied, and model is this adapter's (borrowed) model ID. Storing
+        // the parsed values left both pointing at freed memory (#1131).
         if (root.get("usage")) |usage| {
-            try msg.setMetadata("usage", usage);
+            if (try usage_mod.cloneUsageValue(allocator, usage)) |owned| {
+                try msg.setMetadata("usage", owned);
+            }
         }
 
-        if (root.get("model")) |model_val| {
-            try msg.setMetadata("model", model_val);
-        }
+        try msg.setMetadata("model", .{ .string = self.model_name });
 
         return msg;
     }
 };
 
 // Tests
+test "LiteLLMLLM parseResponse keeps usage and model readable" {
+    // Before #1131 these pointed into the freed parse arena.
+    const allocator = std.testing.allocator;
+
+    var llm_impl = try LiteLLMLLM.init(allocator, "test-api-key", "gpt-3.5-turbo", "http://localhost:4000");
+    defer llm_impl.deinit();
+
+    const body = try allocator.dupe(u8,
+        \\{"id":"chatcmpl-1","model":"gpt-3.5-turbo",
+        \\"choices":[{"index":0,"message":{"role":"assistant","content":"hi"},"finish_reason":"stop"}],
+        \\"usage":{"prompt_tokens":1000000,"completion_tokens":20,"total_tokens":1000020}}
+    );
+    const msg = try llm_impl.parseResponse(allocator, body);
+    allocator.free(body);
+    defer {
+        msg.deinit();
+        allocator.destroy(msg);
+    }
+
+    const usage = usage_mod.usageFromMessage(msg).?;
+    try std.testing.expectEqual(@as(i64, 1_000_000), usage.prompt_tokens);
+    try std.testing.expectEqual(@as(i64, 20), usage.completion_tokens);
+    try std.testing.expectEqualStrings("gpt-3.5-turbo", msg.getMetadata("model").?.string);
+}
+
 test "LiteLLMLLM initialization" {
     const allocator = std.testing.allocator;
 

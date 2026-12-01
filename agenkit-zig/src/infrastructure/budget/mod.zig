@@ -9,7 +9,7 @@
 ///
 /// **Features:**
 /// - Real-time cost calculation for major LLM models
-/// - Per-session and global budget limits
+/// - Per-session and global budget limits, recorded from response usage
 /// - Thread-safe cost recording and querying
 /// - Pluggable storage backends (in-memory, file, Redis)
 /// - Budget limiter middleware for agents
@@ -18,7 +18,7 @@
 ///
 /// **Example Usage:**
 /// ```zig
-/// const budget = @import("infrastructure/budget/mod.zig");
+/// const budget = @import("agenkit").infrastructure.budget;
 ///
 /// // Track costs
 /// var tracker = try budget.CostTracker.init(allocator, null);
@@ -33,7 +33,7 @@
 ///     0,     // thinking tokens
 ///     null   // metadata
 /// );
-/// defer allocator.destroy(cost);
+/// defer cost.destroy();
 ///
 /// const total = try tracker.getSessionCost("session-123", null, null);
 /// std.debug.print("Session cost: ${d:.2}\n", .{total});
@@ -54,18 +54,31 @@
 ///
 /// const result = try limiter.agent().process(message);
 /// ```
+///
+/// The limiter records each response's real token usage (read through
+/// `adapter/usage.zig`, prompt-cache tokens included) after the call, so the
+/// next call sees it. A response from a model with no known price fails with
+/// `error.UnknownModel` under a hard cap; see `UnknownModelPolicy`.
 
 // Re-export all public APIs
 pub const Cost = @import("models.zig").Cost;
 pub const ModelPricing = @import("models.zig").ModelPricing;
+pub const ModelRates = @import("models.zig").ModelRates;
 pub const PricingData = @import("models.zig").PricingData;
+pub const TierRates = @import("models.zig").TierRates;
+pub const LongContext = @import("models.zig").LongContext;
+pub const UsageCost = @import("models.zig").UsageCost;
+pub const UnknownModelPolicy = @import("models.zig").UnknownModelPolicy;
 pub const Direction = @import("models.zig").Direction;
+pub const normalizeModelId = @import("models.zig").normalizeModelId;
 
 pub const Storage = @import("tracker.zig").Storage;
 pub const InMemoryStorage = @import("tracker.zig").InMemoryStorage;
 pub const CostTracker = @import("tracker.zig").CostTracker;
 
 pub const BudgetError = @import("limiter.zig").BudgetError;
+pub const ProcessError = @import("limiter.zig").ProcessError;
+pub const Diagnostics = @import("limiter.zig").Diagnostics;
 pub const BudgetLimiterConfig = @import("limiter.zig").BudgetLimiterConfig;
 pub const BudgetLimiterMetrics = @import("limiter.zig").BudgetLimiterMetrics;
 pub const BudgetLimiterDecorator = @import("limiter.zig").BudgetLimiterDecorator;
@@ -84,12 +97,20 @@ test "module exports" {
     // Just verify all types are accessible
     _ = Cost;
     _ = ModelPricing;
+    _ = ModelRates;
     _ = PricingData;
+    _ = TierRates;
+    _ = LongContext;
+    _ = UsageCost;
+    _ = UnknownModelPolicy;
     _ = Direction;
+    _ = normalizeModelId;
     _ = Storage;
     _ = InMemoryStorage;
     _ = CostTracker;
     _ = BudgetError;
+    _ = ProcessError;
+    _ = Diagnostics;
     _ = BudgetLimiterConfig;
     _ = BudgetLimiterMetrics;
     _ = BudgetLimiterDecorator;

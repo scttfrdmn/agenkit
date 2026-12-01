@@ -153,6 +153,8 @@ LOCAL_RESPONSES = [
     pytest.param("llama3.3:latest", "Ollama", id="system-case-insensitive"),
     pytest.param("ollama/llama2", None, id="litellm-ollama-prefix"),
     pytest.param("ollama_chat/llama2", "ollama_chat", id="litellm-ollama_chat-prefix"),
+    # LiteLLM stamps the route prefix as the system; the model alone is not free.
+    pytest.param("llama2", "ollama_chat", id="ollama_chat-system-bare-model"),
 ]
 
 

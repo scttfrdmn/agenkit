@@ -312,6 +312,7 @@ def test_new_default_model_rates(model_id, expected):
         ("llama2", " OLLAMA ", True),
         ("ollama/llama2", None, True),
         ("Ollama_Chat/llama2", "ollama_chat", True),
+        ("llama2", "ollama_chat", True),
         ("llama2", None, False),
         ("llama2", "aws.bedrock", False),
         ("claude-sonnet-5-5", "anthropic", False),

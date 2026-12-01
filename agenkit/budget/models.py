@@ -209,9 +209,11 @@ class ModelPricing:
     # Local inference costs nothing (#1148). A response is free when its
     # provider (gen_ai_system metadata) is listed here, compared
     # case-insensitively, or its model ID has one of the LiteLLM routing
-    # prefixes below. Rates the user set (set_rates, update_pricing) take
-    # precedence over this; this takes precedence over the built-in tables.
-    FREE_SYSTEMS: frozenset[str] = frozenset({"ollama"})
+    # prefixes below. LiteLLM stamps its route prefix as the system, so an
+    # ollama_chat/ route reports "ollama_chat". Rates the user set (set_rates,
+    # update_pricing) take precedence over this; this takes precedence over
+    # the built-in tables.
+    FREE_SYSTEMS: frozenset[str] = frozenset({"ollama", "ollama_chat"})
     FREE_MODEL_PREFIXES: tuple[str, ...] = ("ollama/", "ollama_chat/")
 
     # PRICING keys added or changed by update_pricing().

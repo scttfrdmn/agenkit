@@ -392,6 +392,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          # Cache ~/.m2 keyed on pom.xml: uncached runs re-download every
+          # dependency from Maven Central, which rate-limits (HTTP 429) (#1165).
+          cache: maven
+          cache-dependency-path: agenkit-java/pom.xml
       - name: Java compile (blocking)
         if: matrix.lang == 'java'
         working-directory: agenkit-java
@@ -409,6 +413,14 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          # Cache ivy/coursier/sbt (incl. the sbt launcher itself) keyed on the
+          # build definition; an uncached run failed on Maven Central 429s
+          # fetching sbt 1.9.8 (#1165).
+          cache: sbt
+          cache-dependency-path: |
+            agenkit-scala/build.sbt
+            agenkit-scala/project/build.properties
+            agenkit-scala/project/*.sbt
       - name: Set up sbt
         if: matrix.lang == 'scala'
         uses: sbt/setup-sbt@v1

@@ -8,6 +8,7 @@
 export {
   Agent,
   Message,
+  METADATA_KEY_GEN_AI_SYSTEM,
   Tool,
   ToolResult,
   createMessage,
@@ -495,10 +496,13 @@ export { Memory, InMemoryMemory } from './memory';
 
 // Budget Management
 export {
+  FREE_MODEL_PREFIXES,
+  FREE_SYSTEMS,
   ModelPricing,
   ModelRates,
   UsageCost,
   costOfUsage,
+  isFree,
   normalizeModelId,
   Cost,
   costToDict,

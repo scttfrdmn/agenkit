@@ -15,7 +15,7 @@ export interface OpenAIConfig {
   /** OpenAI API key */
   apiKey: string;
 
-  /** Model to use (default: "gpt-4o") */
+  /** Model to use (default: "gpt-6-luna") */
   model?: string;
 
   /** Agent name (default: "openai") */
@@ -43,7 +43,7 @@ export interface OpenAIConfig {
  * Usage:
  *   const agent = new OpenAIAgent({
  *     apiKey: process.env.OPENAI_API_KEY!,
- *     model: 'gpt-4o',
+ *     model: 'gpt-6-luna',
  *     temperature: 0.7,
  *   });
  *
@@ -65,7 +65,7 @@ export class OpenAIAgent implements Agent {
   constructor(config: OpenAIConfig) {
     this.name = config.name || 'openai';
     this.client = new OpenAI({ apiKey: config.apiKey });
-    this.model = config.model || 'gpt-4o';
+    this.model = config.model || 'gpt-6-luna';
 
     // Validate temperature and maxTokens using shared utility
     const temperature = config.temperature !== undefined ? config.temperature : 0.7;

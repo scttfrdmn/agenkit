@@ -1,7 +1,7 @@
 /**
  * Google Gemini LLM adapter.
  *
- * Provides integration with Google's Gemini models (Gemini 2.0, Gemini 1.5 Pro, etc.).
+ * Provides integration with Google's Gemini models (Gemini 3.6 Flash, etc.).
  * Supports both completion and streaming modes.
  *
  * @example
@@ -10,7 +10,7 @@
  *
  * const adapter = new GeminiAdapter({
  *   apiKey: process.env.GEMINI_API_KEY,
- *   model: 'gemini-2.0-flash-exp',
+ *   model: 'gemini-3.6-flash',
  *   temperature: 0.7,
  * });
  *
@@ -39,7 +39,7 @@ export interface GeminiConfig {
   /** Google API key. If not provided, uses GEMINI_API_KEY or GOOGLE_API_KEY environment variable */
   apiKey?: string;
 
-  /** Model to use (e.g., 'gemini-2.0-flash-exp', 'gemini-1.5-pro') */
+  /** Model to use (default 'gemini-3.6-flash') */
   model?: string;
 
   /** Temperature for sampling (0.0 - 2.0) */
@@ -68,7 +68,7 @@ export interface GeminiConfig {
  * Gemini adapter implementing the Agent interface.
  *
  * Features:
- * - Support for Gemini 2.0, Gemini 1.5 Pro, and other Gemini models
+ * - Support for Gemini 3.6 Flash and other Gemini models
  * - Streaming and non-streaming completion
  * - Full metadata tracking (tokens, finish reason, model)
  * - Configurable parameters (temperature, max_tokens, etc.)
@@ -95,7 +95,7 @@ export class GeminiAdapter implements Agent {
     }
 
     this.config = {
-      model: config.model || 'gemini-2.0-flash-exp',
+      model: config.model || 'gemini-3.6-flash',
       temperature: config.temperature ?? 0.7,
       maxTokens: config.maxTokens ?? 8192,
       topP: config.topP ?? 1.0,

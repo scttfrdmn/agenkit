@@ -10,7 +10,7 @@
  *
  * const adapter = new BedrockAdapter({
  *   region: 'us-east-1',
- *   modelId: 'us.anthropic.claude-sonnet-5',
+ *   modelId: 'us.anthropic.claude-sonnet-5-5',
  * });
  *
  * const response = await adapter.process({
@@ -46,7 +46,7 @@ export interface BedrockConfig {
   /**
    * Bedrock model identifier. Anthropic models on Bedrock require a
    * region-prefixed cross-region inference profile ID rather than the bare
-   * foundation-model ID (e.g., 'us.anthropic.claude-sonnet-5') — the bare ID
+   * foundation-model ID (default 'us.anthropic.claude-sonnet-5-5') — the bare ID
    * does not support on-demand throughput and is rejected by the Converse API.
    */
   modelId?: string;
@@ -92,7 +92,7 @@ export interface BedrockConfig {
  * - System message support
  *
  * Popular model IDs:
- * - us.anthropic.claude-sonnet-5 - Claude Sonnet 5 (cross-region inference profile)
+ * - us.anthropic.claude-sonnet-5-5 - Claude Sonnet 5.5 (cross-region inference profile, default)
  * - us.anthropic.claude-haiku-4-5-20251001-v1:0 - Claude Haiku 4.5 (cross-region inference profile;
  *   the full date-suffixed ID is required — the bare 'anthropic.claude-haiku-4-5' alias does not
  *   exist on Bedrock and returns "The provided model identifier is invalid")
@@ -118,7 +118,7 @@ export class BedrockAdapter implements Agent {
   constructor(config: BedrockConfig = {}) {
     this.config = {
       region: config.region || 'us-east-1',
-      modelId: config.modelId || 'us.anthropic.claude-sonnet-5',
+      modelId: config.modelId || 'us.anthropic.claude-sonnet-5-5',
       // undefined, not 0.7/1.0: Claude Sonnet 5+ on Bedrock rejects these
       // sampling params outright (`temperature is deprecated for this model`)
       // unless the caller explicitly opts in (#947).

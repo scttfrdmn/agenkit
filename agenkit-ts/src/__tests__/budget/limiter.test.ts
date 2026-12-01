@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { Agent, Message } from '../../core/interfaces';
+import { Agent, METADATA_KEY_GEN_AI_SYSTEM, Message } from '../../core/interfaces';
+import { ModelPricing } from '../../budget/models';
 import { CostTracker, MemoryStorage } from '../../budget/tracker';
 import {
   BudgetLimiter,
@@ -35,10 +36,15 @@ class UsageAgent implements Agent {
   constructor(
     private readonly model: string,
     private readonly usage: Record<string, unknown>,
+    private readonly extra: Record<string, unknown> = {},
   ) {}
 
   async process(_message: Message): Promise<Message> {
-    return { role: 'agent', content: 'ok', metadata: { model: this.model, usage: this.usage } };
+    return {
+      role: 'agent',
+      content: 'ok',
+      metadata: { model: this.model, usage: this.usage, ...this.extra },
+    };
   }
 }
 
@@ -78,7 +84,7 @@ function openaiResponse(model: string): Record<string, unknown> {
   };
 }
 
-/** A BedrockAdapter (default modelId us.anthropic.claude-sonnet-5) returning `usage`. */
+/** A BedrockAdapter (default modelId us.anthropic.claude-sonnet-5-5) returning `usage`. */
 function bedrockAdapter(usage: Record<string, number>, modelId?: string): BedrockAdapter {
   const adapter = new BedrockAdapter(modelId ? { modelId } : {});
   setClient(adapter, {
@@ -327,8 +333,8 @@ const ADAPTER_SHAPES: ShapeCase[] = [
         cacheReadInputTokens: M,
         cacheWriteInputTokens: M,
       }),
-    // Sonnet 5: $2 input, $10 output, $0.20 cache read, $2.50 5m cache write
-    want: 2.0 + 10.0 + 0.2 + 2.5,
+    // Sonnet 5.5: $2 input, $10 output, $0.10 cache read, $2.50 5m cache write
+    want: 2.0 + 10.0 + 0.1 + 2.5,
   },
   {
     adapter: 'adapters/bedrock.ts (inference-profile ID, no cache)',
@@ -389,11 +395,14 @@ const ADAPTER_SHAPES: ShapeCase[] = [
     make: () => {
       const a = new OpenAIAgent({ apiKey: 'test-key' });
       setClient(a, {
-        chat: { completions: { create: vi.fn().mockResolvedValue(openaiResponse('gpt-4o')) } },
+        chat: {
+          completions: { create: vi.fn().mockResolvedValue(openaiResponse('gpt-6-luna')) },
+        },
       });
       return a;
     },
-    want: 12.5,
+    // gpt-6-luna: $0.10 input, $0.50 output
+    want: 0.6,
   },
   {
     adapter: 'llm/openai-compatible.ts',
@@ -453,8 +462,27 @@ const ADAPTER_SHAPES: ShapeCase[] = [
       );
       return new OllamaAdapter({ model: 'llama3' });
     },
+    // Rates you set beat the free-systems rule (#1148).
     rates: { model: 'llama3', input: 0.5, output: 1.5 },
     want: 2.0,
+  },
+  {
+    // Ollama stamps gen_ai_system 'ollama', which is free (#1148).
+    adapter: 'adapters/ollama.ts (free system)',
+    make: () => {
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+        jsonResponse({
+          model: 'llama3',
+          created_at: '2026-11-30T00:00:00Z',
+          message: { role: 'assistant', content: 'ok' },
+          done: true,
+          prompt_eval_count: M,
+          eval_count: M,
+        }),
+      );
+      return new OllamaAdapter({ model: 'llama3' });
+    },
+    want: 0,
   },
   {
     adapter: 'raw Anthropic usage with cache aliases (Opus 5.5 global profile)',
@@ -649,5 +677,431 @@ describe('BudgetLimiter cost recording (#1131)', () => {
 
     await expect(limiter.process(user())).resolves.toMatchObject({ content: 'ok' });
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('Failed to record cost: disk full'));
+  });
+});
+
+// ── adapter defaults are priced (#1149) ───────────────────────────────────────
+//
+// Since #1131 a hard cap rejects an unpriced model outright, so every adapter's
+// default model must be in the price table (or free, per #1148). Each case
+// builds the real adapter with no model configured, mocks its SDK client (or
+// fetch) to answer as the provider would for the model the adapter actually
+// requested, and runs one call under a hard cap.
+
+/** Body of a mocked fetch call, parsed as JSON. */
+function fetchBody(init?: RequestInit): Record<string, unknown> {
+  return JSON.parse(String(init?.body)) as Record<string, unknown>;
+}
+
+/** Ollama /api/chat response for `model` with 1M prompt and 1M completion tokens. */
+function ollamaResponse(model: unknown): Record<string, unknown> {
+  return {
+    model,
+    created_at: '2026-11-30T00:00:00Z',
+    message: { role: 'assistant', content: 'ok' },
+    done: true,
+    prompt_eval_count: M,
+    eval_count: M,
+  };
+}
+
+interface DefaultCase {
+  adapter: string;
+  /** The model the adapter must request when none is configured. */
+  model: string;
+  /** Build the adapter with its default model; report each requested model to `sent`. */
+  make: (sent: (model: unknown) => void) => Agent;
+  /** True for a free system (#1148): the call must record $0, not a price. */
+  free?: boolean;
+}
+
+const ADAPTER_DEFAULTS: DefaultCase[] = [
+  {
+    adapter: 'adapters/anthropic.ts',
+    model: 'claude-sonnet-5-5',
+    make: (sent) => {
+      const a = new AnthropicAdapter({ apiKey: 'test-key' });
+      setClient(a, {
+        messages: {
+          create: vi.fn(async (req: { model: string }) => {
+            sent(req.model);
+            return anthropicResponse(req.model);
+          }),
+        },
+      });
+      return a;
+    },
+  },
+  {
+    adapter: 'llm/anthropic.ts',
+    model: 'claude-sonnet-5-5',
+    make: (sent) => {
+      const a = new AnthropicAgent({ apiKey: 'test-key' });
+      setClient(a, {
+        messages: {
+          create: vi.fn(async (req: { model: string }) => {
+            sent(req.model);
+            return anthropicResponse(req.model);
+          }),
+        },
+      });
+      return a;
+    },
+  },
+  {
+    adapter: 'adapters/bedrock.ts',
+    model: 'us.anthropic.claude-sonnet-5-5',
+    make: (sent) => {
+      const a = new BedrockAdapter();
+      setClient(a, {
+        send: vi.fn(async (command: { input: { modelId?: string } }) => {
+          sent(command.input.modelId);
+          return {
+            output: { message: { role: 'assistant', content: [{ text: 'ok' }] } },
+            stopReason: 'end_turn',
+            usage: { inputTokens: M, outputTokens: M, totalTokens: 2 * M },
+          };
+        }),
+      });
+      return a;
+    },
+  },
+  {
+    adapter: 'adapters/openai.ts',
+    model: 'gpt-6-luna',
+    make: (sent) => {
+      const a = new OpenAIAdapter({ apiKey: 'test-key' });
+      setClient(a, {
+        chat: {
+          completions: {
+            create: vi.fn(async (req: { model: string }) => {
+              sent(req.model);
+              return openaiResponse(req.model);
+            }),
+          },
+        },
+      });
+      return a;
+    },
+  },
+  {
+    adapter: 'llm/openai.ts',
+    model: 'gpt-6-luna',
+    make: (sent) => {
+      const a = new OpenAIAgent({ apiKey: 'test-key' });
+      setClient(a, {
+        chat: {
+          completions: {
+            create: vi.fn(async (req: { model: string }) => {
+              sent(req.model);
+              return openaiResponse(req.model);
+            }),
+          },
+        },
+      });
+      return a;
+    },
+  },
+  {
+    adapter: 'adapters/gemini.ts',
+    model: 'gemini-3.6-flash',
+    make: (sent) => {
+      const a = new GeminiAdapter({ apiKey: 'test-key' });
+      const response = {
+        candidates: [{ content: { parts: [{ text: 'ok' }] }, finishReason: 'STOP' }],
+        usageMetadata: { promptTokenCount: M, candidatesTokenCount: M, totalTokenCount: 2 * M },
+      };
+      setClient(a, {
+        getGenerativeModel: (params: { model: string }) => {
+          sent(params.model);
+          return {
+            startChat: () => ({ sendMessage: vi.fn().mockResolvedValue({ response }) }),
+          };
+        },
+      });
+      return a;
+    },
+  },
+  {
+    adapter: 'adapters/litellm.ts',
+    model: 'gpt-6-luna',
+    make: (sent) => {
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+        const { model } = fetchBody(init);
+        sent(model);
+        return jsonResponse(openaiResponse(String(model)));
+      });
+      return new LiteLLMAdapter();
+    },
+  },
+  {
+    adapter: 'adapters/ollama.ts',
+    model: 'llama2',
+    free: true,
+    make: (sent) => {
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+        const { model } = fetchBody(init);
+        sent(model);
+        return jsonResponse(ollamaResponse(model));
+      });
+      return new OllamaAdapter();
+    },
+  },
+];
+
+describe('adapter defaults are priced under a hard cap (#1149)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it.each(ADAPTER_DEFAULTS)(
+    '$adapter defaults to $model, which prices without UnknownModelError',
+    async ({ make, model, free }) => {
+      const requested: unknown[] = [];
+      const { limiter, tracker } = limit(
+        make((m) => requested.push(m)),
+        { globalLimit: 1000, onBudgetExceeded: 'error', unknownModelPolicy: 'error' },
+      );
+
+      await expect(limiter.process(user())).resolves.toMatchObject({ content: 'ok' });
+
+      expect(requested).toEqual([model]);
+      const costs = await tracker.getRecentCosts();
+      expect(costs).toHaveLength(1);
+      expect(costs[0].metadata).not.toHaveProperty('unknown_model_policy');
+      if (free) {
+        expect(costs[0]).toMatchObject({ inputTokens: M, outputTokens: M, totalCost: 0 });
+      } else {
+        // A real list price, not the $0 "free tier" row a retired default had.
+        expect(costs[0].totalCost).toBeGreaterThan(0);
+      }
+    },
+  );
+});
+
+// ── free systems (#1148) ──────────────────────────────────────────────────────
+//
+// Before #1148 no price table had a local model, so a hard cap (unknown-model
+// policy 'error') wrapping an Ollama agent failed every call and charged it at
+// the highest known rates.
+
+describe('free systems cost $0 under a hard cap (#1148)', () => {
+  const hardCap: BudgetConfig = {
+    globalLimit: 0.01,
+    onBudgetExceeded: 'error',
+    unknownModelPolicy: 'error',
+  };
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('the Ollama adapter default records its tokens at $0, call after call', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) =>
+      jsonResponse(ollamaResponse(fetchBody(init).model)),
+    );
+    const { limiter, tracker } = limit(new OllamaAdapter(), hardCap);
+
+    for (let i = 0; i < 3; i++) {
+      await expect(limiter.process(user())).resolves.toMatchObject({
+        metadata: { [METADATA_KEY_GEN_AI_SYSTEM]: 'ollama' },
+      });
+    }
+
+    const costs = await tracker.getRecentCosts();
+    expect(costs).toHaveLength(3);
+    for (const c of costs) {
+      expect(c).toMatchObject({ model: 'llama2', inputTokens: M, outputTokens: M, totalCost: 0 });
+    }
+    expect(await tracker.getGlobalCost()).toBe(0);
+  });
+
+  it.each(['ollama/llama2', 'ollama_chat/llama3.3', 'Ollama/Llama2'])(
+    'a LiteLLM-style %s model ID is free',
+    async (model) => {
+      const { limiter, tracker } = limit(
+        new UsageAgent(model, { prompt_tokens: M, completion_tokens: M }),
+        hardCap,
+      );
+
+      await expect(limiter.process(user())).resolves.toMatchObject({ content: 'ok' });
+
+      expect(await tracker.getRecentCosts()).toMatchObject([
+        { model, inputTokens: M, outputTokens: M, totalCost: 0 },
+      ]);
+    },
+  );
+
+  it('the LiteLLM adapter routing to ollama/llama2 is free', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) =>
+      jsonResponse(openaiResponse(String(fetchBody(init).model))),
+    );
+    const { limiter, tracker } = limit(new LiteLLMAdapter({ model: 'ollama/llama2' }), hardCap);
+
+    await expect(limiter.process(user())).resolves.toMatchObject({ content: 'ok' });
+
+    expect(await tracker.getRecentCosts()).toMatchObject([
+      { model: 'ollama/llama2', inputTokens: M, outputTokens: M, totalCost: 0 },
+    ]);
+  });
+
+  it('gen_ai_system ollama_chat with a bare model is free', async () => {
+    const { limiter, tracker } = limit(
+      new UsageAgent(
+        'llama3.3',
+        { prompt_tokens: M, completion_tokens: M },
+        { [METADATA_KEY_GEN_AI_SYSTEM]: 'ollama_chat' },
+      ),
+      hardCap,
+    );
+
+    await expect(limiter.process(user())).resolves.toMatchObject({ content: 'ok' });
+
+    expect(await tracker.getRecentCosts()).toMatchObject([
+      { model: 'llama3.3', inputTokens: M, outputTokens: M, totalCost: 0 },
+    ]);
+  });
+
+  it('the LiteLLM adapter on ollama_chat/ is free when the proxy reports a bare model', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(openaiResponse('llama3.3')));
+    const { limiter, tracker } = limit(
+      new LiteLLMAdapter({ model: 'ollama_chat/llama3.3' }),
+      hardCap,
+    );
+
+    await expect(limiter.process(user())).resolves.toMatchObject({
+      metadata: { model: 'llama3.3', [METADATA_KEY_GEN_AI_SYSTEM]: 'ollama_chat' },
+    });
+
+    expect(await tracker.getGlobalCost()).toBe(0);
+  });
+
+  it('the LiteLLM route prefix makes ollama/ free when the proxy reports a bare model', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(openaiResponse('llama2')));
+    const { limiter, tracker } = limit(new LiteLLMAdapter({ model: 'ollama/llama2' }), hardCap);
+
+    await expect(limiter.process(user())).resolves.toMatchObject({
+      metadata: { model: 'llama2', [METADATA_KEY_GEN_AI_SYSTEM]: 'ollama' },
+    });
+
+    expect(await tracker.getRecentCosts()).toMatchObject([
+      { model: 'llama2', inputTokens: M, outputTokens: M, totalCost: 0 },
+    ]);
+  });
+
+  it('an OpenAI-compatible agent with provider "ollama" is free', async () => {
+    const agent = new OpenAICompatibleAgent({
+      baseURL: 'http://localhost:11434/v1',
+      model: 'llama3.3',
+      provider: 'ollama',
+    });
+    setClient(agent, {
+      chat: { completions: { create: vi.fn().mockResolvedValue(openaiResponse('llama3.3')) } },
+    });
+    const { limiter, tracker } = limit(agent, hardCap);
+
+    await expect(limiter.process(user())).resolves.toMatchObject({
+      metadata: { [METADATA_KEY_GEN_AI_SYSTEM]: 'ollama' },
+    });
+
+    expect(await tracker.getGlobalCost()).toBe(0);
+  });
+
+  it('gen_ai_system is compared case-insensitively', async () => {
+    const { limiter, tracker } = limit(
+      new UsageAgent('mistral', { prompt_tokens: M }, { [METADATA_KEY_GEN_AI_SYSTEM]: 'Ollama' }),
+      hardCap,
+    );
+
+    await expect(limiter.process(user())).resolves.toMatchObject({ content: 'ok' });
+    expect(await tracker.getGlobalCost()).toBe(0);
+  });
+
+  // Precedence: rates you set > free system ($0) > built-in table > policy.
+  // A paid, hosted Ollama-compatible endpoint must be charged what you set.
+  it('a free system with rates you set is charged them, and the hard cap applies', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) =>
+      jsonResponse(ollamaResponse(fetchBody(init).model)),
+    );
+    const { limiter, tracker } = limit(new OllamaAdapter({ model: 'llama3' }), hardCap);
+    tracker.pricing.setRates('llama3', { input: 0.5, output: 1.5 });
+
+    await expect(limiter.process(user())).resolves.toMatchObject({
+      metadata: { [METADATA_KEY_GEN_AI_SYSTEM]: 'ollama' },
+    });
+    expect(await tracker.getGlobalCost()).toBeCloseTo(2.0, 9);
+
+    await expect(limiter.process(user())).rejects.toBeInstanceOf(BudgetExceededError);
+  });
+
+  it('a LiteLLM ollama/ model with rates you set is charged them', async () => {
+    const { limiter, tracker } = limit(
+      new UsageAgent('ollama/llama2', { prompt_tokens: M, completion_tokens: M }),
+      { globalLimit: 100, onBudgetExceeded: 'error' },
+    );
+    tracker.pricing.setRates('ollama/llama2', { input: 0.2, output: 0.8 });
+
+    await limiter.process(user());
+
+    expect(await tracker.getGlobalCost()).toBeCloseTo(1.0, 9);
+  });
+
+  it('a free system priced with ModelPricing.updatePricing is charged it', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    // Class-wide, so use a model no other test in this file prices.
+    ModelPricing.updatePricing('hosted-llama-1148', 1.0, 2.0);
+    const { limiter, tracker } = limit(
+      new UsageAgent(
+        'hosted-llama-1148',
+        { prompt_tokens: M, completion_tokens: M },
+        { [METADATA_KEY_GEN_AI_SYSTEM]: 'ollama' },
+      ),
+      { globalLimit: 100, onBudgetExceeded: 'error' },
+    );
+
+    await limiter.process(user());
+
+    expect(await tracker.getGlobalCost()).toBeCloseTo(3.0, 9);
+  });
+
+  it('a built-in price does not override the free rule', async () => {
+    // gpt-6-luna is in the built-in table; served by Ollama it is still free.
+    const { limiter, tracker } = limit(
+      new UsageAgent(
+        'gpt-6-luna',
+        { prompt_tokens: M },
+        { [METADATA_KEY_GEN_AI_SYSTEM]: 'ollama' },
+      ),
+      hardCap,
+    );
+
+    await limiter.process(user());
+
+    expect(await tracker.getGlobalCost()).toBe(0);
+  });
+
+  // Negative controls: only the system marker or a LiteLLM route prefix makes
+  // a response free. Anything else unpriced still fails closed.
+  it.each<{ name: string; model: string; extra?: Record<string, unknown> }>([
+    { name: 'an unknown cloud model', model: 'gpt-7-imaginary' },
+    {
+      name: 'an unknown model from a cloud system',
+      model: 'gpt-7-imaginary',
+      extra: { [METADATA_KEY_GEN_AI_SYSTEM]: 'openai' },
+    },
+    { name: 'an Ollama model name without the system marker', model: 'llama2' },
+    { name: "a model ID that only contains 'ollama/'", model: 'openrouter/ollama/llama2' },
+  ])('$name under a hard cap still throws UnknownModelError', async ({ model, extra }) => {
+    const { limiter, tracker } = limit(new UsageAgent(model, { prompt_tokens: M }, extra), {
+      globalLimit: 100,
+      onBudgetExceeded: 'error',
+    });
+
+    await expect(limiter.process(user())).rejects.toMatchObject({
+      name: 'UnknownModelError',
+      model,
+    });
+    // Recorded at the highest known input rate ($15/M).
+    expect(await tracker.getGlobalCost()).toBeCloseTo(15.0, 9);
   });
 });

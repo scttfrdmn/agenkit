@@ -11,7 +11,7 @@
  *
  * const adapter = new LiteLLMAdapter({
  *   baseUrl: 'http://localhost:4000',
- *   model: 'gpt-4',
+ *   model: 'gpt-6-luna',
  *   apiKey: 'sk-litellm-...',
  * });
  *
@@ -23,18 +23,36 @@
  * ```
  *
  * Supported providers through LiteLLM:
- * - OpenAI (gpt-4, gpt-3.5-turbo)
- * - Anthropic (claude-3-5-sonnet-20241022)
- * - AWS Bedrock (bedrock/anthropic.claude-v2)
- * - Google Gemini (gemini/gemini-pro)
- * - Azure OpenAI (azure/gpt-4)
+ * - OpenAI (gpt-6-luna)
+ * - Anthropic (claude-sonnet-5-5)
+ * - AWS Bedrock (bedrock/us.anthropic.claude-sonnet-5-5)
+ * - Google Gemini (gemini/gemini-3.6-flash)
+ * - Azure OpenAI (azure/<deployment>)
  * - Cohere (command-r-plus)
  * - Local models (ollama/llama2, ollama/mistral)
  * - And 100+ more!
  */
 
-import { Agent, Message, createMessage, validateMessage } from '../core/interfaces';
+import {
+  Agent,
+  METADATA_KEY_GEN_AI_SYSTEM,
+  Message,
+  createMessage,
+  validateMessage,
+} from '../core/interfaces';
 import type { CallOptions } from '../core/call-options';
+
+/**
+ * The `<provider>/` route prefix LiteLLM uses to route `model` (`'ollama'` from
+ * `'ollama/llama2'`), or `'litellm'` for a bare model name, where LiteLLM infers
+ * the provider itself. Stamped as `gen_ai_system`, as Python and Go do, so
+ * `BudgetLimiter` sees an Ollama route as free even when the proxy reports a
+ * `response.model` without the prefix (#1148).
+ */
+function providerPrefix(model: string): string {
+  const slash = model.indexOf('/');
+  return slash > 0 ? model.slice(0, slash) : 'litellm';
+}
 
 /**
  * Configuration for LiteLLM adapter.
@@ -43,7 +61,11 @@ export interface LiteLLMConfig {
   /** LiteLLM proxy base URL (default: 'http://localhost:4000') */
   baseUrl?: string;
 
-  /** Model identifier in LiteLLM format (e.g., 'gpt-4', 'claude-3-5-sonnet-20241022', 'bedrock/anthropic.claude-v2') */
+  /**
+   * Model identifier in LiteLLM format (default 'gpt-6-luna'; e.g. 'claude-sonnet-5-5',
+   * 'ollama/llama2'). Responses carry the route prefix as `gen_ai_system`, so `BudgetLimiter`
+   * prices an `ollama/` model at $0 unless you set rates for it.
+   */
   model?: string;
 
   /** API key for LiteLLM proxy authentication (optional) */
@@ -151,7 +173,8 @@ interface LiteLLMDelta {
  * - Support for 100+ LLM providers through LiteLLM proxy
  * - OpenAI-compatible API
  * - Streaming and non-streaming completion
- * - Full metadata tracking (tokens, finish reason, model)
+ * - Full metadata tracking (tokens, finish reason, model, and the route prefix
+ *   as gen_ai_system)
  * - Configurable parameters (temperature, max_tokens, etc.)
  * - Automatic message format conversion
  * - API key authentication support
@@ -167,7 +190,7 @@ export class LiteLLMAdapter implements Agent {
   constructor(config: LiteLLMConfig = {}) {
     this.config = {
       baseUrl: config.baseUrl || 'http://localhost:4000',
-      model: config.model || 'gpt-3.5-turbo',
+      model: config.model || 'gpt-6-luna',
       apiKey: config.apiKey,
       temperature: config.temperature ?? 0.7,
       maxTokens: config.maxTokens ?? 1024,
@@ -239,6 +262,7 @@ export class LiteLLMAdapter implements Agent {
       content: choice.message.content,
       metadata: {
         model: response.model,
+        [METADATA_KEY_GEN_AI_SYSTEM]: providerPrefix(this.config.model),
         usage: {
           prompt_tokens: response.usage.prompt_tokens,
           completion_tokens: response.usage.completion_tokens,
@@ -305,6 +329,7 @@ export class LiteLLMAdapter implements Agent {
       content: choice.message.content,
       metadata: {
         model: response.model,
+        [METADATA_KEY_GEN_AI_SYSTEM]: providerPrefix(this.config.model),
         usage: {
           prompt_tokens: response.usage.prompt_tokens,
           completion_tokens: response.usage.completion_tokens,
@@ -494,6 +519,7 @@ export class LiteLLMAdapter implements Agent {
                   metadata: {
                     chunk: true,
                     model: this.config.model,
+                    [METADATA_KEY_GEN_AI_SYSTEM]: providerPrefix(this.config.model),
                   },
                 });
               }

@@ -195,7 +195,7 @@ describe('OpenAI Adapter: Integration Tests', () => {
   it.skipIf(!getOpenAIApiKey())('should work with real API', async () => {
     const adapter = new OpenAIAdapter({
       apiKey: getOpenAIApiKey(),
-      model: 'gpt-3.5-turbo',
+      model: 'gpt-6-luna',
       maxTokens: 50,
     });
 
@@ -211,7 +211,7 @@ describe('OpenAI Adapter: Integration Tests', () => {
   it.skipIf(!getOpenAIApiKey())('should stream with real API', async () => {
     const adapter = new OpenAIAdapter({
       apiKey: getOpenAIApiKey(),
-      model: 'gpt-3.5-turbo',
+      model: 'gpt-6-luna',
       maxTokens: 50,
     });
 
@@ -231,7 +231,7 @@ describe('OpenAI Adapter: Integration Tests', () => {
   it.skipIf(!getOpenAIApiKey())('should handle system message with real API', async () => {
     const adapter = new OpenAIAdapter({
       apiKey: getOpenAIApiKey(),
-      model: 'gpt-3.5-turbo',
+      model: 'gpt-6-luna',
       maxTokens: 50,
     });
 

@@ -7,6 +7,7 @@
  * Classes:
  *   ModelPricing: Pricing data for LLM models (Claude list prices of 2026-11-30)
  *   normalizeModelId: Reduce Bedrock/Vertex/dated model IDs to a pricing key
+ *   FREE_SYSTEMS, FREE_MODEL_PREFIXES, isFree: Local systems priced at $0 (Ollama)
  *   Cost: Single cost record interface
  *   CostTracker: Track costs per session, agent, and globally
  *   Storage: Abstract interface for cost storage backends
@@ -30,7 +31,16 @@
  *   console.log(`Session cost: $${cost.toFixed(2)}`);
  */
 
-export { ModelPricing, ModelRates, UsageCost, costOfUsage, normalizeModelId } from './models';
+export {
+  FREE_MODEL_PREFIXES,
+  FREE_SYSTEMS,
+  ModelPricing,
+  ModelRates,
+  UsageCost,
+  costOfUsage,
+  isFree,
+  normalizeModelId,
+} from './models';
 export { Cost, costToDict, Storage, MemoryStorage, InMemoryStorage, CostTracker } from './tracker';
 export {
   BudgetConfig,

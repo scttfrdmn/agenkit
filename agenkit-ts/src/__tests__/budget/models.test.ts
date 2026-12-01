@@ -5,7 +5,15 @@
  */
 
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { ModelPricing, ModelRates, costOfUsage, normalizeModelId } from '../../budget/models';
+import {
+  FREE_MODEL_PREFIXES,
+  FREE_SYSTEMS,
+  ModelPricing,
+  ModelRates,
+  costOfUsage,
+  isFree,
+  normalizeModelId,
+} from '../../budget/models';
 import { CostTracker, costToDict } from '../../budget/tracker';
 import { Usage } from '../../llm/usage';
 
@@ -182,11 +190,71 @@ describe('ModelPricing', () => {
     expect(p.getModelPricing('no-such-model')).toBeUndefined();
   });
 
+  it.each([
+    // [model ID, input, output, cache read]
+    ['gpt-6-luna', 0.1, 0.5, 0.01],
+    ['gpt-6-luna-2026-09-30', 0.1, 0.5, 0.01], // dated served ID
+    ['gemini-3.6-flash', 1.5, 7.5, 0.15], // Google's 2027-01-01 rates
+  ])('prices the current OpenAI and Gemini default %s (#1149)', (id, input, output, cacheRead) => {
+    expect(new ModelPricing().getModelPricing(id)).toMatchObject({ input, output, cacheRead });
+  });
+
   it('corrects the pre-#1131 Claude rows', () => {
     const p = new ModelPricing();
     expect(p.getModelPricing('claude-opus-4-5')).toMatchObject({ input: 5.0, output: 25.0 });
     expect(p.getModelPricing('claude-haiku-4-5')).toMatchObject({ input: 1.0, output: 5.0 });
     expect(p.listModels()).not.toContain('default');
+  });
+});
+
+describe('isFree (#1148)', () => {
+  it("lists Ollama and LiteLLM's ollama_chat route as the free systems", () => {
+    expect([...FREE_SYSTEMS]).toEqual(['ollama', 'ollama_chat']);
+    expect(FREE_MODEL_PREFIXES).toEqual(['ollama/', 'ollama_chat/']);
+  });
+
+  it.each<[string, string | undefined, boolean]>([
+    ['llama2', 'ollama', true],
+    ['llama2', 'OLLAMA', true],
+    ['anything', 'Ollama', true],
+    ['ollama/llama2', undefined, true],
+    ['ollama_chat/llama3.3', undefined, true],
+    ['OLLAMA/llama2', 'litellm', true],
+    ['llama2', undefined, false],
+    ['llama3.3', 'ollama_chat', true],
+    ['llama3.3', 'OLLAMA_CHAT', true],
+    ['llama2', 'vllm', false],
+    ['gpt-6-luna', 'openai', false],
+    ['openrouter/ollama/llama2', undefined, false],
+    ['ollama-llama2', undefined, false],
+  ])('isFree(%s, %s) is %s', (model, system, want) => {
+    expect(isFree(model, system)).toBe(want);
+  });
+
+  it('explicitRates holds only rates the user set (#1148 precedence)', () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    const p = new ModelPricing();
+    expect(p.explicitRates('claude-sonnet-5')).toBeUndefined(); // built-in only
+    expect(p.explicitRates('llama3')).toBeUndefined();
+    expect(p.explicitRates('default')).toBeUndefined();
+
+    p.setRates('llama3', { input: 0.5, output: 1.5 });
+    p.setRates('claude-sonnet-5', { input: 2.2, output: 11.0 });
+    expect(p.explicitRates('llama3')).toMatchObject({ input: 0.5, output: 1.5, cacheRead: 0.05 });
+    expect(p.explicitRates('us.anthropic.claude-sonnet-5')?.input).toBe(2.2); // normalized
+    expect(new ModelPricing().explicitRates('llama3')).toBeUndefined(); // per instance
+
+    ModelPricing.updatePricing('models-test-hosted-llama', 1.0, 2.0); // class-wide
+    expect(new ModelPricing().explicitRates('models-test-hosted-llama')).toMatchObject({
+      input: 1.0,
+      output: 2.0,
+    });
+  });
+
+  it('free systems are not priced models', () => {
+    const p = new ModelPricing();
+    expect(p.rates('llama2')).toBeUndefined();
+    expect(p.maxRates()).toEqual({ input: 15.0, output: 75.0, cacheRead: 1.5, cacheWrite: 18.75 });
   });
 });
 

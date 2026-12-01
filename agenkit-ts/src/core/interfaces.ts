@@ -44,6 +44,14 @@ export interface Message {
 }
 
 /**
+ * `Message.metadata` key naming the GenAI system that produced a response
+ * (for example `'ollama'`). The same string as Python's
+ * `METADATA_KEY_GEN_AI_SYSTEM` and Go's `agenkit.MetadataKeyGenAISystem`.
+ * `BudgetLimiter` reads it to price local systems at $0 (#1148).
+ */
+export const METADATA_KEY_GEN_AI_SYSTEM = 'gen_ai_system';
+
+/**
  * Result from tool execution.
  *
  * Contains the output from a tool call along with metadata about the execution.

@@ -47,7 +47,7 @@
  */
 
 import OpenAI from 'openai';
-import { Agent, Message, createMessage } from '../core/interfaces.js';
+import { Agent, METADATA_KEY_GEN_AI_SYSTEM, Message, createMessage } from '../core/interfaces.js';
 
 /**
  * OpenAI-Compatible adapter configuration.
@@ -69,8 +69,9 @@ export interface OpenAICompatibleConfig {
   model: string;
 
   /**
-   * Optional provider name for metadata and debugging.
-   * Examples: "vllm", "llamacpp", "sglang", "tensorrt"
+   * Optional provider name for metadata and debugging, also reported as
+   * `gen_ai_system` (as in Python). Examples: "vllm", "llamacpp", "sglang",
+   * "tensorrt", "ollama". `BudgetLimiter` prices "ollama" responses at $0.
    */
   provider?: string;
 
@@ -216,7 +217,7 @@ export class OpenAICompatibleAgent implements Agent {
    *   - model: Model identifier used
    *   - usage: Token counts (prompt_tokens, completion_tokens, total_tokens)
    *   - finish_reason: Why generation stopped
-   *   - provider: Provider name for debugging
+   *   - provider: Provider name for debugging (also as gen_ai_system)
    *   - baseURL: Service URL for debugging
    *   - id: Response ID from the service
    */
@@ -254,6 +255,7 @@ export class OpenAICompatibleAgent implements Agent {
       finish_reason: choice.finish_reason,
       id: response.id,
       provider: this.provider,
+      [METADATA_KEY_GEN_AI_SYSTEM]: this.provider,
       baseURL: this.baseURL,
     });
   }
@@ -301,6 +303,7 @@ export class OpenAICompatibleAgent implements Agent {
           model: this.model,
           streaming: true,
           provider: this.provider,
+          [METADATA_KEY_GEN_AI_SYSTEM]: this.provider,
         });
       }
     }

@@ -18,12 +18,15 @@
  *   const response = await limiter.process(message);
  */
 
-import { Agent, Message } from '../core/interfaces';
+import { Agent, Message, METADATA_KEY_GEN_AI_SYSTEM } from '../core/interfaces';
 import { usageFromMessage } from '../llm/usage';
+import { ModelRates, isFree } from './models';
 import { CostTracker } from './tracker';
 
 /**
- * How {@link BudgetLimiter} prices a response from a model with no known price:
+ * How {@link BudgetLimiter} prices a response from a model with no known price
+ * (a free system's response, such as Ollama's, costs $0 unless you set rates
+ * for its model, and never reaches this policy; see `isFree`):
  * - 'error': record the usage at the highest known rates
  *   (`ModelPricing.maxRates()`), then throw {@link UnknownModelError}.
  *   Default when onBudgetExceeded is 'error'.
@@ -34,6 +37,9 @@ import { CostTracker } from './tracker';
 export type UnknownModelPolicy = 'error' | 'default_price' | 'max_known_price';
 
 const UNKNOWN_MODEL_POLICIES: readonly string[] = ['error', 'default_price', 'max_known_price'];
+
+/** Rates for a free system's response: tokens are recorded, cost is $0. */
+const FREE_RATES: ModelRates = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 
 /**
  * Configuration for budget enforcement.
@@ -143,6 +149,18 @@ export class BudgetWarning {
  * `response.metadata.model` including prompt-cache reads and writes. A
  * response without usage metadata records nothing.
  *
+ * Rates are chosen in this order (#1148):
+ * 1. rates you set for the model (`tracker.pricing.setRates()` or
+ *    `ModelPricing.updatePricing()`; see `ModelPricing.explicitRates`);
+ * 2. $0 for a free system: `gen_ai_system` metadata `ollama`, or a LiteLLM
+ *    `ollama/` or `ollama_chat/` model ID (see `isFree`). Its tokens are still
+ *    recorded and it never throws {@link UnknownModelError};
+ * 3. the built-in price table;
+ * 4. the unknownModelPolicy.
+ *
+ * So a paid, hosted Ollama-compatible endpoint is charged once you price its
+ * model.
+ *
  * **Behaviour change (#1131):** the limiter used to record nothing, so a
  * caller had to call `tracker.recordCost()` by hand for budgets to move. It now
  * records every response itself. If you also record those responses by hand,
@@ -229,8 +247,9 @@ export class BudgetLimiter implements Agent {
   /**
    * Record the cost of a response's token usage.
    *
-   * The model ID is `response.metadata.model`, else "unknown". A model with no
-   * known price is handled by the unknownModelPolicy.
+   * The model ID is `response.metadata.model`, else "unknown". Rates you set
+   * win, then a free system costs $0, then the built-in table; any other model
+   * is handled by the unknownModelPolicy (see the class description).
    *
    * @throws UnknownModelError after recording, when the policy is 'error' and
    *   the model has no known price
@@ -256,7 +275,9 @@ export class BudgetLimiter implements Agent {
 
     const pricing = this.tracker.pricing;
     const policy = this.unknownModelPolicy;
-    let rates = pricing.rates(model);
+    const system = meta[METADATA_KEY_GEN_AI_SYSTEM];
+    const free = isFree(model, typeof system === 'string' ? system : undefined);
+    let rates = pricing.explicitRates(model) ?? (free ? FREE_RATES : pricing.rates(model));
     const known = rates !== undefined;
     if (!rates) {
       metadata['unknown_model_policy'] = policy;

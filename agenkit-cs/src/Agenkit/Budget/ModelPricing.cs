@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Diagnostics.CodeAnalysis;
 using System.Text.RegularExpressions;
 using Agenkit.Adapters;
@@ -24,6 +25,12 @@ namespace Agenkit.Budget;
 /// <see cref="SetRates"/> with the exact ID you use when the list price is not what you pay.
 /// </para>
 /// <para>
+/// Local inference is free: a response from one of the <see cref="FreeSystems"/>, or with a
+/// model ID starting with one of the <see cref="FreeModelPrefixes"/>, costs $0 and is never
+/// an unknown model (#1148). Rates set with <see cref="SetRates"/> take precedence over this
+/// rule, and it takes precedence over the built-in table.
+/// </para>
+/// <para>
 /// Each instance holds its own table (see <see cref="CostTracker.Pricing"/>), so
 /// <see cref="SetRates"/> affects only that instance. The static <see cref="CalculateCost"/>
 /// and <see cref="KnownModels"/> always use the built-in table.
@@ -35,8 +42,34 @@ public sealed partial class ModelPricing
 
     private static readonly ModelPricing BuiltIn = new();
 
+    /// <summary>
+    /// The response metadata key naming the provider that served it (OpenTelemetry
+    /// <c>gen_ai.system</c>), spelled as in Python's <c>METADATA_KEY_GEN_AI_SYSTEM</c> and
+    /// Go's <c>agenkit.MetadataKeyGenAISystem</c>.
+    /// </summary>
+    public const string GenAiSystemMetadataKey = "gen_ai_system";
+
+    /// <summary>
+    /// Providers whose responses cost nothing (local inference), matched ignoring case
+    /// against a response's <see cref="GenAiSystemMetadataKey"/> metadata.
+    /// </summary>
+    public static FrozenSet<string> FreeSystems { get; } =
+        new[] { "ollama", "ollama_chat" }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Model ID prefixes that LiteLLM routes to a free provider (<c>ollama/llama2</c>),
+    /// matched ignoring case.
+    /// </summary>
+    public static IReadOnlyList<string> FreeModelPrefixes { get; } = ["ollama/", "ollama_chat/"];
+
+    /// <summary>The all-zero rates of a free response.</summary>
+    internal static ModelRates FreeRates { get; } = new();
+
     private readonly Lock _gate = new();
     private readonly Dictionary<string, ModelRates> _rates;
+
+    // The subset of _rates set through SetRates; these win over the free rule.
+    private readonly Dictionary<string, ModelRates> _userRates = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Creates a pricing table holding the built-in rates.</summary>
     public ModelPricing()
@@ -50,6 +83,7 @@ public sealed partial class ModelPricing
         _rates = new Dictionary<string, ModelRates>(StringComparer.OrdinalIgnoreCase)
         {
             // OpenAI
+            ["gpt-6-luna"] = new() { Input = 0.10m, Output = 0.50m, CacheRead = 0.01m },
             ["gpt-4o"] = Rates(5.00m, 15.00m),
             ["gpt-4o-mini"] = Rates(0.15m, 0.60m),
             ["gpt-4-turbo"] = Rates(10.00m, 30.00m),
@@ -82,6 +116,9 @@ public sealed partial class ModelPricing
             ["claude-haiku-4-5"] = Claude(1.00m, 5.00m, 1.25m, 0.10m),
             ["claude-haiku-3"] = Rates(0.25m, 1.25m),
 
+            // Google: the rates from 2027-01-01 (0.75/3.75 until then), so a hard cap never under-counts.
+            ["gemini-3.6-flash"] = new() { Input = 1.50m, Output = 7.50m, CacheRead = 0.15m },
+
             // Generic fallback, used only for unknown models (see UnknownModelPolicy)
             [DefaultKey] = Rates(0.01m, 0.01m),
         };
@@ -98,6 +135,18 @@ public sealed partial class ModelPricing
 
     /// <summary>Returns the model IDs in the built-in table (excluding <c>"default"</c>).</summary>
     public static IReadOnlyList<string> KnownModels => BuiltIn.ListModels();
+
+    /// <summary>
+    /// Returns true when a response costs nothing: its <paramref name="system"/> (the
+    /// <see cref="GenAiSystemMetadataKey"/> metadata) is one of the <see cref="FreeSystems"/>,
+    /// or <paramref name="model"/> starts with one of the <see cref="FreeModelPrefixes"/>.
+    /// Rates set with <see cref="SetRates"/> for the model still take precedence.
+    /// </summary>
+    /// <param name="model">The model ID, or null.</param>
+    /// <param name="system">The provider that served the response, or null.</param>
+    public static bool IsFree(string? model, string? system = null) =>
+        (system is not null && FreeSystems.Contains(system.Trim())) ||
+        (model is not null && FreeModelPrefixes.Any(p => model.TrimStart().StartsWith(p, StringComparison.OrdinalIgnoreCase)));
 
     /// <summary>
     /// Reduces a provider-specific model ID to the base model name used as a pricing key.
@@ -154,14 +203,43 @@ public sealed partial class ModelPricing
         ArgumentNullException.ThrowIfNull(model);
 
         lock (_gate)
-        {
-            if (!IsDefaultKey(model) && _rates.TryGetValue(model, out rates))
-                return true;
+            return Lookup(_rates, model, out rates);
+    }
 
-            var normalized = NormalizeModelId(model);
-            if (!IsDefaultKey(normalized) && _rates.TryGetValue(normalized, out rates))
+    /// <summary>
+    /// Looks up the rates a response from <paramref name="model"/>, served by
+    /// <paramref name="system"/>, is charged at. In order of precedence: rates set with
+    /// <see cref="SetRates"/>; $0 for a free response (<see cref="IsFree"/>); the built-in
+    /// table. Returns false for an unknown model.
+    /// </summary>
+    internal bool TryGetResponseRates(string model, string? system, [NotNullWhen(true)] out ModelRates? rates)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+
+        lock (_gate)
+        {
+            if (Lookup(_userRates, model, out rates))
                 return true;
         }
+
+        if (IsFree(model, system))
+        {
+            rates = FreeRates;
+            return true;
+        }
+
+        return TryGetRates(model, out rates);
+    }
+
+    // Matches exactly, then after NormalizeModelId; "default" is never a model. Hold _gate.
+    private static bool Lookup(Dictionary<string, ModelRates> table, string model, [NotNullWhen(true)] out ModelRates? rates)
+    {
+        if (!IsDefaultKey(model) && table.TryGetValue(model, out rates))
+            return true;
+
+        var normalized = NormalizeModelId(model);
+        if (!IsDefaultKey(normalized) && table.TryGetValue(normalized, out rates))
+            return true;
 
         rates = null;
         return false;
@@ -228,16 +306,26 @@ public sealed partial class ModelPricing
         ArgumentNullException.ThrowIfNull(rates);
 
         lock (_gate)
+        {
             _rates[model] = rates;
+            _userRates[model] = rates;
+        }
     }
 
     /// <summary>
-    /// Prices one request's usage of <paramref name="model"/>. Unknown models use
-    /// <see cref="DefaultRates"/>; <see cref="BudgetLimiter"/> applies its
+    /// Prices one request's usage of <paramref name="model"/>. A free model (see
+    /// <see cref="IsFree"/>) costs $0 unless <see cref="SetRates"/> priced it, and an unknown
+    /// model uses <see cref="DefaultRates"/>; <see cref="BudgetLimiter"/> applies its
     /// <see cref="UnknownModelPolicy"/> instead.
     /// </summary>
-    public UsageCost CostOf(string model, TokenUsage usage) =>
-        (TryGetRates(model, out var rates) ? rates : DefaultRates).CostOf(usage);
+    public UsageCost CostOf(string model, TokenUsage usage) => RatesOrDefault(model).CostOf(usage);
+
+    /// <summary>
+    /// Returns the rates <see cref="TryGetResponseRates"/> finds for <paramref name="model"/>,
+    /// else <see cref="DefaultRates"/>.
+    /// </summary>
+    internal ModelRates RatesOrDefault(string model) =>
+        TryGetResponseRates(model, system: null, out var rates) ? rates : DefaultRates;
 
     /// <summary>Returns the model IDs this instance prices (excluding <c>"default"</c>).</summary>
     public IReadOnlyList<string> ListModels()

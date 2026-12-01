@@ -25,7 +25,7 @@ public static class McpConstants
     /// </para>
     /// </summary>
     public const string ProtocolVersion = "2025-11-25";
-    internal const string ClientVersion = "0.92.6";
+    internal const string ClientVersion = "0.92.7";
 }
 
 // Wire types

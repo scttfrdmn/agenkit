@@ -7,6 +7,125 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.92.7] - 2026-12-01
+
+This release fixes a regression from the v0.92.4–v0.92.6 budget work: a
+hard-capped budget limiter rejected every call to a local model. It also
+moves the adapter defaults off retired models in all nine languages and
+closes two enforcement bypasses (streaming and `process_with`). A Go HTTP
+server panic is fixed, and live provider tests no longer run with your
+keys unless you opt in.
+
+### Fixed
+
+- **Local models were rejected under a hard cap** (#1148). The v0.92.4–
+  v0.92.6 budget fixes made unknown models fail closed, and no price table
+  contained a local model. So a hard-capped limiter wrapping an Ollama
+  agent (default `llama2`, `llama3.3` in C++) raised `UnknownModelError` on
+  every call, after recording a charge for a call that cost nothing.
+  - **The rule:** in all nine languages, a response whose `gen_ai_system`
+    is `ollama` or `ollama_chat`, or whose model has LiteLLM's `ollama/` or
+    `ollama_chat/` prefix, now records its tokens at $0 and never raises.
+  - **Adapters:** Ollama adapters stamp `gen_ai_system`. LiteLLM adapters
+    stamp their route prefix, so the result doesn't depend on the proxy
+    echoing it back.
+  - **Precedence:** rates you set explicitly, then free systems, then the
+    built-in table, then the unknown-model policy. So a paid, hosted
+    Ollama-compatible endpoint is still charged once you price its model.
+- **Adapter defaults pointed at retired or unpriced models** (#1149).
+  - **New defaults in every language:**
+    - Anthropic: `claude-sonnet-5-5`
+    - Bedrock: `us.anthropic.claude-sonnet-5-5`
+    - Gemini: `gemini-3.6-flash` (the whole Gemini 2.0 family is shut down)
+    - LiteLLM: `gpt-4o` (`gpt-3.5-turbo` was shut down 2026-10-23)
+  - **Old defaults that were unpriced, so a hard cap rejected every call
+    that used them:**
+    - C# `claude-3-5-sonnet-20241022`
+    - Bedrock defaults in C++ and Zig
+  - **Old defaults for models that have been shut down:**
+    - Zig `gemini-pro`
+    - `gpt-4-turbo` in TS and Zig
+    - LiteLLM `gpt-3.5-turbo`
+  - **OpenAI stays on `gpt-4o`** for now. It shuts down 2027-01-14, and
+    v0.92.8 moves to `gpt-6-luna` once the adapters are safe for reasoning
+    models (#1190).
+  - **New price rows:**
+    - `gpt-6-luna`: $0.10 input / $0.50 output / $0.01 cache read per
+      million tokens.
+    - `gemini-3.6-flash`: $1.50 / $7.50 / $0.15. That is Google's rate from
+      2027-01-01; through 2026-12-31 it charges $0.75 / $3.75. The higher
+      rate is used so a hard cap never under-counts.
+- **The budget limiter didn't enforce streaming or `process_with` in Python
+  and Go** (#1150).
+  - **Python:** `BudgetLimiter` now checks the budget before a stream's
+    first chunk, and records usage once when the stream ends, including on
+    error or early close. `process_with` is enforced like `process`. A
+    re-entry guard prevents double counting when `process` delegates to
+    `process_with`.
+  - **Go:** the wrapped agent enforces `ProcessWith` and `Stream`. It has
+    exactly the inner agent's capabilities, so wrapping a plain agent
+    doesn't make it a `StreamingAgent`.
+  - **Known gap:** adapters don't yet attach usage to stream chunks (#1191),
+    so streams are checked against the cap but record $0. The other seven
+    languages are tracked in #1155.
+- **Go: a malformed or partial message panicked the decoder** (#1175).
+  - **Where it hit:**
+    - the HTTP and WebSocket handlers, where the client saw a dropped
+      connection
+    - the local unix/TCP server, where one bad request killed the process
+    - `RemoteAgent`, where a reply without `timestamp` crashed the caller
+    - checkpoint, evaluation and memory record decoding
+  - **The fix:** a shared `codec.MessageDataFromMap` decodes the message.
+    `role` and `content` are required; `metadata` and `timestamp` are
+    optional. Bad input now returns `INVALID_MESSAGE` (400 over HTTP) or an
+    error.
+- **C++ `TimeoutMiddleware` didn't abandon a timed-out call** (#760). The
+  call now returns at the deadline. Agents that block inside `process()`
+  are timed out too; before, they never were. The shared fixture's timing
+  bounds are enforced again.
+- **A/B t-test with zero variance** (#835): p is now 0.0 when the means
+  differ and 1.0 when they're equal. Before, perfect separation read as
+  "inconclusive". An arm with fewer than 2 samples gives 1.0. Fixed in
+  C++, Go, Rust, Zig and Python; TS was already correct.
+- **Unmeasured quality metrics** (#827).
+  - **The bug:** `AccuracyMetric` scored a missing `expected` as 1.0 (0.0
+    in Zig), so an unwired benchmark reported a perfect run.
+  - **Now:**
+    - `measure()` returns NaN for an unmeasured case.
+    - Aggregates drop those cases and report an `unmeasured` count.
+    - Evaluators report `unmeasured_tests` and leave those cases out of
+      `success_rate`. Python, Go, TS, Rust, C++ and Zig.
+  - **For callers:** Rust's `EvaluationResult` has a new field (with
+    `#[serde(default)]`). Code that reads `measure()` directly should
+    handle NaN.
+- **The docker-compose Go service had no sources** (#861). It now builds
+  and runs a minimal HTTP service with health and metrics endpoints.
+- **Live provider tests ran with real API keys** (#1189).
+  - **The cause:** importing `litellm` loads the checkout's `.env`, and the
+    Bedrock tests' credential check was always true. So a plain `make test`
+    could make paid API calls.
+  - **Now:** live tests run only with `AGENKIT_LIVE_TESTS=1`, and provider
+    keys are blanked otherwise.
+
+### Deprecated
+
+- **Rust:** retired model-ID constants in the `anthropic`, `bedrock`,
+  `litellm`, `openai` (`GPT_4_TURBO`, `GPT_3_5_TURBO`) and `gemini`
+  modules. Current equivalents are added (`CLAUDE_SONNET_5_5`, `GPT_6_LUNA`,
+  `GEMINI_3_6_FLASH`, …).
+- **C++:** retired constants in `ClaudeModels`, `BedrockModels`,
+  `LiteLLMModels`, `OpenAIModels` and `GeminiModels` are marked
+  `[[deprecated]]`. Current equivalents are added.
+
+### Changed
+
+- **Docs and examples** use current model IDs (#1151): about 280 lines
+  across 211 files, with prices recomputed. The checked-in generated API
+  references (C++ Doxygen, TS typedoc) are still stale; see #1199.
+- **CI** caches Maven and sbt dependencies. Uncached runs were failing on
+  Maven Central HTTP 429s (#1165).
+- **Go Dockerfiles** pin `golang:1.26.11-alpine`.
+
 ## [v0.92.6] - 2026-11-30
 
 Budget enforcement now works in all nine languages (#1131), and a Go/Python

@@ -1819,9 +1819,12 @@ High-level only — issue lists live on the milestones.
 **v0.92.7 — Budget regressions and retired defaults (patch)**
 - Local models (Ollama, LiteLLM `ollama/…`) price at $0 instead of raising
   `UnknownModelError` under a hard cap — a regression from v0.92.4–v0.92.6
-- Adapters default to `claude-sonnet-5-5` (Bedrock `us.anthropic.claude-sonnet-5-5`) in
-  all nine languages; retired OpenAI/Gemini defaults and model constants replaced
-- Python `BudgetLimiter` enforces `stream()`/`process_with`; Go gains `ProcessWith`
+- Adapters default to `claude-sonnet-5-5` (Bedrock `us.anthropic.claude-sonnet-5-5`) and
+  `gemini-3.6-flash` in all nine languages; OpenAI and LiteLLM stay on `gpt-4o` until
+  v0.92.8; retired model constants deprecated
+- Python `BudgetLimiter` enforces `stream()`/`process_with`; Go gains `ProcessWith`/`Stream`
+- Go message decoding no longer panics on malformed input (#1175); live provider tests
+  are opt-in (#1189)
 - Retired model IDs removed from docs and examples; small reliability fixes
   (#827, #835, #760, #861)
 
@@ -1832,6 +1835,8 @@ High-level only — issue lists live on the milestones.
   usage, Zig adapter usage/metadata, Rust session IDs
 - Automated publishing to npm, crates.io, NuGet and Maven Central (Apache-2.0 metadata
   everywhere); Zig and C++ source tarballs attached to releases
+- OpenAI adapters safe for reasoning models, then the OpenAI default moves to
+  `gpt-6-luna` before `gpt-4o` shuts down on 2027-01-14 (#1190)
 - CI hygiene: scheduled parity-report refresh replaces the 90-day timer (#1112),
   seeded chaos/optimizer RNGs (#1113); Zig 0.17 migration
 
@@ -1883,6 +1888,6 @@ See [.github/STRATEGIC_2026_ROADMAP.md](.github/STRATEGIC_2026_ROADMAP.md) for d
 - 🐛 Issues: [GitHub Issues](https://github.com/scttfrdmn/agenkit/issues)
 - 🐦 Twitter/X: [@agenkit]
 
-Last updated: 2026-11-30, tracking v0.92.6 (see `VERSION` and `CHANGELOG.md` for
+Last updated: 2026-12-01, tracking v0.92.7 (see `VERSION` and `CHANGELOG.md` for
 the current release — this line will drift again if hand-maintained, so treat
 those two files as authoritative and this one as historical narrative only).

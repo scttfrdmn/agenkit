@@ -1,6 +1,6 @@
 {
   "name": "@agenkit/core",
-  "version": "0.92.4",
+  "version": "0.92.5",
   "description": "Minimal, composable interfaces for AI agents - TypeScript implementation",
   "keywords": [
     "ai",

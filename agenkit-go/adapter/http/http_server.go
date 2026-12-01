@@ -409,11 +409,10 @@ func (h *HTTPAgent) handleProcess(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	msgData := codec.MessageData{
-		Role:      messageData["role"].(string),
-		Content:   messageData["content"].(string),
-		Metadata:  messageData["metadata"].(map[string]interface{}),
-		Timestamp: messageData["timestamp"].(string),
+	msgData, err := codec.MessageDataFromMap(messageData)
+	if err != nil {
+		h.sendError(w, envelope.ID, "INVALID_MESSAGE", sanitizeErrorMessage("INVALID_MESSAGE", err), nil)
+		return
 	}
 
 	inputMessage, err := codec.DecodeMessage(msgData)
@@ -485,11 +484,10 @@ func (h *HTTPAgent) handleStream(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	msgData := codec.MessageData{
-		Role:      messageData["role"].(string),
-		Content:   messageData["content"].(string),
-		Metadata:  messageData["metadata"].(map[string]interface{}),
-		Timestamp: messageData["timestamp"].(string),
+	msgData, err := codec.MessageDataFromMap(messageData)
+	if err != nil {
+		h.sendError(w, envelope.ID, "INVALID_MESSAGE", sanitizeErrorMessage("INVALID_MESSAGE", err), nil)
+		return
 	}
 
 	inputMessage, err := codec.DecodeMessage(msgData)
@@ -680,11 +678,10 @@ func (h *HTTPAgent) handleWebSocketProcess(conn *websocket.Conn, envelope codec.
 		return
 	}
 
-	msgData := codec.MessageData{
-		Role:      messageData["role"].(string),
-		Content:   messageData["content"].(string),
-		Metadata:  messageData["metadata"].(map[string]interface{}),
-		Timestamp: messageData["timestamp"].(string),
+	msgData, err := codec.MessageDataFromMap(messageData)
+	if err != nil {
+		h.sendWebSocketError(conn, envelope.ID, "INVALID_MESSAGE", err.Error(), nil)
+		return
 	}
 
 	inputMessage, err := codec.DecodeMessage(msgData)
@@ -734,11 +731,10 @@ func (h *HTTPAgent) handleWebSocketStream(conn *websocket.Conn, envelope codec.E
 		return
 	}
 
-	msgData := codec.MessageData{
-		Role:      messageData["role"].(string),
-		Content:   messageData["content"].(string),
-		Metadata:  messageData["metadata"].(map[string]interface{}),
-		Timestamp: messageData["timestamp"].(string),
+	msgData, err := codec.MessageDataFromMap(messageData)
+	if err != nil {
+		h.sendWebSocketError(conn, envelope.ID, "INVALID_MESSAGE", err.Error(), nil)
+		return
 	}
 
 	inputMessage, err := codec.DecodeMessage(msgData)

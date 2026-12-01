@@ -314,11 +314,9 @@ func (l *LocalAgent) processRequest(ctx context.Context, requestBytes []byte) ([
 			return nil, errors.NewInvalidMessageError("invalid message format", nil)
 		}
 
-		msgData := codec.MessageData{
-			Role:      messageData["role"].(string),
-			Content:   messageData["content"].(string),
-			Metadata:  messageData["metadata"].(map[string]interface{}),
-			Timestamp: messageData["timestamp"].(string),
+		msgData, err := codec.MessageDataFromMap(messageData)
+		if err != nil {
+			return nil, errors.NewInvalidMessageError(err.Error(), nil)
 		}
 
 		inputMessage, err := codec.DecodeMessage(msgData)
@@ -366,11 +364,10 @@ func (l *LocalAgent) handleStreamRequest(ctx context.Context, conn net.Conn, req
 		return
 	}
 
-	msgData := codec.MessageData{
-		Role:      messageData["role"].(string),
-		Content:   messageData["content"].(string),
-		Metadata:  messageData["metadata"].(map[string]interface{}),
-		Timestamp: messageData["timestamp"].(string),
+	msgData, err := codec.MessageDataFromMap(messageData)
+	if err != nil {
+		l.sendError(conn, request.ID, "INVALID_MESSAGE", err.Error(), nil)
+		return
 	}
 
 	inputMessage, err := codec.DecodeMessage(msgData)

@@ -172,22 +172,12 @@ func (r *RemoteAgent) Process(ctx context.Context, message *agenkit.Message) (*a
 		return nil, errors.NewInvalidMessageError("invalid message format in response", nil)
 	}
 
-	// Convert map to MessageData
-	msgData := codec.MessageData{
-		Role:      messageData["role"].(string),
-		Content:   messageData["content"].(string),
-		Timestamp: messageData["timestamp"].(string),
-	}
-
-	// Handle metadata - can be map[string]interface{} or map[string]string
-	if metadata, ok := messageData["metadata"].(map[string]interface{}); ok {
-		msgData.Metadata = metadata
-	} else if metadata, ok := messageData["metadata"].(map[string]string); ok {
-		// Convert map[string]string to map[string]interface{}
-		msgData.Metadata = make(map[string]interface{})
-		for k, v := range metadata {
-			msgData.Metadata[k] = v
-		}
+	// Metadata may be map[string]interface{} (JSON) or map[string]string
+	// (gRPC fast path); MessageDataFromMap accepts both.
+	msgData, err := codec.MessageDataFromMap(messageData)
+	if err != nil {
+		return nil, errors.NewInvalidMessageError(
+			fmt.Sprintf("malformed message in response: %v", err), nil)
 	}
 
 	return codec.DecodeMessage(msgData)
@@ -316,22 +306,14 @@ func (r *RemoteAgent) handleStreamResponse(
 			return fmt.Errorf("invalid message format")
 		}
 
-		// Convert map to MessageData
-		msgData := codec.MessageData{
-			Role:      messageData["role"].(string),
-			Content:   messageData["content"].(string),
-			Timestamp: messageData["timestamp"].(string),
-		}
-
-		// Handle metadata - can be map[string]interface{} or map[string]string
-		if metadata, ok := messageData["metadata"].(map[string]interface{}); ok {
-			msgData.Metadata = metadata
-		} else if metadata, ok := messageData["metadata"].(map[string]string); ok {
-			// Convert map[string]string to map[string]interface{}
-			msgData.Metadata = make(map[string]interface{})
-			for k, v := range metadata {
-				msgData.Metadata[k] = v
-			}
+		// Metadata may be map[string]interface{} (JSON) or map[string]string
+		// (gRPC fast path); MessageDataFromMap accepts both.
+		msgData, err := codec.MessageDataFromMap(messageData)
+		if err != nil {
+			invalidErr := errors.NewInvalidMessageError(
+				fmt.Sprintf("malformed message in stream chunk: %v", err), nil)
+			errorChan <- invalidErr
+			return invalidErr
 		}
 
 		chunk, err := codec.DecodeMessage(msgData)

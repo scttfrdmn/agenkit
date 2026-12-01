@@ -17,6 +17,7 @@ package checkpointing
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"time"
 
 	"github.com/scttfrdmn/agenkit/agenkit-go/agenkit"
@@ -82,11 +83,31 @@ func FromJSON(jsonStr string) (*Checkpoint, error) {
 		return nil, err
 	}
 
+	// A corrupt or truncated record must return an error, not panic the
+	// process that loads it (#1175).
+	checkpointID, err := requiredString(data, "checkpoint_id")
+	if err != nil {
+		return nil, err
+	}
+	sessionID, err := requiredString(data, "session_id")
+	if err != nil {
+		return nil, err
+	}
+	agentName, err := requiredString(data, "agent_name")
+	if err != nil {
+		return nil, err
+	}
+	// encoding/json decodes every JSON number into float64.
+	stepNumber, ok := data["step_number"].(float64)
+	if !ok {
+		return nil, fmt.Errorf("invalid checkpoint: field %q must be a number", "step_number")
+	}
+
 	checkpoint := &Checkpoint{
-		CheckpointID: data["checkpoint_id"].(string),
-		SessionID:    data["session_id"].(string),
-		AgentName:    data["agent_name"].(string),
-		StepNumber:   int(data["step_number"].(float64)),
+		CheckpointID: checkpointID,
+		SessionID:    sessionID,
+		AgentName:    agentName,
+		StepNumber:   int(stepNumber),
 		State:        make(map[string]interface{}),
 		Messages:     make([]agenkit.Message, 0),
 		Metadata:     make(map[string]interface{}),
@@ -110,7 +131,10 @@ func FromJSON(jsonStr string) (*Checkpoint, error) {
 		checkpoint.Metadata = metadata
 	}
 
-	// Parse messages
+	// Parse messages. These are agenkit.Message JSON, whose content may be
+	// structured (e.g. a multi-block LLM response), so they are read leniently
+	// here rather than with the string-only wire decoder
+	// codec.MessageDataFromMap, which would refuse such a checkpoint.
 	if messages, ok := data["messages"].([]interface{}); ok {
 		for _, msgData := range messages {
 			if msgMap, ok := msgData.(map[string]interface{}); ok {
@@ -135,6 +159,20 @@ func FromJSON(jsonStr string) (*Checkpoint, error) {
 	}
 
 	return checkpoint, nil
+}
+
+// requiredString returns data[key] if it is a string, or an error naming the
+// checkpoint field if it is absent or another type.
+func requiredString(data map[string]interface{}, key string) (string, error) {
+	v, ok := data[key]
+	if !ok || v == nil {
+		return "", fmt.Errorf("invalid checkpoint: missing required field %q", key)
+	}
+	s, ok := v.(string)
+	if !ok {
+		return "", fmt.Errorf("invalid checkpoint: field %q must be a string", key)
+	}
+	return s, nil
 }
 
 // CheckpointStorage is the interface for checkpoint storage backends.

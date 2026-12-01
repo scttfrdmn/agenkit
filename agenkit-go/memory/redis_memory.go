@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/redis/go-redis/v9"
+	"github.com/scttfrdmn/agenkit/agenkit-go/adapter/codec"
 	"github.com/scttfrdmn/agenkit/agenkit-go/agenkit"
 )
 
@@ -99,19 +100,19 @@ func (r *RedisMemory) deserializeMessage(data string) (agenkit.Message, map[stri
 		return agenkit.Message{}, nil, fmt.Errorf("failed to deserialize message: %w", err)
 	}
 
-	role, _ := parsed["role"].(string)
-	content, _ := parsed["content"].(string)
-	metadata, _ := parsed["metadata"].(map[string]interface{})
-	if metadata == nil {
-		metadata = make(map[string]interface{})
+	// A record missing role or content, or holding a field of the wrong type,
+	// is an error rather than a message with empty fields (#1175).
+	msgData, err := codec.MessageDataFromMap(parsed)
+	if err != nil {
+		return agenkit.Message{}, nil, fmt.Errorf("failed to deserialize message: %w", err)
 	}
 
 	message := agenkit.Message{
-		Role:    role,
-		Content: content,
+		Role:    msgData.Role,
+		Content: msgData.Content,
 	}
 
-	return message, metadata, nil
+	return message, msgData.Metadata, nil
 }
 
 // Store saves a message to Redis with optional metadata.

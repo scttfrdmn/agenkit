@@ -35,7 +35,7 @@ async function main() {
 
   // Create Anthropic adapter
   const adapter = new AnthropicAdapter({
-    model: 'claude-3-5-sonnet-20241022',
+    model: 'claude-sonnet-5-5',
     maxTokens: 1024,
   });
 
@@ -122,12 +122,12 @@ async function main() {
 
   // Example 4: Model comparison
   console.log('-'.repeat(60));
-  console.log('Example 4: Using Claude 3 Haiku (faster, cheaper)');
+  console.log('Example 4: Using Claude Haiku 5.5 (faster, cheaper)');
   console.log('-'.repeat(60));
   console.log();
 
   const haikuAdapter = new AnthropicAdapter({
-    model: 'claude-3-haiku-20240307',
+    model: 'claude-haiku-5-5',
     maxTokens: 200,
   });
 
@@ -140,12 +140,12 @@ async function main() {
   console.log();
 
   const response4 = await haikuAdapter.process(message4);
-  console.log(`Claude Haiku: ${response4.content}`);
+  console.log(`Claude Haiku 5.5: ${response4.content}`);
   console.log();
   console.log(`Model comparison:`);
-  console.log(`  Claude 3.5 Sonnet: Most capable, balanced performance`);
-  console.log(`  Claude 3 Opus: Highest capability, slower`);
-  console.log(`  Claude 3 Haiku: Fastest, most cost-effective`);
+  console.log(`  claude-sonnet-5-5: Balanced capability and cost`);
+  console.log(`  claude-opus-5-5: Highest capability, slower`);
+  console.log(`  claude-haiku-5-5: Fastest, most cost-effective`);
   console.log();
 
   // Example 5: Multi-turn dialogue

@@ -41,8 +41,8 @@ Real LLM provider integrations for production use:
 
 | Adapter | File | Use Case |
 |---------|------|----------|
-| **OpenAI** | [adapters/openai-basic.cpp](adapters/openai-basic.cpp) | GPT-4, GPT-3.5-turbo integration |
-| **Anthropic** | [adapters/anthropic-basic.cpp](adapters/anthropic-basic.cpp) | Claude integration (Claude 3.5 Sonnet, Opus, Haiku) |
+| **OpenAI** | [adapters/openai-basic.cpp](adapters/openai-basic.cpp) | GPT-4o integration |
+| **Anthropic** | [adapters/anthropic-basic.cpp](adapters/anthropic-basic.cpp) | Claude integration (Sonnet 5.5, Opus 5.5, Haiku 5.5) |
 | **Ollama** | [adapters/ollama-basic.cpp](adapters/ollama-basic.cpp) | Local LLM inference (Llama 2, Mistral, etc.) |
 
 ## Other Examples
@@ -186,7 +186,7 @@ auto generator = std::make_shared<OllamaAgent>(OllamaConfig{
 
 // Production: Real LLM (OpenAI - paid, cloud)
 auto generator = std::make_shared<OpenAIAgent>(OpenAIConfig{
-    .model = "gpt-4",
+    .model = "gpt-4o",
     .api_key = std::getenv("OPENAI_API_KEY")
 });
 
@@ -231,11 +231,11 @@ ollama pull llama2
 #### Cloud Providers (Paid)
 Move to cloud providers when ready:
 ```bash
-# OpenAI (GPT-4)
+# OpenAI (GPT-4o)
 export OPENAI_API_KEY="sk-..."
 ./build/examples/openai-basic
 
-# Anthropic (Claude 3.5 Sonnet)
+# Anthropic (Claude Sonnet 5.5)
 export ANTHROPIC_API_KEY="sk-ant-..."
 ./build/examples/anthropic-basic
 ```

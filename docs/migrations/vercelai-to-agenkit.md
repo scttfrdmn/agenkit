@@ -460,7 +460,7 @@ const agent = new OpenAICompatibleAgent({
 **Vercel AI SDK:**
 ```typescript
 import { anthropic } from '@ai-sdk/anthropic';
-const model = anthropic('claude-opus-4-5');
+const model = anthropic('claude-opus-5-5');
 ```
 
 **Agenkit:**
@@ -469,7 +469,7 @@ const model = anthropic('claude-opus-4-5');
 import { OpenAICompatibleAgent } from 'agenkit/llm';
 const agent = new OpenAICompatibleAgent({
   baseURL: 'https://api.anthropic.com/v1',
-  model: 'claude-opus-4-5',
+  model: 'claude-opus-5-5',
   apiKey: process.env.ANTHROPIC_API_KEY!,
 });
 ```

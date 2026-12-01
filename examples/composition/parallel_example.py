@@ -333,9 +333,9 @@ async def example_ab_testing():
     ab_test = ParallelAgent(
         name="ab-test",
         agents=[
-            LLMAgent("gpt-4", "GPT-4", latency=0.5, quality=0.95),
-            LLMAgent("gpt-3.5", "GPT-3.5-Turbo", latency=0.2, quality=0.75),
-            LLMAgent("claude", "Claude-3", latency=0.3, quality=0.90),
+            LLMAgent("claude-opus", "Claude-Opus-5.5", latency=0.5, quality=0.95),
+            LLMAgent("gpt-4o-mini", "GPT-4o-mini", latency=0.2, quality=0.75),
+            LLMAgent("claude-sonnet", "Claude-Sonnet-5.5", latency=0.3, quality=0.90),
             LLMAgent("llama", "Llama-3", latency=0.1, quality=0.70),
         ],
         aggregator=compare_models_aggregator,

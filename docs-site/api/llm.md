@@ -117,7 +117,7 @@ class AnthropicLLM(LLM):
     def __init__(
         self,
         api_key: str | None = None,
-        model: str = "claude-3-5-sonnet-20241022",
+        model: str = "claude-sonnet-5-5",
         **client_kwargs: Any,
     ):
         """
@@ -125,17 +125,16 @@ class AnthropicLLM(LLM):
 
         Args:
             api_key: Anthropic API key (or set ANTHROPIC_API_KEY env var)
-            model: Model identifier (default: claude-3-5-sonnet-20241022)
+            model: Model identifier (default: claude-sonnet-5-5)
             **client_kwargs: Additional arguments for AsyncAnthropic client
         """
 ```
 
 **Supported Models:**
 
-- `claude-3-5-sonnet-20241022` - Latest Claude 3.5 Sonnet
-- `claude-3-opus-20240229` - Claude 3 Opus (most capable)
-- `claude-3-haiku-20240307` - Claude 3 Haiku (fastest)
-- `claude-3-sonnet-20240229` - Claude 3 Sonnet
+- `claude-sonnet-5-5` - Claude Sonnet 5.5 (default; balanced)
+- `claude-opus-5-5` - Claude Opus 5.5 (most capable)
+- `claude-haiku-5-5` - Claude Haiku 5.5 (fastest, cheapest)
 
 **Additional Parameters:**
 
@@ -150,7 +149,7 @@ from agenkit.adapters.llm import AnthropicLLM
 
 llm = AnthropicLLM(
     api_key="sk-ant-...",
-    model="claude-3-5-sonnet-20241022",
+    model="claude-sonnet-5-5",
     timeout=30.0,
 )
 
@@ -194,11 +193,8 @@ class OpenAILLM(LLM):
 
 **Supported Models:**
 
-- `gpt-4o` - GPT-4 Omni (multimodal)
-- `gpt-4o-mini` - Smaller, faster GPT-4 Omni
-- `gpt-4-turbo` - GPT-4 Turbo (128K context)
-- `gpt-4` - GPT-4 (8K context)
-- `gpt-3.5-turbo` - GPT-3.5 Turbo (cost-effective)
+- `gpt-4o` - GPT-4o (default)
+- `gpt-4o-mini` - Smaller, cheaper GPT-4o
 
 **Additional Parameters:**
 
@@ -215,7 +211,7 @@ from agenkit.adapters.llm import OpenAILLM
 
 llm = OpenAILLM(
     api_key="sk-...",
-    model="gpt-4o-mini",
+    model="gpt-4o",
     organization="org-...",
 )
 
@@ -245,7 +241,7 @@ class GeminiLLM(LLM):
     def __init__(
         self,
         api_key: str | None = None,
-        model: str = "gemini-2.0-flash-exp",
+        model: str = "gemini-3.6-flash",
         **client_kwargs: Any,
     ):
         """
@@ -253,17 +249,14 @@ class GeminiLLM(LLM):
 
         Args:
             api_key: Google API key (or set GEMINI_API_KEY env var)
-            model: Model identifier (default: gemini-2.0-flash-exp)
+            model: Model identifier (default: gemini-3.6-flash)
             **client_kwargs: Additional arguments for genai.Client
         """
 ```
 
 **Supported Models:**
 
-- `gemini-2.0-flash-exp` - Gemini 2.0 Flash (experimental)
-- `gemini-1.5-pro` - Gemini 1.5 Pro (2M context)
-- `gemini-1.5-flash` - Gemini 1.5 Flash (fast)
-- `gemini-pro` - Gemini Pro
+- `gemini-3.6-flash` - Gemini 3.6 Flash (default)
 
 **Additional Parameters:**
 
@@ -278,7 +271,7 @@ from agenkit.adapters.llm import GeminiLLM
 
 llm = GeminiLLM(
     api_key="...",
-    model="gemini-2.0-flash-exp",
+    model="gemini-3.6-flash",
 )
 
 response = await llm.complete(
@@ -305,7 +298,7 @@ class BedrockLLM(LLM):
 
     def __init__(
         self,
-        model_id: str = "anthropic.claude-3-5-sonnet-20241022-v2:0",
+        model_id: str = "us.anthropic.claude-sonnet-5-5",
         region_name: str = "us-east-1",
         aws_access_key_id: str | None = None,
         aws_secret_access_key: str | None = None,
@@ -331,9 +324,9 @@ class BedrockLLM(LLM):
 
 **Supported Models:**
 
-- `anthropic.claude-3-5-sonnet-20241022-v2:0` - Claude 3.5 Sonnet
-- `anthropic.claude-3-opus-20240229-v1:0` - Claude 3 Opus
-- `anthropic.claude-3-haiku-20240307-v1:0` - Claude 3 Haiku
+- `us.anthropic.claude-sonnet-5-5` - Claude Sonnet 5.5
+- `us.anthropic.claude-opus-5-5` - Claude Opus 5.5
+- `us.anthropic.claude-haiku-5-5` - Claude Haiku 5.5
 - `meta.llama3-70b-instruct-v1:0` - Llama 3 70B
 - `mistral.mistral-7b-instruct-v0:2` - Mistral 7B
 - `amazon.titan-text-premier-v1:0` - Titan Text
@@ -360,14 +353,14 @@ from agenkit.adapters.llm import BedrockLLM
 
 # Using AWS profile
 llm = BedrockLLM(
-    model_id="anthropic.claude-3-5-sonnet-20241022-v2:0",
+    model_id="us.anthropic.claude-sonnet-5-5",
     profile_name="aws",
     region_name="us-east-1",
 )
 
 # Using explicit credentials
 llm = BedrockLLM(
-    model_id="anthropic.claude-3-haiku-20240307-v1:0",
+    model_id="us.anthropic.claude-haiku-5-5",
     aws_access_key_id="...",
     aws_secret_access_key="...",
     region_name="us-west-2",
@@ -503,10 +496,10 @@ LiteLLM uses prefixed model names:
 
 | Provider | Format | Example |
 |----------|--------|---------|
-| OpenAI | `<model>` | `gpt-4o-mini` |
-| Anthropic | `<model>` | `claude-3-5-sonnet-20241022` |
-| Azure OpenAI | `azure/<deployment>` | `azure/gpt-4` |
-| AWS Bedrock | `bedrock/<model>` | `bedrock/anthropic.claude-v2` |
+| OpenAI | `<model>` | `gpt-4o` |
+| Anthropic | `<model>` | `claude-sonnet-5-5` |
+| Azure OpenAI | `azure/<deployment>` | `azure/gpt-4o` |
+| AWS Bedrock | `bedrock/<model>` | `bedrock/us.anthropic.claude-sonnet-5-5` |
 | Ollama | `ollama/<model>` | `ollama/llama2` |
 | Cohere | `command-<model>` | `command-nightly` |
 | Hugging Face | `huggingface/<model>` | `huggingface/bigcode/starcoder` |
@@ -519,14 +512,14 @@ LiteLLM uses prefixed model names:
 from agenkit.adapters.llm import LiteLLMLLM
 
 # OpenAI
-llm = LiteLLMLLM(model="gpt-4o-mini", api_key="sk-...")
+llm = LiteLLMLLM(model="gpt-4o", api_key="sk-...")
 
 # Anthropic
-llm = LiteLLMLLM(model="claude-3-5-sonnet-20241022", api_key="sk-ant-...")
+llm = LiteLLMLLM(model="claude-sonnet-5-5", api_key="sk-ant-...")
 
 # Azure OpenAI
 llm = LiteLLMLLM(
-    model="azure/gpt-4",
+    model="azure/gpt-4o",
     api_key="...",
     api_base="https://your-resource.openai.azure.com",
     api_version="2024-02-15-preview",

@@ -23,7 +23,7 @@ func main() {
 	}
 
 	// Create Gemini LLM adapter
-	llmAdapter, err := llm.NewGeminiLLM(apiKey, "gemini-2.0-flash-exp")
+	llmAdapter, err := llm.NewGeminiLLM(apiKey, "gemini-3.6-flash")
 	if err != nil {
 		log.Fatalf("Failed to create Gemini LLM: %v", err)
 	}

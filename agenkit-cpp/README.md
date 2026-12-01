@@ -233,7 +233,7 @@ Real-world Reflection pattern with Anthropic's Claude:
 // Configure Claude Sonnet 4
 adapters::ClaudeConfig config;
 config.api_key = std::getenv("ANTHROPIC_API_KEY");
-config.model = adapters::ClaudeModels::SONNET_4;
+config.model = "claude-sonnet-5-5";
 
 // Create agents
 auto agent = std::make_shared<adapters::ClaudeAgent>(config);

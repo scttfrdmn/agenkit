@@ -59,7 +59,7 @@ var memory = new VectorMemory(maxMessages: 500);
 
 ```csharp
 var openai    = new OpenAiAdapter(apiKey, model: "gpt-4o");
-var anthropic = new AnthropicAdapter(apiKey, model: "claude-3-5-sonnet-20241022");
+var anthropic = new AnthropicAdapter(apiKey, model: "claude-sonnet-5-5");
 var mock      = new MockAdapter("deterministic response"); // for tests
 ```
 

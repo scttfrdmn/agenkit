@@ -643,8 +643,8 @@ from agenkit.adapters import OpenAIAgent, AnthropicAgent, OllamaAgent
 from agenkit import Message
 
 # Create agents for different providers
-openai_agent = OpenAIAgent(model="gpt-4", name="openai")
-anthropic_agent = AnthropicAgent(model="claude-3-5-sonnet-20241022", name="anthropic")
+openai_agent = OpenAIAgent(model="gpt-4o", name="openai")
+anthropic_agent = AnthropicAgent(model="claude-sonnet-5-5", name="anthropic")
 ollama_agent = OllamaAgent(model="llama3.3", name="ollama")  # Local fallback
 
 # Fallback chain: expensive → mid-tier → free local

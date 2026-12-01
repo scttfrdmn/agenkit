@@ -381,7 +381,7 @@ _ = event.withSeverity(.info);
 // Add details
 try event.withDetail(allocator, "duration_ms", "150");
 try event.withDetail(allocator, "tokens_used", "500");
-try event.withDetail(allocator, "model", "claude-3");
+try event.withDetail(allocator, "model", "claude-sonnet-5-5");
 
 // Convert to JSON
 const json = try event.toJson(allocator);

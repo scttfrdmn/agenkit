@@ -382,7 +382,7 @@ async def example_predict() -> None:
     print("Example 1: Predict (structured Q&A)")
     print("=" * 60)
 
-    llm = OpenAILLM(model="gpt-4o-mini", api_key="test-key")
+    llm = OpenAILLM(model="gpt-4o", api_key="test-key")
 
     qa_sig = Signature(
         input_fields=["question"],
@@ -402,7 +402,7 @@ async def example_predict() -> None:
     print()
     print("   # Agenkit equivalent:")
     print("   from agenkit.adapters.llm import OpenAILLM")
-    print("   llm = OpenAILLM(model='gpt-4o-mini')")
+    print("   llm = OpenAILLM(model='gpt-4o')")
     print("   response = await llm.complete([Message(role='user', content=prompt)])")
 
     result = await predict.acall(question="What is a language model?")
@@ -417,7 +417,7 @@ async def example_chain_of_thought() -> None:
     print("Example 2: ChainOfThought (reason then answer)")
     print("=" * 60)
 
-    llm = OpenAILLM(model="gpt-4o-mini", api_key="test-key")
+    llm = OpenAILLM(model="gpt-4o", api_key="test-key")
 
     reasoning_sig = Signature(
         input_fields=["question"],
@@ -451,7 +451,7 @@ async def example_react() -> None:
     print("Example 3: ReAct (Reason + Act + Observe loop)")
     print("=" * 60)
 
-    llm = OpenAILLM(model="gpt-4o-mini", api_key="test-key")
+    llm = OpenAILLM(model="gpt-4o", api_key="test-key")
 
     research_tool = DSPyTool(
         name="search",
@@ -494,7 +494,7 @@ async def example_module_composition() -> None:
     print("Example 4: Module Composition (multi-hop Q&A)")
     print("=" * 60)
 
-    llm = OpenAILLM(model="gpt-4o-mini", api_key="test-key")
+    llm = OpenAILLM(model="gpt-4o", api_key="test-key")
 
     class MultiHopQA(Module):
         """

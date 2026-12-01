@@ -254,7 +254,7 @@ pub fn main() !void {
     var llm_impl = try OpenAILLM.init(
         allocator,
         std.process.getEnvVarOwned(allocator, "OPENAI_API_KEY") catch unreachable,
-        "gpt-4-turbo",
+        "gpt-4o",
     );
     defer llm_impl.deinit();
     const llm = llm_impl.asLLM();
@@ -296,7 +296,7 @@ pub fn main() !void {
 var llm_impl = try agenkit.adapters.AnthropicLLM.init(
     allocator,
     std.process.getEnvVarOwned(allocator, "ANTHROPIC_API_KEY") catch unreachable,
-    "claude-3-5-sonnet-20241022",
+    "claude-sonnet-5-5",
 );
 defer llm_impl.deinit();
 
@@ -340,7 +340,7 @@ pub fn main() !void {
     var llm_impl = try OpenAILLM.init(
         allocator,
         std.process.getEnvVarOwned(allocator, "OPENAI_API_KEY") catch unreachable,
-        "gpt-4-turbo",
+        "gpt-4o",
     );
     defer llm_impl.deinit();
     const llm = llm_impl.asLLM();
@@ -442,7 +442,7 @@ pub fn main() !void {
     var llm_impl = try agenkit.adapters.OpenAILLM.init(
         allocator,
         std.process.getEnvVarOwned(allocator, "OPENAI_API_KEY") catch unreachable,
-        "gpt-4-turbo",
+        "gpt-4o",
     );
     defer llm_impl.deinit();
 

@@ -42,7 +42,7 @@ import (
 
 func main() {
     // Create adapter
-    llmAdapter := llm.NewOpenAILLM("sk-...", "gpt-4-turbo")
+    llmAdapter := llm.NewOpenAILLM("sk-...", "gpt-4o")
 
     // Simple completion
     ctx := context.Background()
@@ -63,7 +63,7 @@ func main() {
 
 ```go
 // Create adapter
-llmAdapter := llm.NewAnthropicLLM("sk-ant-...", "claude-3-5-sonnet-20241022")
+llmAdapter := llm.NewAnthropicLLM("sk-ant-...", "claude-sonnet-5-5")
 
 // Use exactly the same way as OpenAI!
 response, err := llmAdapter.Complete(ctx, messages)
@@ -117,9 +117,9 @@ response, err := llmAdapter.Complete(ctx, messages)
 var llmAdapter llm.LLM
 
 if provider == "openai" {
-    llmAdapter = llm.NewOpenAILLM(apiKey, "gpt-4-turbo")
+    llmAdapter = llm.NewOpenAILLM(apiKey, "gpt-4o")
 } else {
-    llmAdapter = llm.NewAnthropicLLM(apiKey, "claude-3-5-sonnet-20241022")
+    llmAdapter = llm.NewAnthropicLLM(apiKey, "claude-sonnet-5-5")
 }
 
 // Rest of code is identical!

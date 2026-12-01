@@ -54,7 +54,7 @@ func NewPremiumLLM(quota int) *PremiumLLM {
 	return &PremiumLLM{quota: quota}
 }
 
-func (a *PremiumLLM) Name() string           { return "gpt-4" }
+func (a *PremiumLLM) Name() string           { return "claude-opus-5-5" }
 func (a *PremiumLLM) Capabilities() []string { return []string{"text_generation", "premium"} }
 func (a *PremiumLLM) Introspect() *agenkit.IntrospectionResult {
 	return &agenkit.IntrospectionResult{
@@ -68,14 +68,14 @@ func (a *PremiumLLM) Process(ctx context.Context, message *agenkit.Message) (*ag
 
 	// Simulate rate limiting
 	if a.requests > a.quota {
-		return nil, fmt.Errorf("rate limit exceeded: GPT-4 quota exhausted")
+		return nil, fmt.Errorf("rate limit exceeded: Claude Opus 5.5 quota exhausted")
 	}
 
 	time.Sleep(300 * time.Millisecond)
 
 	return agenkit.NewMessage("agent", "Premium response: High-quality analysis with detailed reasoning.").
-		WithMetadata("model", "gpt-4").
-		WithMetadata("cost", 0.03).
+		WithMetadata("model", "claude-opus-5-5").
+		WithMetadata("cost", 0.02).
 		WithMetadata("quality", 0.95), nil
 }
 
@@ -88,7 +88,7 @@ func NewStandardLLM(failureRate float64) *StandardLLM {
 	return &StandardLLM{failureRate: failureRate}
 }
 
-func (a *StandardLLM) Name() string           { return "gpt-3.5-turbo" }
+func (a *StandardLLM) Name() string           { return "gpt-4o-mini" }
 func (a *StandardLLM) Capabilities() []string { return []string{"text_generation", "standard"} }
 func (a *StandardLLM) Introspect() *agenkit.IntrospectionResult {
 	return &agenkit.IntrospectionResult{
@@ -106,8 +106,8 @@ func (a *StandardLLM) Process(ctx context.Context, message *agenkit.Message) (*a
 	time.Sleep(150 * time.Millisecond)
 
 	return agenkit.NewMessage("agent", "Standard response: Good quality answer.").
-		WithMetadata("model", "gpt-3.5-turbo").
-		WithMetadata("cost", 0.002).
+		WithMetadata("model", "gpt-4o-mini").
+		WithMetadata("cost", 0.0007).
 		WithMetadata("quality", 0.80), nil
 }
 
@@ -148,7 +148,7 @@ func example1CostOptimization() {
 	)
 
 	fmt.Println("\nProcessing 10 requests with cost optimization...")
-	fmt.Println("Strategy: Try GPT-4 → GPT-3.5 → Llama-3")
+	fmt.Println("Strategy: Try Claude Opus 5.5 → GPT-4o mini → Llama-3")
 
 	ctx := context.Background()
 	var totalCost float64
@@ -182,9 +182,9 @@ func example1CostOptimization() {
 	}
 
 	fmt.Println("\nCOST OPTIMIZATION STRATEGY:")
-	fmt.Println("  - First 5 requests: Use GPT-4 (within quota)")
-	fmt.Println("  - After quota: Fallback to GPT-3.5 (15× cheaper)")
-	fmt.Println("  - If GPT-3.5 fails: Fallback to local Llama (free)")
+	fmt.Println("  - First 5 requests: Use Claude Opus 5.5 (within quota)")
+	fmt.Println("  - After quota: Fallback to GPT-4o mini (~30× cheaper)")
+	fmt.Println("  - If GPT-4o mini fails: Fallback to local Llama (free)")
 	fmt.Println("  - Result: Maintain service with 50-90% cost savings")
 }
 
@@ -426,7 +426,7 @@ func main() {
 
 REAL-WORLD PATTERNS:
 ✓ Multi-region: us-east → us-west → eu-west
-✓ Cost tiers: GPT-4 → GPT-3.5 → local model
+✓ Cost tiers: Claude Opus 5.5 → GPT-4o mini → local model
 ✓ Quality: Premium → standard → basic
 ✓ Auth: Authenticated → public service
 ✓ Circuit breaker: Primary → backup

@@ -36,7 +36,7 @@ async fn example_openai() {
 
     let config = OpenAIConfig {
         api_key,
-        model: "gpt-3.5-turbo".to_string(),
+        model: "gpt-4o".to_string(),
         temperature: 0.7,
         max_tokens: 150,
         ..Default::default()
@@ -73,7 +73,7 @@ async fn example_anthropic() {
 
     let config = AnthropicConfig {
         api_key,
-        model: "claude-3-5-sonnet-20241022".to_string(),
+        model: "claude-sonnet-5-5".to_string(),
         max_tokens: 150,
         ..Default::default()
     };

@@ -90,7 +90,7 @@ specialist = Agent(
     config=AgentConfig(
         name="data_analyst",
         instructions="You are a data analyst. Analyze data thoroughly.",
-        model="anthropic.claude-3-sonnet-20240229-v1:0"
+        model="us.anthropic.claude-sonnet-5-5"
     ),
     client=BedrockClient()
 )
@@ -100,7 +100,7 @@ orchestrator = Agent(
     config=AgentConfig(
         name="coordinator",
         instructions="You coordinate tasks. Delegate to the data_analyst when needed.",
-        model="anthropic.claude-3-sonnet-20240229-v1:0",
+        model="us.anthropic.claude-sonnet-5-5",
         agents=[specialist]  # A2A protocol
     ),
     client=BedrockClient()
@@ -119,7 +119,7 @@ from agenkit.adapters import AnthropicAdapter
 # Define specialist agent
 class DataAnalystAgent(Agent):
     def __init__(self):
-        self.llm = AnthropicAdapter(model="claude-3-5-sonnet-20241022")
+        self.llm = AnthropicAdapter(model="claude-sonnet-5-5")
 
     @property
     def name(self) -> str:
@@ -141,7 +141,7 @@ class DataAnalystAgent(Agent):
 
 # Create orchestrator with agents-as-tools
 orchestrator = AgentsAsToolsAgent(
-    orchestrator_llm=AnthropicAdapter(model="claude-3-5-sonnet-20241022"),
+    orchestrator_llm=AnthropicAdapter(model="claude-sonnet-5-5"),
     available_agents={"data_analyst": DataAnalystAgent()},
     system_prompt="You coordinate tasks. Delegate to data_analyst when needed."
 )
@@ -187,7 +187,7 @@ from agenkit.adapters import AnthropicAdapter
 # Define worker agents
 workers = [
     AutonomousAgent(
-        llm=AnthropicAdapter(model="claude-3-5-sonnet-20241022"),
+        llm=AnthropicAdapter(model="claude-sonnet-5-5"),
         goal=f"Complete assigned subtasks efficiently",
         max_iterations=10
     )
@@ -294,7 +294,7 @@ from agenkit.memory import MemoryHierarchy
 
 # Use ConversationalAgent for session persistence
 agent_with_memory = ConversationalAgent(
-    llm=AnthropicAdapter(model="claude-3-5-sonnet-20241022"),
+    llm=AnthropicAdapter(model="claude-sonnet-5-5"),
     system_prompt="You are handling a long-running task.",
     max_history=50  # Persists conversation history
 )
@@ -390,7 +390,7 @@ class SearchTool(Tool):
 
 # Create ReAct agent with tools
 agent = ReActAgent(
-    llm=AnthropicAdapter(model="claude-3-5-sonnet-20241022"),
+    llm=AnthropicAdapter(model="claude-sonnet-5-5"),
     tools=[SearchTool()],
     max_iterations=5
 )
@@ -490,7 +490,7 @@ researcher = Agent(
     config=AgentConfig(
         name="researcher",
         instructions="Research topics thoroughly and gather relevant information",
-        model="anthropic.claude-3-sonnet-20240229-v1:0"
+        model="us.anthropic.claude-sonnet-5-5"
     ),
     client=client
 )
@@ -499,7 +499,7 @@ analyst = Agent(
     config=AgentConfig(
         name="analyst",
         instructions="Analyze research findings and extract insights",
-        model="anthropic.claude-3-sonnet-20240229-v1:0"
+        model="us.anthropic.claude-sonnet-5-5"
     ),
     client=client
 )
@@ -508,7 +508,7 @@ writer = Agent(
     config=AgentConfig(
         name="writer",
         instructions="Write clear, engaging reports based on analysis",
-        model="anthropic.claude-3-sonnet-20240229-v1:0"
+        model="us.anthropic.claude-sonnet-5-5"
     ),
     client=client
 )
@@ -538,7 +538,7 @@ from agenkit.observability import TracingMiddleware
 # Define agents
 class ResearcherAgent(Agent):
     def __init__(self):
-        self.llm = AnthropicAdapter(model="claude-3-5-sonnet-20241022")
+        self.llm = AnthropicAdapter(model="claude-sonnet-5-5")
 
     @property
     def name(self) -> str:
@@ -560,7 +560,7 @@ class ResearcherAgent(Agent):
 
 class AnalystAgent(Agent):
     def __init__(self):
-        self.llm = AnthropicAdapter(model="claude-3-5-sonnet-20241022")
+        self.llm = AnthropicAdapter(model="claude-sonnet-5-5")
 
     @property
     def name(self) -> str:
@@ -582,7 +582,7 @@ class AnalystAgent(Agent):
 
 class WriterAgent(Agent):
     def __init__(self):
-        self.llm = AnthropicAdapter(model="claude-3-5-sonnet-20241022")
+        self.llm = AnthropicAdapter(model="claude-sonnet-5-5")
 
     @property
     def name(self) -> str:

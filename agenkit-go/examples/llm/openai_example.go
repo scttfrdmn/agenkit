@@ -21,7 +21,7 @@ func main() {
 	}
 
 	// Create OpenAI LLM adapter
-	llmAdapter := llm.NewOpenAILLM(apiKey, "gpt-4o-mini")
+	llmAdapter := llm.NewOpenAILLM(apiKey, "gpt-4o")
 
 	fmt.Printf("Using model: %s\n\n", llmAdapter.Model())
 

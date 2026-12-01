@@ -284,7 +284,7 @@ async def demo_complex_search_space():
     space.add_integer("n_examples", 0, 5)
 
     # Categorical parameters
-    space.add_categorical("model", ["gpt-4", "claude-3", "gemini"])
+    space.add_categorical("model", ["gpt-4o", "claude-sonnet-5-5", "gemini-3.6-flash"])
 
     print("\n🔧 Defined search space:")
     print("  Continuous: temperature, top_p")

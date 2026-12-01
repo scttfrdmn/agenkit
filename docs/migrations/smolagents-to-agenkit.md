@@ -112,7 +112,7 @@ class SearchTool(Tool):
 
 # Create ReAct agent
 agent = ReActAgent(
-    llm=OpenAIAdapter(model="gpt-4"),
+    llm=OpenAIAdapter(model="gpt-4o"),
     tools=[SearchTool()],
     max_iterations=5
 )
@@ -154,7 +154,7 @@ class CodeExecutionTool(Tool):
 
 # Create ReAct agent with code execution
 agent = ReActAgent(
-    llm=OpenAIAdapter(model="gpt-4"),
+    llm=OpenAIAdapter(model="gpt-4o"),
     tools=[CodeExecutionTool(), SearchTool()],
     max_iterations=5,
     system_prompt=(
@@ -232,7 +232,7 @@ class SearchTool(Tool):
 
 # Create agent
 agent = ReActAgent(
-    llm=OpenAIAdapter(model="gpt-4"),
+    llm=OpenAIAdapter(model="gpt-4o"),
     tools=[CalculatorTool(), SearchTool()],
     max_iterations=5
 )
@@ -305,7 +305,7 @@ class DockerSandboxTool(Tool):
 
 # Use with ReAct
 agent = ReActAgent(
-    llm=OpenAIAdapter(model="gpt-4"),
+    llm=OpenAIAdapter(model="gpt-4o"),
     tools=[DockerSandboxTool()],
     max_iterations=5
 )
@@ -330,7 +330,7 @@ from agenkit.patterns import SequentialAgent, ReActAgent, ReflectionAgent
 
 # Code-first research agent
 code_researcher = ReActAgent(
-    llm=OpenAIAdapter(model="gpt-4"),
+    llm=OpenAIAdapter(model="gpt-4o"),
     tools=[CodeExecutionTool(), SearchTool()],
     max_iterations=5
 )
@@ -509,7 +509,7 @@ class VisualizeTool(Tool):
 
 # Create ReAct agent with tools
 analyst = ReActAgent(
-    llm=OpenAIAdapter(model="gpt-4"),
+    llm=OpenAIAdapter(model="gpt-4o"),
     tools=[LoadCSVTool(), CalculateStatsTool(), VisualizeTool()],
     max_iterations=10
 )
@@ -521,7 +521,7 @@ analyst = RetryMiddleware(analyst, max_retries=2)
 # Optional: Add reflection for quality control
 class DataAnalysisCritic(Agent):
     def __init__(self):
-        self.llm = OpenAIAdapter(model="gpt-4")
+        self.llm = OpenAIAdapter(model="gpt-4o")
 
     async def process(self, message: Message) -> Message:
         prompt = (

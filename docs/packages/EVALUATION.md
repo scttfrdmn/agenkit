@@ -711,8 +711,8 @@ Compare different agent configurations:
 from agenkit.evaluation import ABTest
 
 # Create two agent variants
-agent_a = Agent(model="claude-sonnet-4", temperature=0.7)
-agent_b = Agent(model="claude-opus-4", temperature=0.9)
+agent_a = Agent(model="claude-sonnet-5-5", temperature=0.7)
+agent_b = Agent(model="claude-opus-5-5", temperature=0.9)
 
 # Run A/B test
 ab_test = ABTest(
@@ -743,8 +743,8 @@ print(f"Confidence: {results.confidence:.1%}")
 **Go:**
 ```go
 // Create two agent variants
-agentA := agenkit.NewAgent("claude-sonnet-4", 0.7)
-agentB := agenkit.NewAgent("claude-opus-4", 0.9)
+agentA := agenkit.NewAgent("claude-sonnet-5-5", 0.7)
+agentB := agenkit.NewAgent("claude-opus-5-5", 0.9)
 
 // Run A/B test
 abTest := evaluation.NewABTest(

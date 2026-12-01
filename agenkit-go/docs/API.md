@@ -953,7 +953,7 @@ func WithTopP(p float64) AdapterOption         // 0.0 - 1.0
 ```go
 llm, err := adapter.NewAnthropicAdapter(
     os.Getenv("ANTHROPIC_API_KEY"),
-    adapter.WithModel("claude-3-5-sonnet-20241022"),
+    adapter.WithModel("claude-sonnet-5-5"),
     adapter.WithTemperature(0.7),
     adapter.WithMaxTokens(4096),
 )

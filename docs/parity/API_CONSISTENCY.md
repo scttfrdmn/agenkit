@@ -31,7 +31,7 @@ All adapters default to the same models:
 
 | Provider | Default Model |
 |----------|--------------|
-| Anthropic | `claude-sonnet-4-6` |
+| Anthropic | `claude-sonnet-5-5` |
 | OpenAI | `gpt-4o` |
 
 ### Per-Language Files
@@ -51,7 +51,7 @@ All adapters default to the same models:
 
 | Parameter | Python | Go | TypeScript | Rust | C++ | Zig |
 |-----------|--------|----|------------|------|-----|-----|
-| Anthropic model | `claude-sonnet-4-6` | `claude-sonnet-4-6` | `claude-sonnet-4-6` | `claude-sonnet-4-6` | `claude-sonnet-4-6` | `claude-sonnet-4-6` |
+| Anthropic model | `claude-sonnet-5-5` | `claude-sonnet-5-5` | `claude-sonnet-5-5` | `claude-sonnet-5-5` | `claude-sonnet-5-5` | `claude-sonnet-5-5` |
 | OpenAI model | `gpt-4o` | `gpt-4o` | `gpt-4o` | `gpt-4o` | `gpt-4o` | N/A |
 | max_tokens | 4096 | 4096 | 4096 | 4096 | 4096 | 4096 |
 | temperature (Anthropic) | not sent | not sent | not sent | not sent | not sent | not sent |
@@ -73,7 +73,7 @@ All adapters return token usage in message metadata using these flat keys:
 
 ```python
 response.metadata = {
-    "model": "claude-sonnet-4-6",
+    "model": "claude-sonnet-5-5",
     "input_tokens": 42,
     "output_tokens": 128,
     "total_tokens": 170,

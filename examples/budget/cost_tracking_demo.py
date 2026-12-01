@@ -27,9 +27,9 @@ async def example_basic_tracking():
 
     # Simulate agent responses with different models
     sessions = [
-        ("session-1", "assistant", "claude-haiku-3", 1000, 500),
-        ("session-1", "assistant", "claude-sonnet-4", 2000, 1000),
-        ("session-2", "research-agent", "claude-opus-4", 5000, 2500),
+        ("session-1", "assistant", "claude-haiku-5-5", 1000, 500),
+        ("session-1", "assistant", "claude-sonnet-5-5", 2000, 1000),
+        ("session-2", "research-agent", "claude-opus-5-5", 5000, 2500),
     ]
 
     for session_id, agent_name, model, input_tokens, output_tokens in sessions:
@@ -74,7 +74,7 @@ async def example_budget_enforcement():
             await tracker.record_cost(
                 session_id="budget-test",
                 agent_name="assistant",
-                model="claude-opus-4",  # Expensive model
+                model="claude-opus-5-5",  # Expensive model
                 input_tokens=10000,
                 output_tokens=5000,
             )
@@ -103,11 +103,11 @@ async def example_cost_analysis():
 
     # Simulate various agent activities
     activities = [
-        ("user-alice", "chat-agent", "claude-haiku-3", 500, 250),
-        ("user-alice", "chat-agent", "claude-haiku-3", 600, 300),
-        ("user-bob", "research-agent", "claude-sonnet-4", 5000, 2500),
-        ("user-bob", "research-agent", "claude-sonnet-4", 6000, 3000),
-        ("user-charlie", "analysis-agent", "claude-opus-4", 10000, 5000),
+        ("user-alice", "chat-agent", "claude-haiku-5-5", 500, 250),
+        ("user-alice", "chat-agent", "claude-haiku-5-5", 600, 300),
+        ("user-bob", "research-agent", "claude-sonnet-5-5", 5000, 2500),
+        ("user-bob", "research-agent", "claude-sonnet-5-5", 6000, 3000),
+        ("user-charlie", "analysis-agent", "claude-opus-5-5", 10000, 5000),
     ]
 
     for session_id, agent_name, model, input_tokens, output_tokens in activities:
@@ -144,7 +144,7 @@ async def example_model_comparison():
     pricing = ModelPricing()
 
     # Compare models for same workload
-    models = ["claude-haiku-3", "claude-sonnet-4", "claude-opus-4", "gpt-4o", "o3"]
+    models = ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5", "gpt-4o", "o3"]
     input_tokens = 100000  # 100K tokens
     output_tokens = 50000  # 50K tokens
 
@@ -191,7 +191,7 @@ async def example_30_hour_scenario():
     print(f"  Total tokens: {total_input:,} in + {total_output:,} out\n")
 
     # Calculate costs for different models
-    models_to_test = ["claude-haiku-3", "claude-sonnet-4", "claude-opus-4"]
+    models_to_test = ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"]
 
     print("Estimated costs:")
     for model in models_to_test:
@@ -227,7 +227,7 @@ async def example_budget_warnings():
 
     # Simulate requests
     for i in range(5):
-        await tracker.record_cost("session-budget", "assistant", "claude-sonnet-4", 10000, 5000)
+        await tracker.record_cost("session-budget", "assistant", "claude-sonnet-5-5", 10000, 5000)
 
         current = await tracker.get_session_cost("session-budget")
         remaining = session_budget - current

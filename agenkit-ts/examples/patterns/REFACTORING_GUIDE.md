@@ -33,7 +33,7 @@ if (!process.env.OPENAI_API_KEY) {
 }
 
 const baseLLM = new OpenAIAdapter({
-  model: 'gpt-4-turbo',
+  model: 'gpt-4o',
   temperature: 0.7,
 });
 ```
@@ -218,7 +218,7 @@ if (!process.env.ANTHROPIC_API_KEY) {
 
 // Create LLM adapter
 const llm = new AnthropicAdapter({
-  model: 'claude-3-5-sonnet-20241022',
+  model: 'claude-sonnet-5-5',
   temperature: 0.7,
 });
 ```

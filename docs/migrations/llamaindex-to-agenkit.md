@@ -233,7 +233,7 @@ agent = ReActAgent(llm=llm, tools=[retrieval_tool])
 from llama_index.core import Settings
 from llama_index.llms.openai import OpenAI
 
-Settings.llm = OpenAI(model="gpt-4o-mini")
+Settings.llm = OpenAI(model="gpt-4o")
 Settings.embed_model = OpenAIEmbedding(model="text-embedding-3-small")
 ```
 
@@ -241,7 +241,7 @@ Settings.embed_model = OpenAIEmbedding(model="text-embedding-3-small")
 ```python
 from agenkit.adapters.llm import OpenAILLM
 
-llm = OpenAILLM(model="gpt-4o-mini", api_key=os.environ["OPENAI_API_KEY"])
+llm = OpenAILLM(model="gpt-4o", api_key=os.environ["OPENAI_API_KEY"])
 # Embeddings: use your preferred library directly
 ```
 

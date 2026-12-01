@@ -26,7 +26,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("=============================\n");
 
     // Example 1: Basic usage with default configuration
-    println!("Example 1: Basic usage (Gemini 2.0 Flash)");
+    println!("Example 1: Basic usage (Gemini 3.6 Flash)");
     println!("-----------------------------------------");
 
     let config = GeminiConfig {
@@ -37,7 +37,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 eprintln!("Get your API key from: https://makersuite.google.com/app/apikey");
                 std::process::exit(1);
             }),
-        model: "gemini-2.0-flash-exp".to_string(),
+        model: "gemini-3.6-flash".to_string(),
         ..Default::default()
     };
 
@@ -77,8 +77,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     println!("\n");
 
-    // Example 2: Using Gemini 1.5 Pro with custom configuration
-    println!("Example 2: Gemini 1.5 Pro with custom settings");
+    // Example 2: Using Gemini 3.6 Flash with custom configuration
+    println!("Example 2: Gemini 3.6 Flash with custom settings");
     println!("----------------------------------------------");
 
     let config = GeminiConfig {
@@ -88,7 +88,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 eprintln!("Error: GEMINI_API_KEY or GOOGLE_API_KEY environment variable not set");
                 std::process::exit(1);
             }),
-        model: "gemini-1.5-pro".to_string(),
+        model: "gemini-3.6-flash".to_string(),
         temperature: Some(0.9),
         max_tokens: Some(4096),
         top_p: Some(0.95),
@@ -130,7 +130,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 eprintln!("Error: GEMINI_API_KEY or GOOGLE_API_KEY environment variable not set");
                 std::process::exit(1);
             }),
-        model: "gemini-2.0-flash-exp".to_string(),
+        model: "gemini-3.6-flash".to_string(),
         ..Default::default()
     };
 
@@ -184,7 +184,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 eprintln!("Error: GEMINI_API_KEY or GOOGLE_API_KEY environment variable not set");
                 std::process::exit(1);
             }),
-        model: "gemini-2.0-flash-exp".to_string(),
+        model: "gemini-3.6-flash".to_string(),
         ..Default::default()
     };
 
@@ -222,10 +222,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Example 5: Available models
     println!("Example 5: Available Gemini models");
     println!("-----------------------------------");
-    println!("Gemini 2.0 Flash (experimental): gemini-2.0-flash-exp");
-    println!("Gemini 1.5 Pro: gemini-1.5-pro");
-    println!("Gemini 1.5 Flash: gemini-1.5-flash");
-    println!("Gemini Pro: gemini-pro");
+    println!("Gemini 3.6 Flash: gemini-3.6-flash");
 
     Ok(())
 }

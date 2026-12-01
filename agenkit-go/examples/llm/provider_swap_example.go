@@ -34,14 +34,14 @@ func main() {
 		if apiKey == "" {
 			log.Fatal("OPENAI_API_KEY environment variable not set")
 		}
-		llmAdapter = llm.NewOpenAILLM(apiKey, "gpt-4o-mini")
+		llmAdapter = llm.NewOpenAILLM(apiKey, "gpt-4o")
 
 	case "anthropic":
 		apiKey := os.Getenv("ANTHROPIC_API_KEY")
 		if apiKey == "" {
 			log.Fatal("ANTHROPIC_API_KEY environment variable not set")
 		}
-		llmAdapter = llm.NewAnthropicLLM(apiKey, "claude-3-5-sonnet-20241022")
+		llmAdapter = llm.NewAnthropicLLM(apiKey, "claude-sonnet-5-5")
 
 	default:
 		log.Fatalf("Unknown provider: %s", provider)

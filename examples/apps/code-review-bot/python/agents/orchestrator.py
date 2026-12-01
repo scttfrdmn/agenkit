@@ -17,9 +17,9 @@ class ReviewOrchestrator(Agent):
 
         # Initialize LiteLLM for each provider
         self._reviewers = {
-            "claude": LiteLLMLLM(model="claude-3-5-sonnet-20241022", api_key=anthropic_key),
-            "gpt4": LiteLLMLLM(model="gpt-4-turbo", api_key=openai_key),
-            "gemini": LiteLLMLLM(model="gemini-pro", api_key=google_key),
+            "claude": LiteLLMLLM(model="claude-sonnet-5-5", api_key=anthropic_key),
+            "gpt4": LiteLLMLLM(model="gpt-4o", api_key=openai_key),
+            "gemini": LiteLLMLLM(model="gemini-3.6-flash", api_key=google_key),
         }
 
     @property

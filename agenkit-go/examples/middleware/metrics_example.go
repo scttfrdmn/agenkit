@@ -95,7 +95,7 @@ func example1BasicMetrics() {
 	fmt.Println("\nUse case: Monitor LLM API latency and error rates")
 
 	// Create agent and wrap with metrics
-	agent := NewLLMAgent("gpt-4", 100*time.Millisecond, 0.1)
+	agent := NewLLMAgent("gpt-4o", 100*time.Millisecond, 0.1)
 	monitored := middleware.NewMetricsDecorator(agent)
 
 	// Simulate production traffic
@@ -133,9 +133,9 @@ func example2PerformanceComparison() {
 
 	// Create agents for different providers
 	agents := map[string]*middleware.MetricsDecorator{
-		"GPT-4":      middleware.NewMetricsDecorator(NewLLMAgent("gpt-4", 300*time.Millisecond, 0.02)),
-		"Claude-3":   middleware.NewMetricsDecorator(NewLLMAgent("claude-3", 200*time.Millisecond, 0.01)),
-		"Gemini Pro": middleware.NewMetricsDecorator(NewLLMAgent("gemini-pro", 150*time.Millisecond, 0.05)),
+		"GPT-4o":            middleware.NewMetricsDecorator(NewLLMAgent("gpt-4o", 300*time.Millisecond, 0.02)),
+		"Claude Sonnet 5.5": middleware.NewMetricsDecorator(NewLLMAgent("claude-sonnet-5-5", 200*time.Millisecond, 0.01)),
+		"Gemini 3.6 Flash":  middleware.NewMetricsDecorator(NewLLMAgent("gemini-3.6-flash", 150*time.Millisecond, 0.05)),
 	}
 
 	// Run same workload on all agents
@@ -151,21 +151,21 @@ func example2PerformanceComparison() {
 
 	// Compare metrics
 	fmt.Println("\nPerformance Comparison:")
-	fmt.Printf("%-15s %-18s %-18s\n", "Provider", "Latency (avg)", "Error Rate")
-	fmt.Println(strings.Repeat("-", 51))
+	fmt.Printf("%-18s %-18s %-18s\n", "Provider", "Latency (avg)", "Error Rate")
+	fmt.Println(strings.Repeat("-", 54))
 
 	for name, agent := range agents {
 		metrics := agent.GetMetrics().Snapshot()
-		fmt.Printf("%-15s %-18v %-18.1f%%\n",
+		fmt.Printf("%-18s %-18v %-18.1f%%\n",
 			name,
 			metrics.AverageLatency().Round(time.Millisecond),
 			metrics.ErrorRate()*100)
 	}
 
 	fmt.Println("\nDECISION FRAMEWORK:")
-	fmt.Println("  - Gemini Pro: Fastest but highest error rate")
-	fmt.Println("  - Claude-3: Best balance of speed and reliability")
-	fmt.Println("  - GPT-4: Slowest but most reliable")
+	fmt.Println("  - Gemini 3.6 Flash: Fastest but highest error rate")
+	fmt.Println("  - Claude Sonnet 5.5: Best balance of speed and reliability")
+	fmt.Println("  - GPT-4o: Slowest but most reliable")
 	fmt.Println("  Choose based on your SLA requirements!")
 }
 

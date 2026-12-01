@@ -144,7 +144,7 @@ public:
 #include <agenkit/adapters/claude_agent.hpp>
 
 struct ClaudeConfig {
-    std::string model       = "claude-sonnet-4-6";
+    std::string model       = "claude-sonnet-5-5";
     std::string api_key;              // or ANTHROPIC_API_KEY env var
     int         max_tokens  = 4096;
     double      temperature = 1.0;    // deprecated: ignored, never sent (#1071)

@@ -12,10 +12,10 @@
 //!
 //! 2. Start the LiteLLM proxy:
 //!    ```bash
-//!    litellm --model gpt-3.5-turbo
+//!    litellm --model gpt-4o
 //!    # Or for other models:
-//!    # litellm --model claude-3-5-sonnet-20241022
-//!    # litellm --model bedrock/anthropic.claude-v2
+//!    # litellm --model claude-sonnet-5-5
+//!    # litellm --model bedrock/us.anthropic.claude-sonnet-5-5
 //!    ```
 //!
 //! 3. Run this example:
@@ -36,7 +36,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let config = LiteLLMConfig {
         base_url: "http://localhost:4000".to_string(),
-        model: "gpt-3.5-turbo".to_string(),
+        model: "gpt-4o".to_string(),
         ..Default::default()
     };
 
@@ -59,7 +59,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         Err(e) => {
             eprintln!("Error: {}", e);
             eprintln!("\nMake sure LiteLLM proxy is running on http://localhost:4000");
-            eprintln!("Start it with: litellm --model gpt-3.5-turbo");
+            eprintln!("Start it with: litellm --model gpt-4o");
         }
     }
 
@@ -71,7 +71,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let config = LiteLLMConfig {
         base_url: "http://localhost:4000".to_string(),
-        model: "gpt-4".to_string(),
+        model: "claude-sonnet-5-5".to_string(),
         temperature: Some(0.9),
         max_tokens: Some(2048),
         top_p: Some(0.95),
@@ -101,17 +101,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("-------------------------------");
     println!("LiteLLM supports 100+ providers. Examples:\n");
     println!("OpenAI models:");
-    println!("  - gpt-4, gpt-4-turbo, gpt-4o, gpt-3.5-turbo\n");
+    println!("  - gpt-4o\n");
     println!("Anthropic models:");
-    println!("  - claude-3-5-sonnet-20241022, claude-3-opus-20240229\n");
+    println!("  - claude-sonnet-5-5, claude-opus-5-5, claude-haiku-5-5\n");
     println!("AWS Bedrock models:");
-    println!("  - bedrock/anthropic.claude-3-5-sonnet-20241022-v2:0\n");
+    println!("  - bedrock/us.anthropic.claude-sonnet-5-5\n");
     println!("Google Gemini models:");
-    println!("  - gemini/gemini-pro, gemini/gemini-2.0-flash-exp\n");
+    println!("  - gemini/gemini-3.6-flash\n");
     println!("Local Ollama models:");
     println!("  - ollama/llama2, ollama/mistral\n");
     println!("Azure OpenAI:");
-    println!("  - azure/gpt-4\n");
+    println!("  - azure/gpt-4o\n");
     println!("Cohere:");
     println!("  - command-r-plus\n");
 

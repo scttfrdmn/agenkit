@@ -182,7 +182,7 @@ To deploy this agent to AWS Bedrock:
    aws bedrock-agent create-agent \\
        --agent-name "TravelAssistant" \\
        --description "AI travel assistant" \\
-       --foundation-model "anthropic.claude-v2"
+       --foundation-model "us.anthropic.claude-sonnet-5-5"
 
    aws bedrock-agent create-agent-action-group \\
        --agent-id AGENT_ID \\

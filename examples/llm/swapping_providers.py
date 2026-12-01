@@ -36,7 +36,7 @@ async def basic_swapping():
     anthropic_key = os.getenv("ANTHROPIC_API_KEY")
     if anthropic_key:
         print("Anthropic Claude:")
-        llm = AnthropicLLM(api_key=anthropic_key, model="claude-3-haiku-20240307")
+        llm = AnthropicLLM(api_key=anthropic_key, model="claude-haiku-5-5")
         response = await llm.complete(messages, max_tokens=50)
         print(f"  {response.content}\n")
 
@@ -44,7 +44,7 @@ async def basic_swapping():
     openai_key = os.getenv("OPENAI_API_KEY")
     if openai_key:
         print("OpenAI GPT:")
-        llm = OpenAILLM(api_key=openai_key, model="gpt-4o-mini")
+        llm = OpenAILLM(api_key=openai_key, model="gpt-4o")
         response = await llm.complete(messages, max_tokens=50)
         print(f"  {response.content}\n")
 
@@ -74,7 +74,7 @@ async def compare_responses():
 
     openai_key = os.getenv("OPENAI_API_KEY")
     if openai_key:
-        providers["OpenAI"] = OpenAILLM(api_key=openai_key, model="gpt-4o-mini")
+        providers["OpenAI"] = OpenAILLM(api_key=openai_key, model="gpt-4o")
 
     gemini_key = os.getenv("GEMINI_API_KEY")
     if gemini_key and GEMINI_AVAILABLE:
@@ -120,7 +120,7 @@ async def fallback_pattern():
         print("❌ OPENAI_API_KEY not set")
         return
 
-    fallback = OpenAILLM(api_key=openai_key, model="gpt-4o-mini")
+    fallback = OpenAILLM(api_key=openai_key, model="gpt-4o")
 
     try:
         response = await complete_with_fallback(primary, fallback, messages, max_tokens=50)
@@ -148,8 +148,8 @@ async def ab_testing():
         print("❌ Both ANTHROPIC_API_KEY and OPENAI_API_KEY required")
         return
 
-    model_a = AnthropicLLM(api_key=anthropic_key, model="claude-3-haiku-20240307")
-    model_b = OpenAILLM(api_key=openai_key, model="gpt-4o-mini")
+    model_a = AnthropicLLM(api_key=anthropic_key, model="claude-haiku-5-5")
+    model_b = OpenAILLM(api_key=openai_key, model="gpt-4o")
 
     for i, prompt in enumerate(test_prompts, 1):
         print(f"Test {i}: {prompt}")
@@ -159,12 +159,12 @@ async def ab_testing():
 
         # Model A
         response_a = await model_a.complete(messages, max_tokens=100)
-        print("  Model A (Claude Haiku):")
+        print("  Model A (Claude Haiku 5.5):")
         print(f"    {response_a.content[:100]}...")
 
         # Model B
         response_b = await model_b.complete(messages, max_tokens=100)
-        print("  Model B (GPT-4o-mini):")
+        print("  Model B (GPT-4o):")
         print(f"    {response_b.content[:100]}...")
         print()
 

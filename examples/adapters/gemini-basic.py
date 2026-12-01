@@ -29,7 +29,7 @@ async def basic_completion():
 
     llm = GeminiLLM(
         api_key=api_key,
-        model="gemini-2.0-flash-exp",  # Fast Gemini model
+        model="gemini-3.6-flash",  # Fast Gemini model
     )
 
     # Create a message
@@ -62,7 +62,7 @@ async def streaming_example():
         print("❌ GOOGLE_API_KEY or GEMINI_API_KEY not set")
         return
 
-    llm = GeminiLLM(api_key=api_key, model="gemini-2.0-flash-exp")
+    llm = GeminiLLM(api_key=api_key, model="gemini-3.6-flash")
 
     messages = [Message(role="user", content="Count from 1 to 10, one number per line.")]
 
@@ -92,7 +92,7 @@ async def with_options():
         print("❌ GOOGLE_API_KEY or GEMINI_API_KEY not set")
         return
 
-    llm = GeminiLLM(api_key=api_key, model="gemini-2.0-flash-exp")
+    llm = GeminiLLM(api_key=api_key, model="gemini-3.6-flash")
 
     messages = [
         Message(role="system", content="You are a creative writer."),
@@ -122,7 +122,7 @@ async def conversation_example():
         print("❌ GOOGLE_API_KEY or GEMINI_API_KEY not set")
         return
 
-    llm = GeminiLLM(api_key=api_key, model="gemini-2.0-flash-exp")
+    llm = GeminiLLM(api_key=api_key, model="gemini-3.6-flash")
 
     # Build conversation history
     messages = [

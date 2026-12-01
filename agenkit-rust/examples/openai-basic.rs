@@ -2,7 +2,7 @@
 //!
 //! Demonstrates:
 //! - Simple text completion with GPT models
-//! - Model comparison (GPT-4 vs GPT-3.5)
+//! - Response length comparison (max_tokens)
 //! - Temperature effects on creativity
 //! - Error handling and metadata extraction
 //!
@@ -25,11 +25,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         std::env::var("OPENAI_API_KEY").expect("OPENAI_API_KEY environment variable not set");
 
     // Example 1: Simple completion
-    print_separator("Example 1: Simple Completion with GPT-4 Turbo");
+    print_separator("Example 1: Simple Completion with GPT-4o");
 
     let config = OpenAIConfig {
         api_key: api_key.clone(),
-        model: "gpt-4-turbo".to_string(),
+        model: "gpt-4o".to_string(),
         temperature: 0.7,
         max_tokens: 150,
         ..Default::default()
@@ -56,25 +56,25 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         Err(e) => eprintln!("Error: {}", e),
     }
 
-    // Example 2: Model comparison
-    print_separator("Example 2: Model Comparison (GPT-4 vs GPT-3.5)");
+    // Example 2: Response length comparison
+    print_separator("Example 2: Detailed vs Concise (max_tokens)");
 
     let prompt = "What are the key differences between Rust and C++?";
     println!("Prompt: {}\n", prompt);
 
-    // GPT-4 Turbo
-    println!("GPT-4 Turbo Response:");
-    let gpt4_config = OpenAIConfig {
+    // Detailed: room for a full answer
+    println!("Detailed Response (max_tokens = 200):");
+    let detailed_config = OpenAIConfig {
         api_key: api_key.clone(),
-        model: "gpt-4-turbo".to_string(),
+        model: "gpt-4o".to_string(),
         temperature: 0.7,
         max_tokens: 200,
         ..Default::default()
     };
-    let gpt4 = OpenAIAgent::new(gpt4_config);
+    let detailed = OpenAIAgent::new(detailed_config);
     let msg = Message::with_text("user", prompt);
 
-    match gpt4.process(msg).await {
+    match detailed.process(msg).await {
         Ok(response) => {
             println!("{}", response.content_as_str().unwrap_or(""));
             if let Some(usage) = response.metadata.get("usage") {
@@ -86,19 +86,19 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     println!("\n{}\n", "-".repeat(60));
 
-    // GPT-3.5 Turbo
-    println!("GPT-3.5 Turbo Response:");
-    let gpt35_config = OpenAIConfig {
+    // Concise: a tight token cap
+    println!("Concise Response (max_tokens = 60):");
+    let concise_config = OpenAIConfig {
         api_key: api_key.clone(),
-        model: "gpt-3.5-turbo".to_string(),
+        model: "gpt-4o".to_string(),
         temperature: 0.7,
-        max_tokens: 200,
+        max_tokens: 60,
         ..Default::default()
     };
-    let gpt35 = OpenAIAgent::new(gpt35_config);
+    let concise = OpenAIAgent::new(concise_config);
     let msg = Message::with_text("user", prompt);
 
-    match gpt35.process(msg).await {
+    match concise.process(msg).await {
         Ok(response) => {
             println!("{}", response.content_as_str().unwrap_or(""));
             if let Some(usage) = response.metadata.get("usage") {
@@ -118,7 +118,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("Low Temperature (0.2) - Focused:");
     let low_temp_config = OpenAIConfig {
         api_key: api_key.clone(),
-        model: "gpt-4-turbo".to_string(),
+        model: "gpt-4o".to_string(),
         temperature: 0.2,
         max_tokens: 100,
         ..Default::default()
@@ -137,7 +137,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("High Temperature (0.9) - Creative:");
     let high_temp_config = OpenAIConfig {
         api_key: api_key.clone(),
-        model: "gpt-4-turbo".to_string(),
+        model: "gpt-4o".to_string(),
         temperature: 0.9,
         max_tokens: 100,
         ..Default::default()
@@ -156,7 +156,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("Testing with invalid API key:");
     let bad_config = OpenAIConfig {
         api_key: "invalid-key".to_string(),
-        model: "gpt-4-turbo".to_string(),
+        model: "gpt-4o".to_string(),
         ..Default::default()
     };
     let bad_agent = OpenAIAgent::new(bad_config);
@@ -170,8 +170,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     print_separator("✓ All OpenAI examples completed!");
 
     println!("Key Takeaways:");
-    println!("  • GPT-4 provides more detailed and nuanced responses");
-    println!("  • GPT-3.5 is faster and more cost-effective");
+    println!("  • max_tokens caps response length, and with it cost");
     println!("  • Lower temperature = more focused and deterministic");
     println!("  • Higher temperature = more creative and varied");
     println!("  • Always handle errors gracefully");

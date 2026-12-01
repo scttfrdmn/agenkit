@@ -34,7 +34,7 @@ async function main() {
   if (process.env.OPENAI_API_KEY) {
     const openaiAgent = new OpenAIAgent({
       apiKey: process.env.OPENAI_API_KEY,
-      model: 'gpt-3.5-turbo', // or 'gpt-4'
+      model: 'gpt-4o',
       temperature: 0.7,
       maxTokens: 150,
     });
@@ -61,7 +61,7 @@ async function main() {
   if (process.env.ANTHROPIC_API_KEY) {
     const anthropicAgent = new AnthropicAgent({
       apiKey: process.env.ANTHROPIC_API_KEY,
-      model: 'claude-3-sonnet-20240229',
+      model: 'claude-sonnet-5-5',
       maxTokens: 150,
     });
 
@@ -88,7 +88,7 @@ async function main() {
     // Create base agent
     const baseAgent = new OpenAIAgent({
       apiKey: process.env.OPENAI_API_KEY,
-      model: 'gpt-3.5-turbo',
+      model: 'gpt-4o',
       temperature: 0.7,
     });
 
@@ -134,7 +134,7 @@ async function main() {
   if (process.env.OPENAI_API_KEY) {
     const streamingAgent = new OpenAIAgent({
       apiKey: process.env.OPENAI_API_KEY,
-      model: 'gpt-3.5-turbo',
+      model: 'gpt-4o',
       stream: true,
     });
 

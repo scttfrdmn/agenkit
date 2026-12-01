@@ -60,7 +60,7 @@ int main() {
     try {
         GeminiConfig config;
         config.api_key = api_key;
-        config.model = GeminiModels::GEMINI_2_0_FLASH_EXP;
+        config.model = "gemini-3.6-flash";
         config.temperature = 0.7;
         config.max_tokens = 1024;
 
@@ -99,27 +99,21 @@ int main() {
         std::cerr << "Exception: " << e.what() << "\n";
     }
 
-    // Example 2: Model comparison
-    print_separator("Example 2: Model Comparison");
+    // Example 2: Response length comparison
+    print_separator("Example 2: Response Length (max_tokens)");
 
     try {
         std::string prompt = "Write a haiku about programming.";
 
-        std::vector<std::string> models = {
-            GeminiModels::GEMINI_2_0_FLASH_EXP,
-            GeminiModels::GEMINI_1_5_FLASH,
-            GeminiModels::GEMINI_1_5_PRO
-        };
-
-        for (const auto& model : models) {
+        for (int limit : {30, 100}) {
             GeminiConfig config;
             config.api_key = api_key;
-            config.model = model;
-            config.max_tokens = 100;
+            config.model = "gemini-3.6-flash";
+            config.max_tokens = limit;
 
             GeminiAgent gemini(config);
 
-            std::cout << "Model: " << model << "\n";
+            std::cout << "max_tokens: " << limit << "\n";
             std::cout << "User: " << prompt << "\n\n";
 
             auto msg = Message::with_text("user", prompt);
@@ -145,7 +139,7 @@ int main() {
         for (double temp : {0.2, 0.7, 1.5}) {
             GeminiConfig config;
             config.api_key = api_key;
-            config.model = GeminiModels::GEMINI_2_0_FLASH_EXP;
+            config.model = "gemini-3.6-flash";
             config.temperature = temp;
             config.max_tokens = 50;
 
@@ -172,7 +166,7 @@ int main() {
     try {
         GeminiConfig config;
         config.api_key = api_key;
-        config.model = GeminiModels::GEMINI_1_5_PRO;
+        config.model = "gemini-3.6-flash";
         config.temperature = 0.9;
         config.max_tokens = 150;
         config.top_p = 0.95;
@@ -212,7 +206,7 @@ int main() {
     try {
         GeminiConfig config;
         config.api_key = api_key;
-        config.model = GeminiModels::GEMINI_2_0_FLASH_EXP;
+        config.model = "gemini-3.6-flash";
         config.max_tokens = 100;
 
         GeminiAgent gemini(config);
@@ -249,7 +243,7 @@ int main() {
         // Test with invalid API key
         GeminiConfig config;
         config.api_key = "invalid-key";
-        config.model = GeminiModels::GEMINI_2_0_FLASH_EXP;
+        config.model = "gemini-3.6-flash";
         config.timeout = std::chrono::milliseconds{5000};
 
         GeminiAgent gemini(config);
@@ -276,7 +270,7 @@ int main() {
     std::cout << "Key Features Demonstrated:\n";
     std::cout << "  • Gemini adapter configuration\n";
     std::cout << "  • Single-turn completion\n";
-    std::cout << "  • Model comparison (2.0 Flash, 1.5 Pro, 1.5 Flash)\n";
+    std::cout << "  • Response length via max_tokens\n";
     std::cout << "  • Temperature effects on creativity\n";
     std::cout << "  • Advanced configuration (top_p, top_k, stop sequences)\n";
     std::cout << "  • System instructions\n";

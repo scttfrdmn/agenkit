@@ -72,7 +72,7 @@ import { AnthropicAgent } from '@agenkit/core';
 
 const agent = new AnthropicAgent({
   apiKey: process.env.ANTHROPIC_API_KEY!,
-  model: 'claude-sonnet-4-20250514',
+  model: 'claude-sonnet-5-5',
 });
 
 const response = await agent.process({

@@ -454,7 +454,7 @@ const contextStr = context
   .join('\n');
 
 const response = await client.chat.completions.create({
-  model: 'gpt-4',
+  model: 'gpt-4o',
   messages: [
     { role: 'system', content: `Context:\n${contextStr}` },
     { role: 'user', content: question }

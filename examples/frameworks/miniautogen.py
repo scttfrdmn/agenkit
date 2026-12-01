@@ -254,7 +254,7 @@ async def example_two_agent_chat() -> None:
     print("=" * 60)
 
     # Create LLM (using test key for demo)
-    llm = OpenAILLM(model="gpt-4o-mini", api_key="test-key")
+    llm = OpenAILLM(model="gpt-4o", api_key="test-key")
 
     # Create assistant
     assistant = AssistantAgent(name="assistant", llm=llm)
@@ -277,7 +277,7 @@ async def example_group_chat() -> None:
     print("Example 2: Group Chat with Multiple Agents")
     print("=" * 60)
 
-    llm = OpenAILLM(model="gpt-4o-mini", api_key="test-key")
+    llm = OpenAILLM(model="gpt-4o", api_key="test-key")
 
     # Create specialist agents
     researcher = AssistantAgent(

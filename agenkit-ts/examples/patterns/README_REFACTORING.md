@@ -75,7 +75,7 @@ const mockAgent = new MockAgent();
 
 // Production (with API key)
 const anthropicAgent = new AnthropicAdapter({
-  model: 'claude-3-5-sonnet-20241022',
+  model: 'claude-sonnet-5-5',
   temperature: 0.7,
 });
 

@@ -34,7 +34,7 @@ int main() {
     // Configure Claude
     ClaudeConfig config;
     config.api_key = api_key_env;
-    config.model = "claude-3-5-sonnet-20241022";
+    config.model = "claude-sonnet-5-5";
     config.max_tokens = 1024;
 
     ClaudeAgent claude(config);

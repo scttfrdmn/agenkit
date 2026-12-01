@@ -27,7 +27,7 @@ pub fn main() !void {
 
     // Initialize Gemini adapter
     // API key can be passed directly or via GEMINI_API_KEY environment variable
-    var llm_impl = GeminiLLM.init(allocator, "", "gemini-pro") catch |err| {
+    var llm_impl = GeminiLLM.init(allocator, "", "gemini-3.6-flash") catch |err| {
         std.debug.print("Error: Failed to initialize Gemini adapter: {}\n", .{err});
         std.debug.print("Make sure to set GEMINI_API_KEY environment variable.\n", .{});
         std.debug.print("Get your API key at: https://ai.google.dev/\n", .{});

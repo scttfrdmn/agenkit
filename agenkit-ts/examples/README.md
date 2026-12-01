@@ -40,8 +40,8 @@ Real LLM provider integrations for production use:
 
 | Adapter | File | Use Case |
 |---------|------|----------|
-| **OpenAI** | [adapters/openai-basic.ts](adapters/openai-basic.ts) | GPT-4, GPT-3.5-turbo integration |
-| **Anthropic** | [adapters/anthropic-basic.ts](adapters/anthropic-basic.ts) | Claude integration (Claude 3.5 Sonnet, Opus, Haiku) |
+| **OpenAI** | [adapters/openai-basic.ts](adapters/openai-basic.ts) | GPT-4o integration |
+| **Anthropic** | [adapters/anthropic-basic.ts](adapters/anthropic-basic.ts) | Claude integration (Sonnet 5.5, Opus 5.5, Haiku 5.5) |
 | **Ollama** | [adapters/ollama-basic.ts](adapters/ollama-basic.ts) | Local LLM inference (Llama 2, Mistral, etc.) |
 
 ## Other Examples
@@ -154,7 +154,7 @@ const generator = new OllamaAgent({
 
 // Production: Real LLM (OpenAI - paid, cloud)
 const generator = new OpenAIAgent({
-  model: 'gpt-4',
+  model: 'gpt-4o',
   apiKey: process.env.OPENAI_API_KEY
 });
 
@@ -199,11 +199,11 @@ npm run build && node dist/examples/adapters/ollama-basic.js
 #### Cloud Providers (Paid)
 Move to cloud providers when ready:
 ```bash
-# OpenAI (GPT-4)
+# OpenAI (GPT-4o)
 export OPENAI_API_KEY="sk-..."
 npm run build && node dist/examples/adapters/openai-basic.js
 
-# Anthropic (Claude 3.5 Sonnet)
+# Anthropic (Claude Sonnet 5.5)
 export ANTHROPIC_API_KEY="sk-ant-..."
 npm run build && node dist/examples/adapters/anthropic-basic.js
 ```

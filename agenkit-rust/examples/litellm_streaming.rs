@@ -5,7 +5,7 @@
 //!
 //! Prerequisites:
 //! - Install LiteLLM: `pip install litellm[proxy]`
-//! - Start LiteLLM proxy: `litellm --model gpt-3.5-turbo`
+//! - Start LiteLLM proxy: `litellm --model gpt-4o`
 //! - Or use Docker: `docker run -p 4000:4000 ghcr.io/berriai/litellm:main-latest`
 //!
 //! Run with:
@@ -21,7 +21,7 @@ use futures::stream::StreamExt;
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Configure LiteLLM
     let config = LiteLLMConfig {
-        model: "gpt-3.5-turbo".to_string(),
+        model: "gpt-4o".to_string(),
         base_url: "http://localhost:4000".to_string(),
         api_key: std::env::var("LITELLM_API_KEY").ok(),
         temperature: Some(1.0),

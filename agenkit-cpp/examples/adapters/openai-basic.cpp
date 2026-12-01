@@ -54,7 +54,7 @@ int main() {
     try {
         OpenAIConfig config;
         config.api_key = api_key;
-        config.model = OpenAIModels::GPT_4_TURBO;
+        config.model = "gpt-4o";
         config.temperature = 0.7;
         config.max_tokens = 1024;
 
@@ -87,22 +87,22 @@ int main() {
         std::cerr << "Exception: " << e.what() << "\n";
     }
 
-    // Example 2: Different models comparison
-    print_separator("Example 2: Model Comparison (GPT-4o vs GPT-3.5)");
+    // Example 2: Response length comparison
+    print_separator("Example 2: Detailed vs Concise (max_tokens)");
 
     try {
         std::string prompt = "What is machine learning in one sentence?";
 
-        // GPT-4o
+        // Detailed: room for a full answer
         {
             OpenAIConfig config;
             config.api_key = api_key;
-            config.model = OpenAIModels::GPT_4O;
+            config.model = "gpt-4o";
             config.max_tokens = 100;
 
             OpenAIAgent gpt(config);
 
-            std::cout << "GPT-4o:\n";
+            std::cout << "Detailed (max_tokens = 100):\n";
             std::cout << "User: " << prompt << "\n\n";
 
             auto msg = Message::with_text("user", prompt);
@@ -114,16 +114,16 @@ int main() {
             }
         }
 
-        // GPT-3.5 Turbo
+        // Concise: a tight token cap
         {
             OpenAIConfig config;
             config.api_key = api_key;
-            config.model = OpenAIModels::GPT_3_5_TURBO;
-            config.max_tokens = 100;
+            config.model = "gpt-4o";
+            config.max_tokens = 30;
 
             OpenAIAgent gpt(config);
 
-            std::cout << "GPT-3.5 Turbo:\n";
+            std::cout << "Concise (max_tokens = 30):\n";
             std::cout << "User: " << prompt << "\n\n";
 
             auto msg = Message::with_text("user", prompt);
@@ -147,7 +147,7 @@ int main() {
         for (double temp : {0.2, 0.7, 1.5}) {
             OpenAIConfig config;
             config.api_key = api_key;
-            config.model = OpenAIModels::GPT_4O_MINI;
+            config.model = "gpt-4o";
             config.temperature = temp;
             config.max_tokens = 50;
 
@@ -175,7 +175,7 @@ int main() {
         // Test with invalid API key
         OpenAIConfig config;
         config.api_key = "invalid-key";
-        config.model = OpenAIModels::GPT_4O_MINI;
+        config.model = "gpt-4o";
         config.timeout = std::chrono::milliseconds{5000};
 
         OpenAIAgent gpt(config);
@@ -202,7 +202,7 @@ int main() {
     std::cout << "Key Features Demonstrated:\n";
     std::cout << "  • OpenAI adapter configuration\n";
     std::cout << "  • Single-turn completion\n";
-    std::cout << "  • Model comparison (GPT-4, GPT-3.5)\n";
+    std::cout << "  • Response length via max_tokens\n";
     std::cout << "  • Temperature effects on creativity\n";
     std::cout << "  • Error handling and metadata\n\n";
 

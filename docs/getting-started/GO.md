@@ -177,7 +177,7 @@ func main() {
     // Initialize LLM (validates parameters at construction)
     openai, err := llm.NewOpenAI(
         llm.WithAPIKey(os.Getenv("OPENAI_API_KEY")),
-        llm.WithModel("gpt-4-turbo"),
+        llm.WithModel("gpt-4o"),
         llm.WithTemperature(0.7), // Validated: 0-2
         llm.WithMaxTokens(1024),  // Validated: >0
     )
@@ -219,7 +219,7 @@ func main() {
 ### Anthropic Example
 
 ```go
-anthropic := llm.NewAnthropicLLM(os.Getenv("ANTHROPIC_API_KEY"), "claude-3-5-sonnet-20241022")
+anthropic := llm.NewAnthropicLLM(os.Getenv("ANTHROPIC_API_KEY"), "claude-sonnet-5-5")
 response, err := anthropic.Complete(ctx, messages, llm.WithMaxTokens(4096))
 ```
 
@@ -261,7 +261,7 @@ func main() {
     ctx := context.Background()
 
     openaiLLM, _ := llm.NewOpenAI(
-        llm.WithModel("gpt-4-turbo"),
+        llm.WithModel("gpt-4o"),
     )
 
     agent := patterns.NewReflectionAgent(
@@ -332,7 +332,7 @@ func main() {
     ctx := context.Background()
 
     openaiLLM, _ := llm.NewOpenAI(
-        llm.WithModel("gpt-4-turbo"),
+        llm.WithModel("gpt-4o"),
     )
 
     tools := []agenkit.Tool{&SearchTool{}}

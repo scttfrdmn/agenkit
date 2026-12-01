@@ -28,7 +28,7 @@ async def basic_conversation():
         print("❌ OPENAI_API_KEY not set")
         return
 
-    llm = OpenAILLM(api_key=api_key, model="gpt-4o-mini")
+    llm = OpenAILLM(api_key=api_key, model="gpt-4o")
 
     # Create conversation chain
     chain = ConversationChain(
@@ -63,7 +63,7 @@ async def context_window_management():
         print("❌ OPENAI_API_KEY not set")
         return
 
-    llm = OpenAILLM(api_key=api_key, model="gpt-4o-mini")
+    llm = OpenAILLM(api_key=api_key, model="gpt-4o")
 
     # Create chain with small history limit
     chain = ConversationChain(
@@ -111,7 +111,7 @@ async def specialized_assistant():
         print("❌ OPENAI_API_KEY not set")
         return
 
-    llm = OpenAILLM(api_key=api_key, model="gpt-4o-mini")
+    llm = OpenAILLM(api_key=api_key, model="gpt-4o")
 
     # Create coding tutor
     tutor = ConversationChain(
@@ -150,7 +150,7 @@ async def history_management():
         print("❌ OPENAI_API_KEY not set")
         return
 
-    llm = OpenAILLM(api_key=api_key, model="gpt-4o-mini")
+    llm = OpenAILLM(api_key=api_key, model="gpt-4o")
 
     chain = ConversationChain(
         agent=llm,
@@ -189,7 +189,7 @@ async def personality_conversations():
         print("❌ OPENAI_API_KEY not set")
         return
 
-    llm = OpenAILLM(api_key=api_key, model="gpt-4o-mini")
+    llm = OpenAILLM(api_key=api_key, model="gpt-4o")
 
     # Pirate assistant
     pirate = ConversationChain(

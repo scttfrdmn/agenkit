@@ -281,9 +281,9 @@ func example3ABTesting() {
 
 	// Test multiple models at once
 	abTest, _ := composition.NewParallelAgent("ab-test",
-		NewLLMAgent("gpt-4", "GPT-4", 500*time.Millisecond, 0.95),
-		NewLLMAgent("gpt-3.5", "GPT-3.5-Turbo", 200*time.Millisecond, 0.75),
-		NewLLMAgent("claude", "Claude-3", 300*time.Millisecond, 0.90),
+		NewLLMAgent("claude-opus", "Claude-Opus-5.5", 500*time.Millisecond, 0.95),
+		NewLLMAgent("gpt-4o-mini", "GPT-4o-mini", 200*time.Millisecond, 0.75),
+		NewLLMAgent("claude-sonnet", "Claude-Sonnet-5.5", 300*time.Millisecond, 0.90),
 		NewLLMAgent("llama", "Llama-3", 100*time.Millisecond, 0.70),
 	)
 

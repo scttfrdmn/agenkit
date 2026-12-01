@@ -41,7 +41,7 @@ All pattern classes, adapters, and middleware wrappers implement this interface.
 
 ```python
 AnthropicClient(
-    model: str = "claude-sonnet-4-6",
+    model: str = "claude-sonnet-5-5",
     api_key: str | None = None,     # falls back to ANTHROPIC_API_KEY env var
     max_tokens: int = 4096,
     temperature: float = 1.0,

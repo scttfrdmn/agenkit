@@ -11,7 +11,7 @@
  * Setup:
  *   1. Install and run LiteLLM proxy:
  *      pip install litellm
- *      litellm --model gpt-3.5-turbo
+ *      litellm --model gpt-4o
  *   2. Or use Docker:
  *      docker run -p 4000:4000 ghcr.io/berriai/litellm:latest
  *   3. Run this example:
@@ -29,7 +29,7 @@ async function main() {
   console.log();
 
   console.log('Make sure LiteLLM proxy is running:');
-  console.log('  litellm --model gpt-3.5-turbo');
+  console.log('  litellm --model gpt-4o');
   console.log('  or');
   console.log('  docker run -p 4000:4000 ghcr.io/berriai/litellm:latest');
   console.log();
@@ -37,7 +37,7 @@ async function main() {
   // Create LiteLLM adapter
   const adapter = new LiteLLMAdapter({
     baseUrl: 'http://localhost:4000',
-    model: 'gpt-3.5-turbo',
+    model: 'gpt-4o',
     temperature: 0.7,
     maxTokens: 1024,
   });
@@ -137,19 +137,19 @@ async function main() {
   console.log();
 
   console.log('LiteLLM supports 100+ providers:');
-  console.log('  OpenAI: gpt-4, gpt-3.5-turbo');
-  console.log('  Anthropic: claude-3-5-sonnet-20241022');
-  console.log('  AWS Bedrock: bedrock/anthropic.claude-v2');
-  console.log('  Google Gemini: gemini/gemini-pro');
-  console.log('  Azure OpenAI: azure/gpt-4');
+  console.log('  OpenAI: gpt-4o');
+  console.log('  Anthropic: claude-sonnet-5-5');
+  console.log('  AWS Bedrock: bedrock/us.anthropic.claude-sonnet-5-5');
+  console.log('  Google Gemini: gemini/gemini-3.6-flash');
+  console.log('  Azure OpenAI: azure/gpt-4o');
   console.log('  Local Ollama: ollama/llama2');
   console.log();
 
-  // Example with GPT-4 (if available)
-  console.log('Switching to GPT-4 (if configured in LiteLLM):');
-  const gpt4Adapter = new LiteLLMAdapter({
+  // Example with Claude (if available)
+  console.log('Switching to Claude Sonnet 5.5 (if configured in LiteLLM):');
+  const claudeAdapter = new LiteLLMAdapter({
     baseUrl: 'http://localhost:4000',
-    model: 'gpt-4',
+    model: 'claude-sonnet-5-5',
     temperature: 0.7,
     maxTokens: 200,
   });
@@ -163,11 +163,11 @@ async function main() {
   console.log();
 
   try {
-    const response4 = await gpt4Adapter.process(message4);
-    console.log(`GPT-4 (via LiteLLM): ${response4.content}`);
+    const response4 = await claudeAdapter.process(message4);
+    console.log(`Claude Sonnet 5.5 (via LiteLLM): ${response4.content}`);
     console.log();
   } catch (error) {
-    console.log('Note: GPT-4 model not configured in LiteLLM proxy');
+    console.log('Note: Claude Sonnet 5.5 not configured in LiteLLM proxy');
     console.log();
   }
 
@@ -209,7 +209,7 @@ async function main() {
   console.log();
   console.log('const secureAdapter = new LiteLLMAdapter({');
   console.log('  baseUrl: "https://your-litellm-proxy.com",');
-  console.log('  model: "gpt-4",');
+  console.log('  model: "gpt-4o",');
   console.log('  apiKey: process.env.LITELLM_API_KEY,');
   console.log('});');
   console.log();
@@ -258,7 +258,7 @@ main().catch((error) => {
   console.error('');
   console.error('Make sure LiteLLM proxy is running:');
   console.error('  pip install litellm');
-  console.error('  litellm --model gpt-3.5-turbo');
+  console.error('  litellm --model gpt-4o');
   console.error('');
   process.exit(1);
 });

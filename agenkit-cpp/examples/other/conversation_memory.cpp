@@ -54,7 +54,7 @@ int main() {
     try {
         OpenAIConfig config;
         config.api_key = api_key;
-        config.model = OpenAIModels::GPT_4O;
+        config.model = "gpt-4o";
         config.temperature = 0.7;
         config.max_tokens = 200;
 
@@ -116,7 +116,7 @@ int main() {
     try {
         OpenAIConfig config;
         config.api_key = api_key;
-        config.model = OpenAIModels::GPT_4_TURBO;
+        config.model = "gpt-4o";
         config.temperature = 0.7;
         config.max_tokens = 250;
 

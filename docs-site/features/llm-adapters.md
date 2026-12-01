@@ -22,9 +22,9 @@ First-class support with dedicated adapters:
 
 | Provider | Adapter | Models | Use Case |
 |----------|---------|--------|----------|
-| **Anthropic** | `AnthropicLLM` | Claude 3.5 Sonnet, Haiku, Opus | Best reasoning, long context |
-| **OpenAI** | `OpenAILLM` | GPT-4, GPT-4 Turbo, GPT-3.5 | General purpose, function calling |
-| **Google Gemini** | `GeminiLLM` | Gemini Pro, Flash, Ultra | Google Cloud integration |
+| **Anthropic** | `AnthropicLLM` | Claude Sonnet 5.5, Opus 5.5, Haiku 5.5 | Best reasoning, long context |
+| **OpenAI** | `OpenAILLM` | GPT-4o, GPT-4o mini | General purpose, function calling |
+| **Google Gemini** | `GeminiLLM` | Gemini 3.6 Flash | Google Cloud integration |
 | **AWS Bedrock** | `BedrockLLM` | Claude, Llama, Mistral, Titan | Enterprise AWS deployments |
 | **Ollama** | `OllamaLLM` | Llama 2/3, Mistral, CodeLlama | Local/on-premises |
 
@@ -112,7 +112,7 @@ from agenkit.adapters.llm import AnthropicLLM
 
 llm = AnthropicLLM(
     api_key="your-api-key",
-    model="claude-3-5-sonnet-20241022"  # Latest Claude
+    model="claude-sonnet-5-5"  # Latest Claude
 )
 
 response = await llm.complete(
@@ -150,7 +150,7 @@ from agenkit.adapters.llm import GeminiLLM
 
 llm = GeminiLLM(
     api_key="your-api-key",
-    model="gemini-2.0-flash-exp"
+    model="gemini-3.6-flash"
 )
 
 response = await llm.complete(messages, max_tokens=1024)
@@ -162,7 +162,7 @@ response = await llm.complete(messages, max_tokens=1024)
 from agenkit.adapters.llm import BedrockLLM
 
 llm = BedrockLLM(
-    model_id="anthropic.claude-3-5-sonnet-20241022-v2:0",
+    model_id="us.anthropic.claude-sonnet-5-5",
     profile_name="aws",  # or use IAM role
     region_name="us-east-1"
 )
@@ -189,10 +189,10 @@ response = await llm.complete(messages)
 from agenkit.adapters.llm import LiteLLMLLM
 
 # OpenAI via LiteLLM
-llm = LiteLLMLLM(model="gpt-4", api_key="...")
+llm = LiteLLMLLM(model="gpt-4o", api_key="...")
 
 # Azure OpenAI
-llm = LiteLLMLLM(model="azure/gpt-4", api_key="...")
+llm = LiteLLMLLM(model="azure/gpt-4o", api_key="...")
 
 # Local Ollama
 llm = LiteLLMLLM(model="ollama/llama2")
@@ -286,7 +286,7 @@ client = llm.unwrap()
 
 # Use Anthropic-specific features
 response = await client.messages.create(
-    model="claude-3-5-sonnet-20241022",
+    model="claude-sonnet-5-5",
     max_tokens=1024,
     messages=[...],
     # Anthropic-specific parameters
@@ -436,10 +436,10 @@ if "usage" in response.metadata:
 
 | Task | Recommended Models |
 |------|-------------------|
-| **Complex Reasoning** | Claude 3.5 Sonnet, GPT-4 |
-| **Fast/Cheap** | Claude Haiku, GPT-3.5, Gemini Flash |
-| **Long Context** | Claude 3.5 Sonnet (200K), GPT-4 Turbo (128K) |
-| **Code Generation** | Claude 3.5 Sonnet, GPT-4, CodeLlama (Ollama) |
+| **Complex Reasoning** | Claude Opus 5.5, Claude Sonnet 5.5 |
+| **Fast/Cheap** | Claude Haiku 5.5, GPT-4o mini, Gemini 3.6 Flash |
+| **Long Context** | Claude Sonnet 5.5 / Opus 5.5 (1M) |
+| **Code Generation** | Claude Sonnet 5.5, Claude Opus 5.5, CodeLlama (Ollama) |
 | **Local/Private** | Ollama (Llama 2/3, Mistral) |
 
 ## Examples
@@ -466,10 +466,10 @@ See the [examples/llm/](https://github.com/scttfrdmn/agenkit/tree/main/examples/
 
 **A:** It depends on your needs:
 
-- **Best overall**: Claude 3.5 Sonnet (via Anthropic or Bedrock)
-- **Fastest**: Gemini Flash, Claude Haiku
-- **Cheapest**: GPT-3.5 Turbo, Claude Haiku
-- **Most capable**: GPT-4, Claude 3.5 Sonnet
+- **Best overall**: Claude Sonnet 5.5 (via Anthropic or Bedrock)
+- **Fastest**: Gemini 3.6 Flash, Claude Haiku 5.5
+- **Cheapest**: Claude Haiku 5.5, GPT-4o mini
+- **Most capable**: Claude Opus 5.5
 - **Local/Private**: Ollama with Llama 2/3
 
 ### Q: Can I use multiple providers in one application?

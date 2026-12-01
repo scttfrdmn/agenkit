@@ -232,9 +232,9 @@ The orchestrator uses LiteLLM to interface with multiple providers:
 class ReviewOrchestrator(Agent):
     def __init__(self, anthropic_key, openai_key, google_key):
         self._reviewers = {
-            "claude": LiteLLMLLM(model="claude-3-5-sonnet-20241022", api_key=anthropic_key),
-            "gpt4": LiteLLMLLM(model="gpt-4-turbo", api_key=openai_key),
-            "gemini": LiteLLMLLM(model="gemini-pro", api_key=google_key),
+            "claude": LiteLLMLLM(model="claude-sonnet-5-5", api_key=anthropic_key),
+            "gpt4": LiteLLMLLM(model="gpt-4o", api_key=openai_key),
+            "gemini": LiteLLMLLM(model="gemini-3.6-flash", api_key=google_key),
         }
 
     async def process(self, message: Message) -> Message:
@@ -350,9 +350,9 @@ Add a 4th reviewer (e.g., Cohere):
 
 ```python
 self._reviewers = {
-    "claude": LiteLLMLLM(model="claude-3-5-sonnet-20241022", api_key=anthropic_key),
-    "gpt4": LiteLLMLLM(model="gpt-4-turbo", api_key=openai_key),
-    "gemini": LiteLLMLLM(model="gemini-pro", api_key=google_key),
+    "claude": LiteLLMLLM(model="claude-sonnet-5-5", api_key=anthropic_key),
+    "gpt4": LiteLLMLLM(model="gpt-4o", api_key=openai_key),
+    "gemini": LiteLLMLLM(model="gemini-3.6-flash", api_key=google_key),
     "cohere": LiteLLMLLM(model="command-r-plus", api_key=cohere_key),  # NEW
 }
 

@@ -183,7 +183,7 @@ import (
 // LLMClient accepts anything implementing Complete(ctx, messages, ...opts) —
 // every shipped adapter satisfies that structurally, so no wrapper is needed.
 agent, err := patterns.NewConversationalAgent(&patterns.ConversationalAgentConfig{
-	LLMClient:    llm.NewAnthropicLLM(apiKey, "claude-sonnet-4-5"),
+	LLMClient:    llm.NewAnthropicLLM(apiKey, "claude-sonnet-5-5"),
 	SystemPrompt: "You are a helpful assistant.",
 	MaxHistory:   10,
 })

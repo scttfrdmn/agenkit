@@ -59,7 +59,7 @@ async def basic_chat_agent():
         return
 
     # Create agent with Anthropic
-    llm = AnthropicLLM(api_key=api_key, model="claude-3-haiku-20240307")
+    llm = AnthropicLLM(api_key=api_key, model="claude-haiku-5-5")
     agent = ChatAgent(llm)
 
     # Have a conversation
@@ -90,7 +90,7 @@ async def swappable_agent():
 
     # Start with Anthropic
     print("Starting with Anthropic Claude...")
-    llm = AnthropicLLM(api_key=anthropic_key, model="claude-3-haiku-20240307")
+    llm = AnthropicLLM(api_key=anthropic_key, model="claude-haiku-5-5")
     agent = ChatAgent(llm)
 
     response = await agent.chat("What is 2+2?")
@@ -98,7 +98,7 @@ async def swappable_agent():
 
     # Switch to OpenAI (agent code stays the same!)
     print("Switching to OpenAI GPT...")
-    agent.llm = OpenAILLM(api_key=openai_key, model="gpt-4o-mini")
+    agent.llm = OpenAILLM(api_key=openai_key, model="gpt-4o")
 
     response = await agent.chat("What about 3+3?")
     print(f"GPT: {response}\n")
@@ -136,7 +136,7 @@ async def specialized_agents():
         print("❌ OPENAI_API_KEY not set")
         return
 
-    llm = OpenAILLM(api_key=api_key, model="gpt-4o-mini")
+    llm = OpenAILLM(api_key=api_key, model="gpt-4o")
 
     # Create specialized agents
     python_expert = SpecializedAgent(llm, "Python programming")
@@ -171,7 +171,7 @@ async def agent_with_task_pattern():
         async def call(self, messages: list[Message], **kwargs: Any) -> Message:
             return await self.llm.complete(messages, **kwargs)
 
-    llm = AnthropicLLM(api_key=api_key, model="claude-3-haiku-20240307")
+    llm = AnthropicLLM(api_key=api_key, model="claude-haiku-5-5")
     agent = SimpleLLMAgent(llm)
 
     messages = [Message(role="user", content="Explain the Task pattern in one sentence.")]
@@ -246,8 +246,8 @@ async def production_agent_example():
         return
 
     # Primary and fallback LLMs
-    primary = AnthropicLLM(api_key=anthropic_key, model="claude-3-haiku-20240307")
-    fallback = OpenAILLM(api_key=openai_key, model="gpt-4o-mini")
+    primary = AnthropicLLM(api_key=anthropic_key, model="claude-haiku-5-5")
+    fallback = OpenAILLM(api_key=openai_key, model="gpt-4o")
 
     agent = ProductionAgent(primary_llm=primary, fallback_llm=fallback)
 

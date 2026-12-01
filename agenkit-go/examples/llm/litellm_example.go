@@ -14,7 +14,7 @@ import (
 
 func main() {
 	// LiteLLM proxy URL - default is http://localhost:4000
-	// Start LiteLLM with: litellm --model gpt-3.5-turbo
+	// Start LiteLLM with: litellm --model gpt-4o
 	baseURL := os.Getenv("LITELLM_BASE_URL")
 	if baseURL == "" {
 		baseURL = "http://localhost:4000"
@@ -26,10 +26,10 @@ func main() {
 	// Create LiteLLM adapter
 	var llmAdapter llm.LLM
 	if apiKey != "" {
-		llmAdapter = llm.NewLiteLLMLLMWithAuth(baseURL, "gpt-3.5-turbo", apiKey)
+		llmAdapter = llm.NewLiteLLMLLMWithAuth(baseURL, "gpt-4o", apiKey)
 		fmt.Println("Using LiteLLM with authentication")
 	} else {
-		llmAdapter = llm.NewLiteLLMLLM(baseURL, "gpt-3.5-turbo")
+		llmAdapter = llm.NewLiteLLMLLM(baseURL, "gpt-4o")
 		fmt.Println("Using LiteLLM without authentication")
 	}
 
@@ -166,13 +166,12 @@ func multipleProviders(baseURL, apiKey string) {
 		model string
 		note  string
 	}{
-		{"OpenAI", "gpt-3.5-turbo", "Default OpenAI model"},
-		{"OpenAI GPT-4", "gpt-4", "More capable OpenAI model"},
-		{"Anthropic", "claude-3-5-sonnet-20241022", "Claude Sonnet 3.5"},
-		{"Anthropic Haiku", "claude-3-haiku-20240307", "Fast, cost-effective Claude"},
-		{"AWS Bedrock", "bedrock/anthropic.claude-v2", "Claude on AWS Bedrock"},
-		{"Google Gemini", "gemini/gemini-pro", "Google's Gemini Pro"},
-		{"Azure OpenAI", "azure/gpt-35-turbo", "OpenAI on Azure"},
+		{"OpenAI", "gpt-4o", "Default OpenAI model"},
+		{"Anthropic", "claude-sonnet-5-5", "Claude Sonnet 5.5"},
+		{"Anthropic Haiku", "claude-haiku-5-5", "Fast, cost-effective Claude"},
+		{"AWS Bedrock", "bedrock/us.anthropic.claude-sonnet-5-5", "Claude on AWS Bedrock"},
+		{"Google Gemini", "gemini/gemini-3.6-flash", "Google's Gemini 3.6 Flash"},
+		{"Azure OpenAI", "azure/gpt-4o", "OpenAI on Azure"},
 		{"Cohere", "command-r-plus", "Cohere's Command R+"},
 		{"Ollama Local", "ollama/llama2", "Local Llama2 via Ollama"},
 		{"Ollama Mistral", "ollama/mistral", "Local Mistral via Ollama"},
@@ -185,8 +184,8 @@ func multipleProviders(baseURL, apiKey string) {
 	}
 
 	fmt.Println("\nTo use any provider, simply specify the model:")
-	fmt.Println("  llm := llm.NewLiteLLMLLM(baseURL, \"gpt-4\")")
-	fmt.Println("  llm := llm.NewLiteLLMLLM(baseURL, \"claude-3-5-sonnet-20241022\")")
+	fmt.Println("  llm := llm.NewLiteLLMLLM(baseURL, \"gpt-4o\")")
+	fmt.Println("  llm := llm.NewLiteLLMLLM(baseURL, \"claude-sonnet-5-5\")")
 	fmt.Println("  llm := llm.NewLiteLLMLLM(baseURL, \"ollama/llama2\")")
 
 	fmt.Println("\nTrying a simple request with default model...")
@@ -194,9 +193,9 @@ func multipleProviders(baseURL, apiKey string) {
 	// Create adapter with default model
 	var llmAdapter llm.LLM
 	if apiKey != "" {
-		llmAdapter = llm.NewLiteLLMLLMWithAuth(baseURL, "gpt-3.5-turbo", apiKey)
+		llmAdapter = llm.NewLiteLLMLLMWithAuth(baseURL, "gpt-4o", apiKey)
 	} else {
-		llmAdapter = llm.NewLiteLLMLLM(baseURL, "gpt-3.5-turbo")
+		llmAdapter = llm.NewLiteLLMLLM(baseURL, "gpt-4o")
 	}
 
 	messages := []*agenkit.Message{
@@ -208,7 +207,7 @@ func multipleProviders(baseURL, apiKey string) {
 		log.Printf("Error (this is expected if LiteLLM is not running): %v", err)
 		fmt.Println("\nTo start LiteLLM proxy:")
 		fmt.Println("  pip install litellm")
-		fmt.Println("  litellm --model gpt-3.5-turbo")
+		fmt.Println("  litellm --model gpt-4o")
 		fmt.Println("  # Or with config file: litellm --config litellm_config.yaml")
 		return
 	}

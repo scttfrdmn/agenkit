@@ -264,7 +264,7 @@ import os
 
 llm = OpenAILLM(
     api_key=os.getenv("OPENAI_API_KEY"),  # ✅ From environment
-    model="gpt-4-turbo"
+    model="gpt-4o"
 )
 ```
 
@@ -360,11 +360,11 @@ print(f"Total time: {time.time() - start:.2f}s")
 4. **Reflection** - 3-5 LLM calls (iterative refinement)
 5. **ReAct** - 6+ LLM calls (2 per step)
 
-**Example costs** (GPT-4 Turbo at $0.01/1K input tokens):
-- Task: $0.05
-- Planning: $0.04
-- ReAct (3 steps): $0.45
-- Reflection (3 iterations): $0.15
+**Example costs** (Claude Sonnet 5.5 at $2/1M input tokens):
+- Task: $0.01
+- Planning: $0.008
+- ReAct (3 steps): $0.09
+- Reflection (3 iterations): $0.03
 
 See [Pattern Book](../../agent-patterns-book/PATTERN_REFERENCE_GUIDE.md#cost--latency-reference) for detailed comparison.
 

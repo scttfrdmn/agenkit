@@ -295,7 +295,7 @@ Switching from OpenAI to self-hosted is a one-line change:
 # Before (OpenAI)
 from agenkit.adapters.llm import OpenAILLM
 
-llm = OpenAILLM(api_key="sk-...", model="gpt-4")
+llm = OpenAILLM(api_key="sk-...", model="gpt-4o")
 
 # After (Self-hosted vLLM)
 from agenkit.adapters.llm import OpenAICompatibleLLM

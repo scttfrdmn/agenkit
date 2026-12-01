@@ -167,11 +167,11 @@ async def main():
 
     # Initialize LLM agents
     print("\n🤖 Initializing agents...")
-    print("   Root agent: claude-haiku-3 (orchestration)")
-    print("   Sub agent: claude-haiku-3 (sub-queries)")
+    print("   Root agent: claude-haiku-5-5 (orchestration)")
+    print("   Sub agent: claude-haiku-5-5 (sub-queries)")
 
-    root_llm = AnthropicLLM(api_key=api_key, model="claude-3-haiku-20240307")
-    sub_llm = AnthropicLLM(api_key=api_key, model="claude-3-haiku-20240307")
+    root_llm = AnthropicLLM(api_key=api_key, model="claude-haiku-5-5")
+    sub_llm = AnthropicLLM(api_key=api_key, model="claude-haiku-5-5")
 
     root_agent = LLMAgent(root_llm)
     sub_agent = LLMAgent(sub_llm)

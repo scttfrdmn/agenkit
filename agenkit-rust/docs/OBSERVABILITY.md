@@ -561,7 +561,7 @@ fn init_json_logging() {
   "message": "processing complete",
   "span": {
     "name": "processor.process",
-    "model": "gpt-4-turbo",
+    "model": "gpt-4o",
     "temperature": "0.7",
     "message.role": "user"
   },

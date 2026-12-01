@@ -266,11 +266,11 @@ class DatabaseAugmentedAgent implements Agent {
 ```python
 from agenkit.patterns import ReActAgent, FallbackAgent
 
-# Primary: GPT-4 with tools
-primary = ReActAgent(OpenAILLM(model="gpt-4-turbo"), tools)
+# Primary: OpenAI with tools
+primary = ReActAgent(OpenAILLM(model="gpt-4o"), tools)
 
 # Backup: Claude with same tools
-backup = ReActAgent(AnthropicLLM(model="claude-3-5-sonnet-20241022"), tools)
+backup = ReActAgent(AnthropicLLM(model="claude-sonnet-5-5"), tools)
 
 # Compose with fallback
 reliable_agent = FallbackAgent([primary, backup])

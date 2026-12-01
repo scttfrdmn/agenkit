@@ -48,7 +48,7 @@ func iamRoleExample(ctx context.Context) {
 	// 2. Shared credentials file (~/.aws/credentials)
 	// 3. IAM role attached to EC2/ECS/EKS instance
 	llmAdapter, err := llm.NewBedrockLLM(ctx, llm.BedrockConfig{
-		ModelID: "anthropic.claude-3-5-sonnet-20241022-v2:0",
+		ModelID: "us.anthropic.claude-sonnet-5-5",
 		Region:  "us-east-1",
 	})
 	if err != nil {
@@ -86,7 +86,7 @@ func profileExample(ctx context.Context) {
 	}
 
 	llmAdapter, err := llm.NewBedrockLLM(ctx, llm.BedrockConfig{
-		ModelID: "anthropic.claude-3-5-sonnet-20241022-v2:0",
+		ModelID: "us.anthropic.claude-sonnet-5-5",
 		Region:  "us-east-1",
 		Profile: profile,
 	})
@@ -126,7 +126,7 @@ func explicitCredentialsExample(ctx context.Context) {
 	}
 
 	llmAdapter, err := llm.NewBedrockLLM(ctx, llm.BedrockConfig{
-		ModelID:         "anthropic.claude-3-5-sonnet-20241022-v2:0",
+		ModelID:         "us.anthropic.claude-sonnet-5-5",
 		Region:          "us-east-1",
 		AccessKeyID:     accessKey,
 		SecretAccessKey: secretKey,
@@ -157,7 +157,7 @@ func explicitCredentialsExample(ctx context.Context) {
 // streamingExample demonstrates streaming responses
 func streamingExample(ctx context.Context) {
 	llmAdapter, err := llm.NewBedrockLLM(ctx, llm.BedrockConfig{
-		ModelID: "anthropic.claude-3-5-sonnet-20241022-v2:0",
+		ModelID: "us.anthropic.claude-sonnet-5-5",
 		Region:  "us-east-1",
 	})
 	if err != nil {
@@ -193,7 +193,7 @@ func streamingExample(ctx context.Context) {
 // customParametersExample demonstrates using custom parameters
 func customParametersExample(ctx context.Context) {
 	llmAdapter, err := llm.NewBedrockLLM(ctx, llm.BedrockConfig{
-		ModelID: "anthropic.claude-3-5-sonnet-20241022-v2:0",
+		ModelID: "us.anthropic.claude-sonnet-5-5",
 		Region:  "us-east-1",
 	})
 	if err != nil {
@@ -234,7 +234,7 @@ func customParametersExample(ctx context.Context) {
 // conversationExample demonstrates a multi-turn conversation
 func conversationExample(ctx context.Context) {
 	llmAdapter, err := llm.NewBedrockLLM(ctx, llm.BedrockConfig{
-		ModelID: "anthropic.claude-3-5-sonnet-20241022-v2:0",
+		ModelID: "us.anthropic.claude-sonnet-5-5",
 		Region:  "us-east-1",
 	})
 	if err != nil {

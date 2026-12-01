@@ -137,11 +137,11 @@ Performance in agenkit systems is dominated by LLM call latency and cost. Networ
 
    | Task Type | Recommended Model | Rationale |
    |-----------|------------------|-----------|
-   | Binary classification | claude-haiku-3 | High accuracy, lowest cost |
-   | Entity extraction | claude-haiku-3 | Structured output, no reasoning needed |
-   | Summarization (short) | claude-haiku-3 | Sufficient for <2K token inputs |
-   | General reasoning | claude-sonnet-4 | Good balance of quality and cost |
-   | Complex multi-step | claude-opus-4 | Reserve for tasks that genuinely need it |
+   | Binary classification | claude-haiku-5-5 | High accuracy, lowest cost |
+   | Entity extraction | claude-haiku-5-5 | Structured output, no reasoning needed |
+   | Summarization (short) | claude-haiku-5-5 | Sufficient for <2K token inputs |
+   | General reasoning | claude-sonnet-5-5 | Good balance of quality and cost |
+   | Complex multi-step | claude-opus-5-5 | Reserve for tasks that genuinely need it |
 
 5. **Set explicit token budgets on every agent.**
    Unbounded agents can consume 10x their expected cost due to loops, verbose outputs, or adversarial inputs. Always configure `BudgetLimiter`.

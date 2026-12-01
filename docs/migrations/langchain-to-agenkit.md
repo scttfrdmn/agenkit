@@ -84,7 +84,7 @@ from langchain.chains import LLMChain
 from langchain_openai import ChatOpenAI
 
 # Create chain
-llm = ChatOpenAI(model="gpt-4")
+llm = ChatOpenAI(model="gpt-4o")
 prompt = PromptTemplate.from_template("Translate to French: {text}")
 chain = LLMChain(llm=llm, prompt=prompt)
 
@@ -100,7 +100,7 @@ from agenkit.adapters import OpenAIAdapter
 # Create agent
 class TranslationAgent(Agent):
     def __init__(self):
-        self.llm = OpenAIAdapter(model="gpt-4")
+        self.llm = OpenAIAdapter(model="gpt-4o")
 
     @property
     def name(self) -> str:
@@ -323,7 +323,7 @@ from agenkit.adapters import OpenAIAdapter
 
 # Create conversational agent
 agent = ConversationalAgent(
-    llm=OpenAIAdapter(model="gpt-4"),
+    llm=OpenAIAdapter(model="gpt-4o"),
     system_prompt="You are a helpful assistant.",
     max_history=10
 )
@@ -398,7 +398,7 @@ class CalculatorTool(Tool):
 
 # Create ReAct agent
 agent = ReActAgent(
-    llm=OpenAIAdapter(model="gpt-4"),
+    llm=OpenAIAdapter(model="gpt-4o"),
     tools=[SearchTool(), CalculatorTool()],
     max_iterations=5
 )
@@ -466,7 +466,7 @@ collection = client.create_collection("docs")
 
 # Create agent
 agent = ReActAgent(
-    llm=OpenAIAdapter(model="gpt-4"),
+    llm=OpenAIAdapter(model="gpt-4o"),
     tools=[RetrievalTool(collection)],
     max_iterations=3
 )
@@ -544,7 +544,7 @@ from langchain.prompts import PromptTemplate
 from langchain_openai import ChatOpenAI
 
 # Initialize
-llm = ChatOpenAI(model="gpt-4")
+llm = ChatOpenAI(model="gpt-4o")
 memory = ConversationBufferMemory()
 
 # Classification chain
@@ -587,7 +587,7 @@ from agenkit.middleware import RetryMiddleware, TimeoutMiddleware
 # Classification Agent
 class ClassificationAgent(Agent):
     def __init__(self):
-        self.llm = OpenAIAdapter(model="gpt-4")
+        self.llm = OpenAIAdapter(model="gpt-4o")
 
     @property
     def name(self) -> str:
@@ -619,7 +619,7 @@ class ClassificationAgent(Agent):
 class BillingAgent(ConversationalAgent):
     def __init__(self):
         super().__init__(
-            llm=OpenAIAdapter(model="gpt-4"),
+            llm=OpenAIAdapter(model="gpt-4o"),
             system_prompt=(
                 "You are a billing specialist. "
                 "Help customers with payment and subscription issues. "
@@ -631,7 +631,7 @@ class BillingAgent(ConversationalAgent):
 class TechnicalAgent(ConversationalAgent):
     def __init__(self):
         super().__init__(
-            llm=OpenAIAdapter(model="gpt-4"),
+            llm=OpenAIAdapter(model="gpt-4o"),
             system_prompt=(
                 "You are a technical support specialist. "
                 "Help customers troubleshoot technical issues. "
@@ -643,7 +643,7 @@ class TechnicalAgent(ConversationalAgent):
 class GeneralAgent(ConversationalAgent):
     def __init__(self):
         super().__init__(
-            llm=OpenAIAdapter(model="gpt-4"),
+            llm=OpenAIAdapter(model="gpt-4o"),
             system_prompt=(
                 "You are a general customer support agent. "
                 "Help customers with general inquiries. "

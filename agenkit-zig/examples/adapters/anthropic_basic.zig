@@ -26,8 +26,8 @@ pub fn main() !void {
 
     // Initialize Anthropic adapter
     // API key can be passed directly or via ANTHROPIC_API_KEY environment variable
-    // Available models: claude-3-opus-20240229, claude-3-sonnet-20240229, claude-3-haiku-20240307
-    var llm_impl = AnthropicLLM.init(allocator, "", "claude-3-sonnet-20240229") catch |err| {
+    // Available models: claude-opus-5-5, claude-sonnet-5-5, claude-haiku-5-5
+    var llm_impl = AnthropicLLM.init(allocator, "", "claude-sonnet-5-5") catch |err| {
         std.debug.print("Error: Failed to initialize Anthropic adapter: {}\n", .{err});
         std.debug.print("Make sure to set ANTHROPIC_API_KEY environment variable.\n", .{});
         std.debug.print("Get your API key at: https://console.anthropic.com/\n", .{});

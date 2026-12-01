@@ -389,13 +389,13 @@ openai.api_key = os.environ["OPENAI_API_KEY"]
 class OpenAILLM:
     async def process(self, message: Message) -> Message:
         response = await openai.ChatCompletion.acreate(
-            model="gpt-4",
+            model="gpt-4o",
             messages=[{"role": "user", "content": message.content}]
         )
         return Message(
             role="assistant",
             content=response.choices[0].message.content,
-            metadata={"model": "gpt-4", "tokens": response.usage.total_tokens}
+            metadata={"model": "gpt-4o", "tokens": response.usage.total_tokens}
         )
 ```
 
@@ -456,7 +456,7 @@ bedrock = boto3.client('bedrock-runtime')
 class BedrockLLM:
     async def process(self, message: Message) -> Message:
         response = bedrock.invoke_model(
-            modelId='anthropic.claude-3-sonnet-20240229-v1:0',
+            modelId='us.anthropic.claude-sonnet-5-5',
             body=json.dumps({
                 "messages": [{"role": "user", "content": message.content}],
                 "max_tokens": 1024,

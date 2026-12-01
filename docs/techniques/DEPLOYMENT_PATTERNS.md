@@ -21,7 +21,7 @@ A canary deployment sends a small percentage of traffic to a new agent version w
 
 ### When to Use
 
-- Deploying a new model (e.g., upgrading from claude-sonnet-4 to claude-opus-4)
+- Deploying a new model (e.g., upgrading from claude-sonnet-5-5 to claude-opus-5-5)
 - Rolling out a new system prompt or reasoning technique
 - Testing a new tool set on live traffic before full rollout
 
@@ -534,16 +534,16 @@ supervisor = SupervisorAgent(config)
 
 ## 4. Cost Optimization (Model Routing, Token Budgeting)
 
-LLM costs vary by 60x between the cheapest and most expensive models. A cost-aware routing strategy reduces costs by directing simple tasks to cheaper models without sacrificing quality on complex tasks.
+LLM costs vary by 40x between the cheapest and most expensive models. A cost-aware routing strategy reduces costs by directing simple tasks to cheaper models without sacrificing quality on complex tasks.
 
-### Model Cost Reference (November 2025)
+### Model Cost Reference (November 2026)
 
 | Model | Input $/1M | Output $/1M | Best For |
 |-------|-----------|-------------|----------|
-| claude-haiku-3 | $0.25 | $1.25 | Classification, extraction, simple Q&A |
-| claude-sonnet-4 | $3.00 | $15.00 | General reasoning, summarization |
-| claude-opus-4 | $15.00 | $75.00 | Complex multi-step reasoning, code review |
-| gpt-3.5-turbo | $0.50 | $1.50 | Simple chat, FAQ |
+| claude-haiku-5-5 | $0.10 | $0.50 | Classification, extraction, simple Q&A |
+| claude-sonnet-5-5 | $2.00 | $10.00 | General reasoning, summarization |
+| claude-opus-5-5 | $4.00 | $20.00 | Complex multi-step reasoning, code review |
+| gpt-4o-mini | $0.15 | $0.60 | Simple chat, FAQ |
 | gpt-4o | $2.50 | $10.00 | General purpose |
 
 ### CostAwareRouter
@@ -677,7 +677,7 @@ downgrade_limiter = BudgetLimiter(
     tracker,
     session_budget=0.50,
     action="switch_model",
-    model_switcher=lambda model: "claude-haiku-3",  # Always downgrade to haiku
+    model_switcher=lambda model: "claude-haiku-5-5",  # Always downgrade to haiku
 )
 ```
 
@@ -855,7 +855,7 @@ async def batch_process_documents(docs: list[str], agent: Agent) -> list[str]:
 | Canary Deployment | `RouterAgent`, custom `CanaryRouter` | Safe rollout with auto-rollback |
 | Blue/Green | `DurableAgent`, `S3CheckpointStorage` | Zero-downtime switch, no session loss |
 | Self-Healing | `SupervisorAgent`, `CheckpointStorage` | Automatic recovery from worker failures |
-| Cost Routing | `BudgetLimiter`, `CostTracker`, `RouterAgent` | 60x cost reduction for mixed workloads |
+| Cost Routing | `BudgetLimiter`, `CostTracker`, `RouterAgent` | Up to 40x cost reduction for mixed workloads |
 | Horizontal Scale | `BatchingMiddleware`, `DurableAgent` | High throughput, fault-tolerant sessions |
 
 For checkpointing internals and storage backends, see [docs/CHECKPOINTING.md](../CHECKPOINTING.md).

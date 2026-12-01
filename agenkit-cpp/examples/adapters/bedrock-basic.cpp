@@ -59,7 +59,7 @@ int main() {
     print_separator("AgentKit C++ - Amazon Bedrock Basic Example");
 
     std::cout << "Amazon Bedrock provides access to foundation models:\n";
-    std::cout << "  • Anthropic Claude (3.5 Sonnet, 3 Opus, 3 Haiku)\n";
+    std::cout << "  • Anthropic Claude (Sonnet 5.5, Opus 5.5, Haiku 5.5)\n";
     std::cout << "  • Meta Llama (3.2 90B, 11B, 3B, 1B)\n";
     std::cout << "  • Mistral (Large, 7B Instruct)\n";
     std::cout << "  • Amazon Titan (Premier, Express, Lite)\n\n";
@@ -68,11 +68,11 @@ int main() {
 
     try {
         // Example 1: Simple completion with Claude
-        print_separator("Example 1: Simple Completion with Claude 3.5 Sonnet");
+        print_separator("Example 1: Simple Completion with Claude Sonnet 5.5");
 
         BedrockConfig config;
         config.region = "us-east-1";
-        config.model = BedrockModels::CLAUDE_3_5_SONNET_V2;
+        config.model = "us.anthropic.claude-sonnet-5-5";
         config.temperature = 0.7;
         config.max_tokens = 1024;
 
@@ -135,8 +135,8 @@ int main() {
         std::string prompt = "Write a haiku about cloud computing.";
 
         std::vector<std::pair<std::string, std::string>> models = {
-            {"Claude 3.5 Sonnet", BedrockModels::CLAUDE_3_5_SONNET_V2},
-            {"Claude 3 Haiku", BedrockModels::CLAUDE_3_HAIKU},
+            {"Claude Sonnet 5.5", "us.anthropic.claude-sonnet-5-5"},
+            {"Claude Haiku 5.5", "us.anthropic.claude-haiku-5-5"},
             {"Llama 3.2 11B", BedrockModels::LLAMA_3_2_11B}
         };
 
@@ -174,7 +174,7 @@ int main() {
         for (double temp : {0.2, 0.7, 1.0}) {
             BedrockConfig config;
             config.region = "us-east-1";
-            config.model = BedrockModels::CLAUDE_3_HAIKU;
+            config.model = "us.anthropic.claude-haiku-5-5";
             config.temperature = temp;
             config.max_tokens = 50;
 
@@ -201,7 +201,7 @@ int main() {
     try {
         BedrockConfig config;
         config.region = "us-east-1";
-        config.model = BedrockModels::CLAUDE_3_5_SONNET_V2;
+        config.model = "us.anthropic.claude-sonnet-5-5";
         config.temperature = 0.8;
         config.max_tokens = 200;
         config.top_p = 0.9;
@@ -242,7 +242,7 @@ int main() {
         for (const auto& region : regions) {
             BedrockConfig config;
             config.region = region;
-            config.model = BedrockModels::CLAUDE_3_HAIKU;
+            config.model = "us.anthropic.claude-haiku-5-5";
             config.max_tokens = 50;
 
             std::cout << "Region: " << region << "\n";
@@ -259,10 +259,9 @@ int main() {
     print_separator("Example 6: Available Model Constants");
 
     std::cout << "Anthropic Claude models:\n";
-    std::cout << "  • " << BedrockModels::CLAUDE_3_5_SONNET_V2 << "\n";
-    std::cout << "  • " << BedrockModels::CLAUDE_3_5_SONNET << "\n";
-    std::cout << "  • " << BedrockModels::CLAUDE_3_OPUS << "\n";
-    std::cout << "  • " << BedrockModels::CLAUDE_3_HAIKU << "\n\n";
+    std::cout << "  • us.anthropic.claude-opus-5-5\n";
+    std::cout << "  • us.anthropic.claude-sonnet-5-5\n";
+    std::cout << "  • us.anthropic.claude-haiku-5-5\n\n";
 
     std::cout << "Meta Llama models:\n";
     std::cout << "  • " << BedrockModels::LLAMA_3_2_90B << "\n";

@@ -207,7 +207,7 @@ from tests.helpers import JudgeAgent
 @pytest.fixture(scope="session")
 def judge_llm():
     """Session-scoped LLM for judging — reuse across all tests."""
-    return OpenAIAgent(model="gpt-4o-mini", temperature=0)
+    return OpenAIAgent(model="gpt-4o", temperature=0)
 
 
 @pytest.fixture

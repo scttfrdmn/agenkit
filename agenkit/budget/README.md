@@ -15,7 +15,7 @@ from agenkit.budget import CostTracker, BudgetLimiter
 # Track costs
 tracker = CostTracker()
 await tracker.record_cost(
-    "session-123", "assistant", "claude-sonnet-4", input_tokens=1000, output_tokens=500
+    "session-123", "assistant", "claude-sonnet-5-5", input_tokens=1000, output_tokens=500
 )
 
 # Enforce budget
@@ -32,13 +32,13 @@ Pricing data for major LLM providers:
 - **Anthropic**: current Claude models at list prices as of 2026-11-30, with
   per-model prompt-cache rates and the Haiku 5.5 tier above 100K prompt tokens
 - **OpenAI**: GPT-4o, o3, o3-mini
-- **Google**: Gemini 2.0, Pro
+- **Google**: Gemini 3.6 Flash
 
 Bedrock inference-profile IDs (`us.anthropic.claude-sonnet-5`), ARNs, `-v1:0`
 versions, snapshot dates and Vertex `@` IDs resolve to their base model
 (`normalize_model_id`). Bedrock sets its own prices, so for exact Bedrock costs
 price the exact ID you call:
-`tracker.model_pricing.set_rates("us.anthropic.claude-sonnet-5", 2.20, 11.00)`.
+`tracker.model_pricing.set_rates("us.anthropic.claude-sonnet-5-5", 2.20, 11.00)`.
 
 ### 2. CostTracker
 
@@ -69,9 +69,9 @@ Enforce cost budgets:
 
 Intelligent model routing based on complexity:
 
-- Simple queries → Cheap model (Haiku)
-- Medium queries → Mid-tier (Sonnet 4)
-- Complex queries → Expensive (Opus 4, o3)
+- Simple queries → Cheap model (Haiku 5.5)
+- Medium queries → Mid-tier (Sonnet 5.5)
+- Complex queries → Expensive (Opus 5.5, o3)
 - Heuristic or LLM-based complexity detection
 
 ## Real-World Scenario
@@ -81,8 +81,8 @@ Intelligent model routing based on complexity:
 ```text
 Processes: 1000 requests
 Tokens: 10M input + 5M output
-Model: Claude Opus 4
-Cost: $150 (input) + $375 (output) = $525 💸
+Model: Claude Opus 5.5
+Cost: $40 (input) + $100 (output) = $140 💸
 ```
 
 **With budget management:**
@@ -92,7 +92,7 @@ tracker = CostTracker()
 limiter = BudgetLimiter(tracker, session_budget=100.00, action="error")
 optimizer = ModelOptimizer(cheap, medium, expensive)  # Route intelligently
 
-# Cost: ~$50 (10x savings) ✅
+# Cost: ~$14 (10x savings) ✅
 ```
 
 ## Examples
@@ -116,7 +116,7 @@ tracker = CostTracker(storage=InMemoryStorage())
 await tracker.record_cost(
     session_id="session-123",
     agent_name="assistant",
-    model="claude-sonnet-4",
+    model="claude-sonnet-5-5",
     input_tokens=1000,
     output_tokens=500,
     metadata={"request_id": "req-456"},
@@ -147,13 +147,13 @@ wrapped_agent = limiter(agent)
 
 ```python
 optimizer = ModelOptimizer(
-    cheap_model="claude-haiku-3",
-    medium_model="claude-sonnet-4",
-    expensive_model="claude-opus-4",
+    cheap_model="claude-haiku-5-5",
+    medium_model="claude-sonnet-5-5",
+    expensive_model="claude-opus-5-5",
     llm_clients={
-        "claude-haiku-3": haiku_client,
-        "claude-sonnet-4": sonnet_client,
-        "claude-opus-4": opus_client,
+        "claude-haiku-5-5": haiku_client,
+        "claude-sonnet-5-5": sonnet_client,
+        "claude-opus-5-5": opus_client,
     },
     complexity_detector=HeuristicComplexityDetector(),
 )
@@ -181,7 +181,7 @@ python examples/budget/cost_tracking_demo.py
 | Claude Haiku 5.5 (≤100K prompt) | $0.10 | $0.50 |
 | GPT-4o | $2.50 | $10.00 |
 | o3 | $5.00 | $15.00 |
-| Gemini 2.0 Flash | $0.00 | $0.00 (free tier) |
+| Gemini 3.6 Flash | $1.50 | $7.50 |
 
 The full table, including cache rates, is in `models.py`.
 

@@ -286,7 +286,7 @@ Accurate token estimation:
 ```python
 from agenkit.memory import TokenCounter
 
-counter = TokenCounter(model="claude-sonnet-4")
+counter = TokenCounter(model="claude-sonnet-5-5")
 
 # Count tokens in message
 tokens = counter.count_message(message)
@@ -299,7 +299,7 @@ print(f"Conversation uses {total} tokens")
 
 **Go:**
 ```go
-counter := memory.NewTokenCounter("claude-sonnet-4")
+counter := memory.NewTokenCounter("claude-sonnet-5-5")
 
 // Count tokens
 tokens := counter.CountMessage(message)

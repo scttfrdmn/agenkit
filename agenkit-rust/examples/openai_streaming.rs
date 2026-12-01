@@ -18,7 +18,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let config = OpenAIConfig {
         api_key: std::env::var("OPENAI_API_KEY")
             .expect("OPENAI_API_KEY environment variable not set"),
-        model: "gpt-4o-mini".to_string(),
+        model: "gpt-4o".to_string(),
         temperature: 1.0,
         max_tokens: 1024,
         ..Default::default()

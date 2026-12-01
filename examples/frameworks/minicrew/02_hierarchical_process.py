@@ -39,7 +39,7 @@ async def manager_coordination_example():
         print("❌ OPENAI_API_KEY not set")
         return
 
-    llm = OpenAILLM(api_key=api_key, model="gpt-4o-mini")
+    llm = OpenAILLM(api_key=api_key, model="gpt-4o")
 
     # Create team with manager
     print("\n👥 Creating managed team...")
@@ -122,7 +122,7 @@ async def quality_assurance_example():
 
     from minicrew import CrewMember
 
-    llm = OpenAILLM(api_key=api_key, model="gpt-4o-mini")
+    llm = OpenAILLM(api_key=api_key, model="gpt-4o")
 
     # Create QA-focused manager
     qa_manager = CrewMember(
@@ -199,7 +199,7 @@ async def delegation_example():
 
     from minicrew import CrewMember
 
-    llm = OpenAILLM(api_key=api_key, model="gpt-4o-mini")
+    llm = OpenAILLM(api_key=api_key, model="gpt-4o")
 
     # Create diverse team
     manager = CrewMember(

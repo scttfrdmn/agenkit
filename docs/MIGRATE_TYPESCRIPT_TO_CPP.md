@@ -369,7 +369,7 @@ function findAgent(name: string): Agent | undefined {
     return agents.find(a => a.name === name);
 }
 
-const agent = findAgent('gpt-4');
+const agent = findAgent('gpt-4o');
 if (agent !== undefined) {
     await agent.process(message);
 }
@@ -387,7 +387,7 @@ std::optional<Agent*> findAgent(const std::string& name) {
     return std::nullopt;
 }
 
-auto agent = findAgent("gpt-4");
+auto agent = findAgent("gpt-4o");
 if (agent.has_value()) {
     agent.value()->process(msg).get();
 }

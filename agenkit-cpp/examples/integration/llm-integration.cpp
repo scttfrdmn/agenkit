@@ -52,7 +52,7 @@ void example_openai() {
     try {
         OpenAIConfig config;
         config.api_key = api_key;
-        config.model = "gpt-3.5-turbo";
+        config.model = "gpt-4o";
         config.temperature = 0.7;
         config.max_tokens = 150;
 
@@ -89,7 +89,7 @@ void example_anthropic() {
     try {
         ClaudeConfig config;
         config.api_key = api_key;
-        config.model = "claude-3-5-sonnet-20241022";
+        config.model = "claude-sonnet-5-5";
         config.max_tokens = 150;
 
         ClaudeAgent claude(config);

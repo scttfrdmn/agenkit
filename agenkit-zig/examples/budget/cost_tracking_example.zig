@@ -41,7 +41,7 @@ pub fn main() !void {
     _ = try tracker.recordCost(
         "session-bob",
         "analyst",
-        "claude-opus-4", // Expensive model for complex reasoning
+        "claude-opus-5-5", // Expensive model for complex reasoning
         2000, // input tokens
         1500, // output tokens
         5000, // thinking tokens (extended thinking)

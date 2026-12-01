@@ -437,7 +437,7 @@ class OpenAIAgent implements Agent {
 
 interface OpenAIAgentConfig {
   apiKey: string;
-  model: string;           // e.g., 'gpt-4o', 'gpt-4-turbo', 'gpt-3.5-turbo'
+  model: string;           // e.g., 'gpt-4o'
   temperature?: number;    // 0.0 to 2.0 (default: 1.0)
   maxTokens?: number;      // max tokens in response (default: 1024)
   topP?: number;           // 0.0 to 1.0 (default: 1.0)
@@ -490,7 +490,7 @@ class AnthropicAgent implements Agent {
 
 interface AnthropicAgentConfig {
   apiKey: string;
-  model: string;           // e.g., 'claude-sonnet-4-20250514', 'claude-3-5-haiku-20241022'
+  model: string;           // e.g., 'claude-sonnet-5-5', 'claude-haiku-5-5'
   temperature?: number;    // 0.0 to 1.0 (default: 1.0)
   maxTokens?: number;      // max tokens in response (default: 1024)
   topP?: number;           // 0.0 to 1.0 (default: 1.0)
@@ -505,7 +505,7 @@ import { AnthropicAgent, createMessage } from '@agenkit/core';
 
 const agent = new AnthropicAgent({
   apiKey: process.env.ANTHROPIC_API_KEY!,
-  model: 'claude-sonnet-4-20250514',
+  model: 'claude-sonnet-5-5',
   temperature: 1.0,
   maxTokens: 4096,
 });

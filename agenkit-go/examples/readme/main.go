@@ -151,7 +151,7 @@ func conversational(ctx context.Context, apiKey string) error {
 	// LLMClient accepts anything implementing Complete — every shipped adapter
 	// does, structurally, with no wrapper.
 	agent, err := patterns.NewConversationalAgent(&patterns.ConversationalAgentConfig{
-		LLMClient:    llm.NewAnthropicLLM(apiKey, "claude-sonnet-4-5"),
+		LLMClient:    llm.NewAnthropicLLM(apiKey, "claude-sonnet-5-5"),
 		SystemPrompt: "You are a helpful assistant.",
 		MaxHistory:   10,
 	})

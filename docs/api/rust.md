@@ -62,7 +62,7 @@ pub enum AgentError {
 
 ```rust
 pub struct AnthropicConfig {
-    pub model: String,          // default: "claude-sonnet-4-6"
+    pub model: String,          // default: "claude-sonnet-5-5"
     pub api_key: String,        // or ANTHROPIC_API_KEY env var
     pub max_tokens: u32,        // default: 4096
     // Deprecated and ignored (never sent; the API rejects them, #1071):

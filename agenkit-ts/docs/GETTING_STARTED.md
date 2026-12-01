@@ -569,7 +569,7 @@ import { AnthropicAgent, createMessage } from '@agenkit/core';
 
 const agent = new AnthropicAgent({
   apiKey: process.env.ANTHROPIC_API_KEY!,
-  model: 'claude-sonnet-4-20250514',
+  model: 'claude-sonnet-5-5',
   temperature: 1.0,  // 0.0 to 1.0 for Anthropic
   maxTokens: 4096,
   systemPrompt: 'You are a TypeScript expert.',

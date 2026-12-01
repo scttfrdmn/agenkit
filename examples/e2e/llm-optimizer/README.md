@@ -36,17 +36,19 @@ python3 main.py interactive
 
 | Model | Cost/1K tokens | Quality | Use Case |
 |-------|---------------|---------|----------|
-| gpt-4 | $0.030 | 9.5/10 | Critical requests |
-| claude-2 | $0.010 | 9.0/10 | Complex requests |
-| gpt-3.5-turbo | $0.002 | 7.5/10 | Standard requests |
-| llama-2-70b | $0.001 | 6.5/10 | Simple requests |
+| claude-opus-5-5 | $0.020 | 9.5/10 | Critical requests |
+| claude-sonnet-5-5 | $0.010 | 9.0/10 | Complex requests |
+| gpt-4o-mini | $0.0006 | 7.5/10 | Standard requests |
+| llama-2-70b | $0.0002 | 6.5/10 | Simple requests |
+
+Costs are the list output-token price per 1K tokens (self-hosted Llama is a nominal figure).
 
 ## Routing Logic
 
-- **Simple** (< 50 tokens, basic queries) → llama-2-70b ($0.001/1K)
-- **Medium** (50-200 tokens, standard) → gpt-3.5-turbo ($0.002/1K)
-- **Complex** (> 200 tokens, analysis) → claude-2 ($0.010/1K)
-- **Critical** (medical, legal, financial) → gpt-4 ($0.030/1K)
+- **Simple** (< 50 tokens, basic queries) → llama-2-70b ($0.0002/1K)
+- **Medium** (50-200 tokens, standard) → gpt-4o-mini ($0.0006/1K)
+- **Complex** (> 200 tokens, analysis) → claude-sonnet-5-5 ($0.010/1K)
+- **Critical** (medical, legal, financial) → claude-opus-5-5 ($0.020/1K)
 
 ## Example Output
 
@@ -57,21 +59,21 @@ REQUEST: What is Python?
 Complexity: simple (confidence: 0.85)
 Reasoning: Short prompt (3 tokens) or simple keywords
 Primary Model: llama-2-70b
-Estimated Cost: $0.000003
-✓ Success with llama-2-70b (800ms, $0.000003)
+Estimated Cost: $0.000001
+✓ Success with llama-2-70b (800ms, $0.000001)
 
 ======================================================================
 COST OPTIMIZATION SUMMARY
 ======================================================================
 Total Requests: 5
-Total Cost: $0.000156
-Avg Cost/Request: $0.000031
+Total Cost: $0.000323
+Avg Cost/Request: $0.000065
 Success Rate: 100.0%
 
 Cost Analysis:
-  If all requests used gpt-4: $0.001500
-  Actual cost with routing: $0.000156
-  💰 Savings: $0.001344 (89.6% reduction)
+  If all requests used claude-opus-5-5: $0.000760
+  Actual cost with routing: $0.000323
+  💰 Savings: $0.000437 (57.5% reduction)
 ```
 
 ## Programmatic Usage
@@ -156,10 +158,10 @@ class CustomRouter(LLMRouter):
         # Your custom routing logic
         if "urgent" in prompt.lower():
             return RoutingDecision(
-                primary_model="gpt-4",
-                fallback_models=["claude-2"],
+                primary_model="claude-opus-5-5",
+                fallback_models=["claude-sonnet-5-5"],
                 reasoning="Urgent request",
-                estimated_cost=0.03,
+                estimated_cost=0.02,
             )
         return super().route(prompt, context)
 ```
@@ -168,9 +170,9 @@ class CustomRouter(LLMRouter):
 
 Typical savings: **70-90%** compared to always using premium models
 
-Example scenarios:
-- 100 simple queries: Save $2.90 (llama-2 vs gpt-4)
-- 100 medium queries: Save $2.80 (gpt-3.5 vs gpt-4)
+Example scenarios (1K tokens per query):
+- 100 simple queries: Save $1.98 (llama-2 vs claude-opus-5-5)
+- 100 medium queries: Save $1.94 (gpt-4o-mini vs claude-opus-5-5)
 - Mixed workload: Save 80%+ on average
 
 ---

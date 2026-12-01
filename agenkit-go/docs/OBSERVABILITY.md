@@ -203,7 +203,7 @@ func (a *MyAgent) Process(ctx context.Context, msg *agenkit.Message) (*agenkit.M
     defer span.End()
 
     span.SetAttributes(
-        attribute.String("model", "claude-3-5-sonnet"),
+        attribute.String("model", "claude-sonnet-5-5"),
         attribute.Int("max_tokens", 1024),
     )
 
@@ -322,7 +322,7 @@ func (a *MyAgent) Process(ctx context.Context, msg *agenkit.Message) (*agenkit.M
     if err != nil {
         return nil, err
     }
-    tokenCounter.WithLabelValues("claude-3-5-sonnet", a.Name()).Add(float64(tokensUsed))
+    tokenCounter.WithLabelValues("claude-sonnet-5-5", a.Name()).Add(float64(tokensUsed))
     return resp, nil
 }
 ```
@@ -745,7 +745,7 @@ import semconv "go.opentelemetry.io/otel/semconv/v1.21.0"
 
 span.SetAttributes(
     semconv.ServiceNameKey.String("my-agent"),
-    attribute.String("llm.model", "claude-3-5-sonnet"),
+    attribute.String("llm.model", "claude-sonnet-5-5"),
     attribute.Int("llm.max_tokens", 1024),
 )
 ```

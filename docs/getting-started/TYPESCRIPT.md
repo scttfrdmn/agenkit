@@ -146,7 +146,7 @@ async function main() {
   // Initialize LLM (validates parameters at construction)
   const llm = new OpenAILLM({
     apiKey: process.env.OPENAI_API_KEY!,
-    model: 'gpt-4-turbo',
+    model: 'gpt-4o',
     temperature: 0.7,   // Validated: 0-2
     maxTokens: 1024     // Validated: >0
   });
@@ -177,7 +177,7 @@ import { AnthropicLLM } from 'agenkit/llm';
 
 const llm = new AnthropicLLM({
   apiKey: process.env.ANTHROPIC_API_KEY!,
-  model: 'claude-3-5-sonnet-20241022',
+  model: 'claude-sonnet-5-5',
   temperature: 1.0,
   maxTokens: 4096
 });
@@ -206,7 +206,7 @@ import { ReflectionAgent } from 'agenkit/patterns';
 import { OpenAILLM } from 'agenkit/llm';
 
 async function main() {
-  const llm = new OpenAILLM({ model: 'gpt-4-turbo' });
+  const llm = new OpenAILLM({ model: 'gpt-4o' });
 
   const agent = new ReflectionAgent(llm, {
     maxIterations: 3,
@@ -263,7 +263,7 @@ class SearchTool implements Tool {
 }
 
 async function main() {
-  const llm = new OpenAILLM({ model: 'gpt-4-turbo' });
+  const llm = new OpenAILLM({ model: 'gpt-4o' });
   const tools = [new SearchTool()];
 
   const agent = new ReActAgent(llm, tools, {

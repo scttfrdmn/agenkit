@@ -55,7 +55,7 @@ interface Tool {
 
 ```typescript
 new AnthropicClient({
-    model?: string;       // default: "claude-sonnet-4-6"
+    model?: string;       // default: "claude-sonnet-5-5"
     apiKey: string;       // or ANTHROPIC_API_KEY env var
     maxTokens?: number;   // default: 4096
     temperature?: number; // default: 1.0

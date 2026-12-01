@@ -50,7 +50,7 @@ func exampleOpenAI() {
 		return
 	}
 
-	llmAdapter := llm.NewOpenAILLM(apiKey, "gpt-3.5-turbo")
+	llmAdapter := llm.NewOpenAILLM(apiKey, "gpt-4o")
 
 	fmt.Println("  Asking OpenAI: \"What is agenkit?\"")
 	ctx := context.Background()
@@ -79,7 +79,7 @@ func exampleAnthropic() {
 		return
 	}
 
-	llmAdapter := llm.NewAnthropicLLM(apiKey, "claude-3-5-sonnet-20241022")
+	llmAdapter := llm.NewAnthropicLLM(apiKey, "claude-sonnet-5-5")
 
 	fmt.Println("  Asking Claude: \"What makes a good AI agent framework?\"")
 	ctx := context.Background()
@@ -134,7 +134,7 @@ func exampleProductionMiddleware() {
 	}
 
 	// Create base LLM
-	baseLLM := llm.NewOpenAILLM(apiKey, "gpt-3.5-turbo")
+	baseLLM := llm.NewOpenAILLM(apiKey, "gpt-4o")
 
 	// Middleware decorates agenkit.Agent, not llm.LLM, so bridge the LLM into an
 	// agent first. ConversationalAgent accepts any adapter structurally — it needs
@@ -188,7 +188,7 @@ func exampleStreaming() {
 		return
 	}
 
-	llmAdapter := llm.NewOpenAILLM(apiKey, "gpt-3.5-turbo")
+	llmAdapter := llm.NewOpenAILLM(apiKey, "gpt-4o")
 
 	fmt.Println("  Streaming response: \"Tell me a haiku about code\"")
 	fmt.Print("  🤖 ")

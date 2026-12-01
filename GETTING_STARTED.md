@@ -688,7 +688,7 @@ from agenkit.budget import BudgetTracker
 tracker = BudgetTracker(
     max_tokens=100000,
     max_cost=10.0,  # $10 limit
-    model="claude-sonnet-4"
+    model="claude-sonnet-5-5"
 )
 
 # Track usage
@@ -708,7 +708,7 @@ import "github.com/scttfrdmn/agenkit-go/budget"
 tracker := budget.NewBudgetTracker(
     100000,  // max tokens
     10.0,    // max cost
-    "claude-sonnet-4",
+    "claude-sonnet-5-5",
 )
 
 // Track usage

@@ -153,6 +153,16 @@ func resolveUnknownModelPolicy(policy string, hardCap bool) (string, error) {
 
 // Wrap wraps an agent with budget enforcement.
 //
+// Every entry point the agent has is enforced. Process always is, ProcessWith
+// is when agent is an agenkit.OptionsAgent, and Stream is when agent is an
+// agenkit.StreamingAgent. Each one checks the budgets before calling agent and
+// records the usage it reports. Before v0.92.7 only Process was wrapped, so a
+// caller that streamed or passed per-call options had to call the inner agent
+// directly, bypassing the limiter (#1150).
+//
+// The wrapper implements ProcessWith and Stream only when agent does, so a
+// type assertion on the wrapper answers as it would on agent.
+//
 // Args:
 //
 //	agent: Agent to wrap
@@ -161,16 +171,65 @@ func resolveUnknownModelPolicy(policy string, hardCap bool) (string, error) {
 //
 //	Wrapped agent with budget enforcement
 func (l *BudgetLimiter) Wrap(agent agenkit.Agent) agenkit.Agent {
-	return &budgetLimitedAgent{
-		agent:   agent,
-		limiter: l,
+	base := &budgetLimitedAgent{agent: agent, limiter: l}
+	_, streams := agent.(agenkit.StreamingAgent)
+	_, takesOptions := agent.(agenkit.OptionsAgent)
+	switch {
+	case streams && takesOptions:
+		return &budgetLimitedStreamingOptionsAgent{base}
+	case streams:
+		return &budgetLimitedStreamingAgent{base}
+	case takesOptions:
+		return &budgetLimitedOptionsAgent{base}
+	default:
+		return base
 	}
 }
 
+// budgetLimitedAgent enforces the budget on Process. The types that embed it
+// add ProcessWith and Stream, so Wrap returns exactly the capabilities of the
+// agent it wraps.
 type budgetLimitedAgent struct {
 	agent   agenkit.Agent
 	limiter *BudgetLimiter
 }
+
+// budgetLimitedOptionsAgent wraps an agenkit.OptionsAgent.
+type budgetLimitedOptionsAgent struct{ *budgetLimitedAgent }
+
+// ProcessWith implements agenkit.OptionsAgent with budget enforcement.
+func (a *budgetLimitedOptionsAgent) ProcessWith(ctx context.Context, message *agenkit.Message, opts ...agenkit.CallOption) (*agenkit.Message, error) {
+	return a.processWith(ctx, message, opts...)
+}
+
+// budgetLimitedStreamingAgent wraps an agenkit.StreamingAgent.
+type budgetLimitedStreamingAgent struct{ *budgetLimitedAgent }
+
+// Stream implements agenkit.StreamingAgent with budget enforcement.
+func (a *budgetLimitedStreamingAgent) Stream(ctx context.Context, message *agenkit.Message) (<-chan *agenkit.Message, <-chan error) {
+	return a.stream(ctx, message)
+}
+
+// budgetLimitedStreamingOptionsAgent wraps an agent that is both an
+// agenkit.StreamingAgent and an agenkit.OptionsAgent.
+type budgetLimitedStreamingOptionsAgent struct{ *budgetLimitedAgent }
+
+// ProcessWith implements agenkit.OptionsAgent with budget enforcement.
+func (a *budgetLimitedStreamingOptionsAgent) ProcessWith(ctx context.Context, message *agenkit.Message, opts ...agenkit.CallOption) (*agenkit.Message, error) {
+	return a.processWith(ctx, message, opts...)
+}
+
+// Stream implements agenkit.StreamingAgent with budget enforcement.
+func (a *budgetLimitedStreamingOptionsAgent) Stream(ctx context.Context, message *agenkit.Message) (<-chan *agenkit.Message, <-chan error) {
+	return a.stream(ctx, message)
+}
+
+var (
+	_ agenkit.OptionsAgent   = (*budgetLimitedOptionsAgent)(nil)
+	_ agenkit.StreamingAgent = (*budgetLimitedStreamingAgent)(nil)
+	_ agenkit.OptionsAgent   = (*budgetLimitedStreamingOptionsAgent)(nil)
+	_ agenkit.StreamingAgent = (*budgetLimitedStreamingOptionsAgent)(nil)
+)
 
 func (a *budgetLimitedAgent) Name() string {
 	return a.agent.Name()
@@ -185,41 +244,150 @@ func (a *budgetLimitedAgent) Introspect() *agenkit.IntrospectionResult {
 }
 
 func (a *budgetLimitedAgent) Process(ctx context.Context, message *agenkit.Message) (*agenkit.Message, error) {
-	// Get agent name
-	agentName := a.limiter.agentNameOverride
+	return a.enforce(ctx, message, a.agent.Process)
+}
+
+// processWith enforces the budget on the inner agent's ProcessWith exactly as
+// Process does. Only the OptionsAgent wrappers call it.
+func (a *budgetLimitedAgent) processWith(ctx context.Context, message *agenkit.Message, opts ...agenkit.CallOption) (*agenkit.Message, error) {
+	inner := a.agent.(agenkit.OptionsAgent)
+	return a.enforce(ctx, message, func(ctx context.Context, m *agenkit.Message) (*agenkit.Message, error) {
+		return inner.ProcessWith(ctx, m, opts...)
+	})
+}
+
+// enforce checks the budgets, makes the call, and records the response's cost.
+func (a *budgetLimitedAgent) enforce(
+	ctx context.Context,
+	message *agenkit.Message,
+	call func(context.Context, *agenkit.Message) (*agenkit.Message, error),
+) (*agenkit.Message, error) {
+	sessionID, agentName := a.identify(message)
+
+	if err := a.limiter.checkBudgets(ctx, sessionID, agentName); err != nil {
+		return nil, err
+	}
+
+	response, err := call(ctx, message)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := a.record(ctx, sessionID, agentName, response); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+// stream enforces the budget on the inner agent's Stream.
+//
+// The budgets are checked before the stream starts. A call over budget gets
+// a closed message channel and the error, and the inner agent is never called.
+// Chunks are forwarded as they arrive. Usage is recorded once, when the
+// stream ends, from the last message that carried usage metadata (normally the
+// final one), so a provider that repeats cumulative usage on every chunk is
+// not charged per chunk. If the inner stream fails, if ctx ends, or if
+// recording returns *UnknownModelError, that error arrives on the error
+// channel after the last chunk. As with the other middleware, the first error
+// from the inner stream ends the stream.
+func (a *budgetLimitedAgent) stream(ctx context.Context, message *agenkit.Message) (<-chan *agenkit.Message, <-chan error) {
+	sessionID, agentName := a.identify(message)
+	out := make(chan *agenkit.Message)
+	errs := make(chan error, 1)
+
+	if err := a.limiter.checkBudgets(ctx, sessionID, agentName); err != nil {
+		close(out)
+		errs <- err
+		close(errs)
+		return out, errs
+	}
+
+	innerCtx, cancel := context.WithCancel(ctx)
+	chunks, innerErrs := a.agent.(agenkit.StreamingAgent).Stream(innerCtx, message)
+
+	go func() {
+		defer close(errs)
+		defer close(out)
+		defer cancel()
+
+		var last *agenkit.Message // the last chunk that carried usage
+		var streamErr error
+	forward:
+		for chunks != nil || innerErrs != nil {
+			select {
+			case chunk, ok := <-chunks:
+				if !ok {
+					chunks = nil
+					continue
+				}
+				if _, hasUsage := agenkit.UsageFromMessage(chunk); hasUsage {
+					last = chunk
+				}
+				select {
+				case out <- chunk:
+				case <-ctx.Done():
+					streamErr = ctx.Err()
+					break forward
+				}
+			case err, ok := <-innerErrs:
+				if !ok {
+					innerErrs = nil
+					continue
+				}
+				if err != nil {
+					streamErr = err
+					break forward
+				}
+			case <-ctx.Done():
+				streamErr = ctx.Err()
+				break forward
+			}
+		}
+
+		// Record once. The tokens were spent even if the caller has gone away,
+		// so record under a context that outlives ctx.
+		if last == nil {
+			log.Printf("DEBUG: No usage metadata in stream, skipping cost recording")
+		} else if err := a.record(context.WithoutCancel(ctx), sessionID, agentName, last); err != nil && streamErr == nil {
+			streamErr = err
+		}
+		if streamErr != nil {
+			errs <- streamErr
+		}
+	}()
+
+	return out, errs
+}
+
+// identify returns the session and agent a call is budgeted under.
+func (a *budgetLimitedAgent) identify(message *agenkit.Message) (sessionID, agentName string) {
+	agentName = a.limiter.agentNameOverride
 	if agentName == "" {
 		agentName = a.agent.Name()
 	}
 
-	// Extract session_id from message metadata
-	sessionID := "default"
+	sessionID = "default"
 	if message.Metadata != nil {
 		if sid, ok := message.Metadata["session_id"].(string); ok {
 			sessionID = sid
 		}
 	}
+	return sessionID, agentName
+}
 
-	// Check budgets before processing
-	if err := a.limiter.checkBudgets(ctx, sessionID, agentName); err != nil {
-		return nil, err
+// record records a response's cost. Only *UnknownModelError is returned,
+// because it fails the call; other recording failures are logged.
+func (a *budgetLimitedAgent) record(ctx context.Context, sessionID, agentName string, response *agenkit.Message) error {
+	err := recordResponseCost(ctx, a.limiter.tracker, a.limiter.unknownModel, sessionID, agentName, response)
+	if err == nil {
+		return nil
 	}
-
-	// Process message
-	response, err := a.agent.Process(ctx, message)
-	if err != nil {
-		return nil, err
+	var unknown *UnknownModelError
+	if errors.As(err, &unknown) {
+		return err
 	}
-
-	// Record cost after processing
-	if err := recordResponseCost(ctx, a.limiter.tracker, a.limiter.unknownModel, sessionID, agentName, response); err != nil {
-		var unknown *UnknownModelError
-		if errors.As(err, &unknown) {
-			return nil, err
-		}
-		log.Printf("WARNING: Failed to record cost: %v", err)
-	}
-
-	return response, nil
+	log.Printf("WARNING: Failed to record cost: %v", err)
+	return nil
 }
 
 func (l *BudgetLimiter) checkBudgets(ctx context.Context, sessionID, agentName string) error {

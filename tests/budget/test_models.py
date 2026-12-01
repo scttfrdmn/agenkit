@@ -4,7 +4,8 @@ Tests for ModelPricing.
 
 import pytest
 
-from agenkit.budget.models import ModelPricing
+from agenkit.budget.models import ModelPricing, cost_of, normalize_model_id
+from agenkit.interfaces import Usage
 
 
 def test_calculate_input_cost():
@@ -187,3 +188,98 @@ def test_realistic_30_hour_scenario():
 
     # Should be much cheaper
     assert sonnet_cost < opus_cost
+
+
+# --- #1131: current Claude and Bedrock IDs, cache and long-context pricing ---
+
+
+@pytest.mark.parametrize(
+    ("model_id", "expected"),
+    [
+        ("claude-sonnet-5", "claude-sonnet-5"),
+        ("us.anthropic.claude-sonnet-5", "claude-sonnet-5"),
+        ("eu.anthropic.claude-opus-5-5", "claude-opus-5-5"),
+        ("global.anthropic.claude-sonnet-5-5", "claude-sonnet-5-5"),
+        ("anthropic.claude-sonnet-4-5-20250929-v1:0", "claude-sonnet-4-5"),
+        ("claude-sonnet-4-20250514", "claude-sonnet-4"),
+        ("claude-opus-4-5@20251101", "claude-opus-4-5"),
+        (
+            "arn:aws:bedrock:us-east-1:123456789012:inference-profile/global.anthropic.claude-opus-5-5",
+            "claude-opus-5-5",
+        ),
+        ("meta.llama3-1-70b-instruct-v1:0", "meta.llama3-1-70b-instruct"),
+    ],
+)
+def test_normalize_model_id(model_id, expected):
+    assert normalize_model_id(model_id) == expected
+
+
+@pytest.mark.parametrize(
+    "model_id",
+    ["claude-sonnet-5", "us.anthropic.claude-sonnet-5", "global.anthropic.claude-sonnet-5"],
+)
+def test_rates_resolve_current_and_bedrock_ids(model_id):
+    rates = ModelPricing().rates(model_id)
+    assert rates is not None
+    assert (rates.input, rates.output) == (2.00, 10.00)
+
+
+def test_rates_unknown_and_default():
+    pricing = ModelPricing()
+    assert pricing.rates("default") is None
+    assert pricing.rates("meta.llama3-1-70b-instruct-v1:0") is None
+
+
+def test_calculate_uses_normalized_rates():
+    assert ModelPricing().calculate(
+        "us.anthropic.claude-opus-5-5", 1_000_000, "output"
+    ) == pytest.approx(20.00)
+
+
+def test_set_rates_exact_id_beats_normalized_and_is_per_instance():
+    pricing = ModelPricing()
+    pricing.set_rates("us.anthropic.claude-sonnet-5", 2.20, 11.00)
+
+    assert pricing.rates("us.anthropic.claude-sonnet-5").input == 2.20
+    assert pricing.rates("claude-sonnet-5").input == 2.00
+    assert ModelPricing().rates("us.anthropic.claude-sonnet-5").input == 2.00
+
+
+def test_cost_of_prices_cache_tokens():
+    rates = ModelPricing().rates("claude-sonnet-5")
+    c = cost_of(
+        rates,
+        Usage(
+            prompt_tokens=1_000_000,
+            completion_tokens=1_000_000,
+            cache_read_tokens=1_000_000,
+            cache_creation_tokens=1_000_000,
+        ),
+    )
+    assert (c.input, c.output) == pytest.approx((2.00, 10.00))
+    assert (c.cache_read, c.cache_write) == pytest.approx((0.20, 2.50))
+
+
+def test_cache_rates_derived_when_not_listed():
+    rates = ModelPricing().rates("claude-opus-4-6")  # no explicit cache entry
+    assert (rates.cache_read, rates.cache_write) == pytest.approx((0.50, 6.25))
+
+
+def test_haiku_5_5_long_context_tier():
+    rates = ModelPricing().rates("claude-haiku-5-5")
+
+    short = cost_of(rates, Usage(prompt_tokens=100_000, completion_tokens=1_000_000))
+    assert short.output == pytest.approx(0.50)
+
+    # Cache tokens count toward prompt length: 60k + 50k cache read > 100k.
+    long = cost_of(
+        rates, Usage(prompt_tokens=60_000, cache_read_tokens=50_000, completion_tokens=1_000_000)
+    )
+    assert long.output == pytest.approx(2.50)
+    assert long.cache_read == pytest.approx(50_000 / 1_000_000 * 0.05)
+
+
+def test_max_rates():
+    m = ModelPricing().max_rates()
+    # Opus 4 / 4.1: $15 input, $75 output, $18.75 cache write, $1.50 cache read.
+    assert (m.input, m.output, m.cache_write, m.cache_read) == (15.00, 75.00, 18.75, 1.50)

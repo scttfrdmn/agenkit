@@ -945,6 +945,37 @@ describe('free systems cost $0 under a hard cap (#1148)', () => {
     ]);
   });
 
+  it('gen_ai_system ollama_chat with a bare model is free', async () => {
+    const { limiter, tracker } = limit(
+      new UsageAgent(
+        'llama3.3',
+        { prompt_tokens: M, completion_tokens: M },
+        { [METADATA_KEY_GEN_AI_SYSTEM]: 'ollama_chat' },
+      ),
+      hardCap,
+    );
+
+    await expect(limiter.process(user())).resolves.toMatchObject({ content: 'ok' });
+
+    expect(await tracker.getRecentCosts()).toMatchObject([
+      { model: 'llama3.3', inputTokens: M, outputTokens: M, totalCost: 0 },
+    ]);
+  });
+
+  it('the LiteLLM adapter on ollama_chat/ is free when the proxy reports a bare model', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(openaiResponse('llama3.3')));
+    const { limiter, tracker } = limit(
+      new LiteLLMAdapter({ model: 'ollama_chat/llama3.3' }),
+      hardCap,
+    );
+
+    await expect(limiter.process(user())).resolves.toMatchObject({
+      metadata: { model: 'llama3.3', [METADATA_KEY_GEN_AI_SYSTEM]: 'ollama_chat' },
+    });
+
+    expect(await tracker.getGlobalCost()).toBe(0);
+  });
+
   it('the LiteLLM route prefix makes ollama/ free when the proxy reports a bare model', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(openaiResponse('llama2')));
     const { limiter, tracker } = limit(new LiteLLMAdapter({ model: 'ollama/llama2' }), hardCap);

@@ -130,6 +130,8 @@ const DEFAULT_KEY = 'default';
 
 /**
  * GenAI systems whose responses cost nothing: local inference servers (#1148).
+ * `ollama_chat` is the system `LiteLLMAdapter` reports for LiteLLM's
+ * `ollama_chat/` route.
  *
  * A response is free when its `gen_ai_system` metadata
  * (`METADATA_KEY_GEN_AI_SYSTEM`) is one of these, compared case-insensitively,
@@ -137,7 +139,7 @@ const DEFAULT_KEY = 'default';
  * the user sets for a model still win (see {@link ModelPricing.explicitRates}).
  * #1152 will generate this list from specs/pricing.json.
  */
-export const FREE_SYSTEMS: ReadonlySet<string> = new Set(['ollama']);
+export const FREE_SYSTEMS: ReadonlySet<string> = new Set(['ollama', 'ollama_chat']);
 
 /** LiteLLM model-ID route prefixes for free systems, as in `ollama/llama2`. */
 export const FREE_MODEL_PREFIXES: readonly string[] = ['ollama/', 'ollama_chat/'];

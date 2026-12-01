@@ -208,8 +208,8 @@ describe('ModelPricing', () => {
 });
 
 describe('isFree (#1148)', () => {
-  it('lists Ollama as the free system', () => {
-    expect([...FREE_SYSTEMS]).toEqual(['ollama']);
+  it("lists Ollama and LiteLLM's ollama_chat route as the free systems", () => {
+    expect([...FREE_SYSTEMS]).toEqual(['ollama', 'ollama_chat']);
     expect(FREE_MODEL_PREFIXES).toEqual(['ollama/', 'ollama_chat/']);
   });
 
@@ -221,6 +221,8 @@ describe('isFree (#1148)', () => {
     ['ollama_chat/llama3.3', undefined, true],
     ['OLLAMA/llama2', 'litellm', true],
     ['llama2', undefined, false],
+    ['llama3.3', 'ollama_chat', true],
+    ['llama3.3', 'OLLAMA_CHAT', true],
     ['llama2', 'vllm', false],
     ['gpt-6-luna', 'openai', false],
     ['openrouter/ollama/llama2', undefined, false],

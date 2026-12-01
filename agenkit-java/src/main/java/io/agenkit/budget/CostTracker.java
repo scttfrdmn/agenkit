@@ -39,8 +39,10 @@ public final class CostTracker {
 
     /**
      * Records the cost of one response's token usage, including prompt-cache
-     * reads and writes. Unknown models use the {@code "default"} rates;
-     * {@link BudgetLimiter} applies its {@link UnknownModelPolicy} instead.
+     * reads and writes. Free model IDs ({@link ModelPricing#isFree}) cost $0
+     * unless {@code setRates} priced them, and unknown models use the
+     * {@code "default"} rates; {@link BudgetLimiter} applies its
+     * {@link UnknownModelPolicy} instead.
      *
      * <pre>{@code
      * TokenUsage.fromMessage(response).ifPresent(u ->
@@ -52,8 +54,7 @@ public final class CostTracker {
      * @return the recorded cost
      */
     public Cost recordUsage(String model, TokenUsage usage) {
-        ModelRates rates = pricing.rates(model).orElseGet(pricing::defaultRates);
-        return recordUsageAt(model, usage, rates);
+        return recordUsageAt(model, usage, pricing.ratesOrDefault(model));
     }
 
     /** Records usage priced at the given rates. */

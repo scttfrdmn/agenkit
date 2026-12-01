@@ -27,6 +27,13 @@ import java.util.concurrent.CompletableFuture;
  *       characters / 4. Before #1131 every call was estimated this way.</li>
  *   <li>The model is the response's {@code metadata["model"]}, else the
  *       configured model, else {@code "unknown"}.</li>
+ *   <li>A free response ({@link ModelPricing#isFree}: its
+ *       {@code metadata["gen_ai_system"]} is {@code ollama} or
+ *       {@code ollama_chat}, or its model is a LiteLLM {@code ollama/} ID)
+ *       records its tokens at $0 and never fails
+ *       (#1148), unless {@link ModelPricing#setRates} priced its model:
+ *       explicit rates come first, then the free rule, then the built-in
+ *       table.</li>
  *   <li>A model with no known price is handled by the {@link UnknownModelPolicy}
  *       ({@link UnknownModelPolicy#ERROR} by default).</li>
  * </ul>
@@ -111,8 +118,10 @@ public final class BudgetLimiter implements Agent {
         });
 
         String model = modelOf(response);
+        Object system = response.getMetadata().get(ModelPricing.GEN_AI_SYSTEM_METADATA_KEY);
         ModelPricing pricing = costTracker.getPricing();
-        Optional<ModelRates> known = pricing.rates(model);
+        // Rates set with setRates, then $0 for a free response, then the built-in table.
+        Optional<ModelRates> known = pricing.responseRates(model, system instanceof String s ? s : null);
         ModelRates rates;
         if (known.isPresent()) {
             rates = known.get();

@@ -4,8 +4,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
@@ -25,6 +28,12 @@ import java.util.regex.Pattern;
  * Bedrock endpoints for Claude 4.5 and later cost about 10% more than global
  * ones. Call {@link #setRates(String, ModelRates)} with the exact ID you use
  * when the list price is not what you pay; an exact ID takes precedence.
+ *
+ * <p>Local inference is free: a response from one of the {@link #FREE_SYSTEMS},
+ * or with a model ID starting with one of the {@link #FREE_MODEL_PREFIXES},
+ * costs $0 and is never an unknown model (#1148). See {@link #isFree(String, String)}.
+ * Rates set with {@code setRates} take precedence over this rule, and it takes
+ * precedence over the built-in table.
  *
  * <p>Each instance has its own table, so {@code setRates} affects only that
  * instance (for example {@code limiter.getCostTracker().getPricing()}). The
@@ -50,10 +59,36 @@ public final class ModelPricing {
     /** Trailing OpenAI snapshot date: gpt-4o-2024-08-06. */
     private static final Pattern DASHED_DATE_SUFFIX = Pattern.compile("-\\d{4}-\\d{2}-\\d{2}$");
 
+    /**
+     * The response metadata key naming the provider that served it
+     * (OpenTelemetry {@code gen_ai.system}), spelled as Python's
+     * {@code METADATA_KEY_GEN_AI_SYSTEM} and Go's {@code agenkit.MetadataKeyGenAISystem}.
+     */
+    public static final String GEN_AI_SYSTEM_METADATA_KEY = "gen_ai_system";
+
+    /**
+     * Providers whose responses cost nothing (local inference), in lower case.
+     * Matched ignoring case against a response's
+     * {@link #GEN_AI_SYSTEM_METADATA_KEY} metadata.
+     */
+    public static final Set<String> FREE_SYSTEMS = Set.of("ollama", "ollama_chat");
+
+    /**
+     * Model ID prefixes that LiteLLM routes to a free provider
+     * ({@code ollama/llama2}), in lower case. Matched ignoring case.
+     */
+    public static final List<String> FREE_MODEL_PREFIXES = List.of("ollama/", "ollama_chat/");
+
+    /** The all-zero rates of a free response. */
+    static final ModelRates FREE_RATES = new ModelRates(0, 0);
+
     private static final Map<String, ModelRates> BUILT_IN_RATES = builtInRates();
     private static final ModelPricing BUILT_IN = new ModelPricing();
 
     private final Map<String, ModelRates> prices = new ConcurrentHashMap<>(BUILT_IN_RATES);
+
+    /** The rates set with {@link #setRates}; these win over the free rule. */
+    private final Map<String, ModelRates> userPrices = new ConcurrentHashMap<>();
 
     /** Creates a pricing table initialized with the built-in rates. */
     public ModelPricing() {}
@@ -69,6 +104,7 @@ public final class ModelPricing {
 
         Map<String, ModelRates> m = new LinkedHashMap<>();
         // OpenAI
+        m.put("gpt-6-luna", new ModelRates(0.10, 0.50, 0.01, 0));
         m.put("gpt-4o", new ModelRates(5.0, 15.0));
         m.put("gpt-4o-mini", new ModelRates(0.15, 0.60));
         m.put("gpt-4-turbo", new ModelRates(10.0, 30.0));
@@ -100,6 +136,9 @@ public final class ModelPricing {
         m.put("claude-haiku-5-5", haiku55);
         m.put("claude-haiku-4-5", claude(1.00, 5.00, 1.25, 0.10));
         m.put("claude-haiku-3", new ModelRates(0.25, 1.25));
+
+        // Google: the rates from 2027-01-01 (0.75/3.75 until then), so a hard cap never under-counts.
+        m.put("gemini-3.6-flash", new ModelRates(1.50, 7.50, 0.15, 0));
 
         // Generic fallback, used only for unknown models (see UnknownModelPolicy)
         m.put(DEFAULT_KEY, new ModelRates(0.01, 0.01));
@@ -161,11 +200,30 @@ public final class ModelPricing {
      * @return the rates, or empty when the model has no known price
      */
     public Optional<ModelRates> rates(String model) {
+        return lookup(prices, model);
+    }
+
+    /**
+     * Returns the rates a response from {@code model}, served by {@code system},
+     * is charged at. In order of precedence: rates set with {@link #setRates};
+     * $0 for a free response ({@link #isFree(String, String)}); the built-in
+     * table. Empty for an unknown model.
+     */
+    Optional<ModelRates> responseRates(String model, String system) {
+        Optional<ModelRates> explicit = lookup(userPrices, model);
+        if (explicit.isPresent()) {
+            return explicit;
+        }
+        return isFree(model, system) ? Optional.of(FREE_RATES) : rates(model);
+    }
+
+    /** Matches exactly, then by {@link #normalizeModelId(String)}; {@code "default"} is never a model. */
+    private static Optional<ModelRates> lookup(Map<String, ModelRates> table, String model) {
         if (model == null) {
             return Optional.empty();
         }
         if (!DEFAULT_KEY.equals(model)) {
-            ModelRates exact = prices.get(model);
+            ModelRates exact = table.get(model);
             if (exact != null) {
                 return Optional.of(exact);
             }
@@ -174,12 +232,39 @@ public final class ModelPricing {
         if (DEFAULT_KEY.equals(normalized)) {
             return Optional.empty();
         }
-        return Optional.ofNullable(prices.get(normalized));
+        return Optional.ofNullable(table.get(normalized));
     }
 
     /** Returns the fallback rates used for unknown models under {@link UnknownModelPolicy#DEFAULT_PRICE}. */
     public ModelRates defaultRates() {
         return prices.get(DEFAULT_KEY);
+    }
+
+    /**
+     * Returns true when a response costs nothing: its {@code system} (the
+     * {@link #GEN_AI_SYSTEM_METADATA_KEY} metadata) is one of the
+     * {@link #FREE_SYSTEMS}, or its model ID starts with one of the
+     * {@link #FREE_MODEL_PREFIXES}, both ignoring case. Rates set with
+     * {@link #setRates} for the model still take precedence.
+     *
+     * @param model the model ID (may be null)
+     * @param system the provider that served the response (may be null)
+     * @return whether the response is free
+     */
+    public static boolean isFree(String model, String system) {
+        if (system != null && FREE_SYSTEMS.contains(system.strip().toLowerCase(Locale.ROOT))) {
+            return true;
+        }
+        if (model == null) {
+            return false;
+        }
+        String id = model.strip().toLowerCase(Locale.ROOT);
+        return FREE_MODEL_PREFIXES.stream().anyMatch(id::startsWith);
+    }
+
+    /** Returns {@link #responseRates} for a model ID with no system, else {@link #defaultRates()}. */
+    ModelRates ratesOrDefault(String model) {
+        return responseRates(model, null).orElseGet(this::defaultRates);
     }
 
     /**
@@ -221,26 +306,29 @@ public final class ModelPricing {
             throw new IllegalArgumentException("model and rates must not be null");
         }
         prices.put(model, rates);
+        userPrices.put(model, rates);
     }
 
     /**
      * Returns {inputCostPer1MTokens, outputCostPer1MTokens} for a model from the
      * built-in table, matching exactly and then by {@link #normalizeModelId(String)}.
-     * Unknown models return the {@code "default"} rates ($0.01/$0.01 per 1M
-     * tokens; before #1131 this was a silent $1/$3).
+     * Free model IDs ({@link #isFree(String, String)}) return zeros. Unknown
+     * models return the {@code "default"} rates ($0.01/$0.01 per 1M tokens;
+     * before #1131 this was a silent $1/$3).
      */
     public static double[] getPricing(String model) {
-        ModelRates r = BUILT_IN.rates(model).orElseGet(BUILT_IN::defaultRates);
+        ModelRates r = BUILT_IN.ratesOrDefault(model);
         return new double[]{r.input(), r.output()};
     }
 
     /**
-     * Computes input + output cost from the built-in table. Unknown models use
-     * the {@code "default"} rates and log a warning. Cache tokens are not
-     * priced here; use {@link Cost#of} for a full breakdown.
+     * Computes input + output cost from the built-in table. Free model IDs
+     * cost $0; unknown models use the {@code "default"} rates and log a
+     * warning. Cache tokens are not priced here; use {@link Cost#of} for a
+     * full breakdown.
      */
     public static double calculateCost(String model, int inputTokens, int outputTokens) {
-        if (BUILT_IN.rates(model).isEmpty()) {
+        if (!isFree(model, null) && BUILT_IN.rates(model).isEmpty()) {
             log.warn("unknown model '{}', using default pricing", model);
         }
         double[] pricing = getPricing(model);

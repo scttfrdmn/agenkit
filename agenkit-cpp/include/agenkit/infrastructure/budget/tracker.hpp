@@ -80,9 +80,14 @@ public:
 
     /// Record a cost
     ///
+    /// Tokens are priced at the model's standard input and output rates
+    /// (thinking tokens at the output rate). Unknown models use the
+    /// "default" rates and log a warning; BudgetLimiter applies its
+    /// UnknownModelPolicy instead.
+    ///
     /// @param session_id Session identifier
     /// @param agent_name Agent name
-    /// @param model Model name
+    /// @param model Model name (exact or a Bedrock/Vertex/dated ID)
     /// @param input_tokens Input token count
     /// @param output_tokens Output token count
     /// @param thinking_tokens Thinking token count (default: 0)
@@ -97,6 +102,50 @@ public:
         int thinking_tokens = 0,
         const std::optional<nlohmann::json>& metadata = std::nullopt
     );
+
+    /// Record the cost of one response's token usage, including prompt-cache
+    /// reads and writes and any long-context tier
+    ///
+    /// Unknown models use the "default" rates and log a warning, as
+    /// record_cost() does; BudgetLimiter applies its UnknownModelPolicy
+    /// instead.
+    ///
+    /// @code
+    /// if (auto usage = adapters::usage_from_message(response)) {
+    ///     tracker->record_usage("session-1", "assistant",
+    ///                           "us.anthropic.claude-sonnet-5", *usage);
+    /// }
+    /// @endcode
+    ///
+    /// @param session_id Session identifier
+    /// @param agent_name Agent name
+    /// @param model Model name (exact or a Bedrock/Vertex/dated ID)
+    /// @param usage Normalized usage (see adapters::usage_from_message)
+    /// @param metadata Optional metadata
+    /// @return Created cost record
+    CostRecord record_usage(
+        const std::string& session_id,
+        const std::string& agent_name,
+        const std::string& model,
+        const adapters::Usage& usage,
+        const std::optional<nlohmann::json>& metadata = std::nullopt
+    );
+
+    /// Record usage priced at the given rates, whatever the model
+    ///
+    /// @return Created cost record
+    CostRecord record_usage_at(
+        const std::string& session_id,
+        const std::string& agent_name,
+        const std::string& model,
+        const adapters::Usage& usage,
+        const ModelRates& rates,
+        const std::optional<nlohmann::json>& metadata = std::nullopt
+    );
+
+    /// The tracker's model pricing, so callers can price models that are not
+    /// in the default table with ModelPricing::set_rates()
+    std::shared_ptr<ModelPricing> pricing() const;
 
     /// Get total cost for session
     ///
@@ -170,6 +219,9 @@ public:
 private:
     std::shared_ptr<ModelPricing> pricing_;
     std::unique_ptr<CostStorage> storage_;
+
+    /// The model's rates, or the "default" rates with a logged warning
+    ModelRates rates_or_default(const std::string& model) const;
 };
 
 } // namespace budget

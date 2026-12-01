@@ -240,6 +240,52 @@ All middleware classes inherit from `core::Agent`.
 
 ---
 
+## Budget
+
+**Namespace:** `agenkit::infrastructure::budget`
+**Header:** `<agenkit/infrastructure/budget/budget.hpp>`
+
+```cpp
+auto tracker = std::make_shared<CostTracker>(std::make_shared<ModelPricing>());
+
+BudgetConfig config;
+config.global_budget = 10.00;   // also session_budget, agent_budget
+config.action = "error";        // or "warning" (log and continue)
+auto limited = std::make_shared<BudgetLimiter>(llm_agent, tracker, config);
+
+auto result = limited->process(message).get();
+```
+
+`BudgetLimiter` (a `core::Agent` decorator) checks the budgets before each
+call and, after it, records the response's `metadata["usage"]` (read through
+`adapters::usage_from_message`, so every adapter's shape counts, cache tokens
+included) at the price of `metadata["model"]`. A spent budget fails the call
+with `BudgetExceededError`.
+
+**Pricing.** `ModelPricing` holds current Claude list prices with 5-minute
+cache write and cache read rates, and the Claude Haiku 5.5 long-context tier.
+Bedrock and Vertex IDs (`us.anthropic.claude-sonnet-5`,
+`anthropic.claude-sonnet-4-5-20250929-v1:0`, `claude-opus-4-5@20251101`) and
+dated OpenAI IDs (`gpt-4o-2024-08-06`) resolve via `normalize_model_id()`. `set_rates()` on an exact ID takes
+precedence: use it for regional Bedrock prices or for models not in the table.
+
+**Unknown models.** `BudgetConfig::unknown_model_policy`:
+
+| Policy | Records at | Then |
+|--------|-----------|------|
+| `UnknownModelPolicy::Error` (default when `action == "error"`) | `max_rates()` | fails the call with `UnknownModelError` |
+| `UnknownModelPolicy::MaxKnownPrice` | `max_rates()` | logs a warning |
+| `UnknownModelPolicy::DefaultPrice` (default otherwise) | the $0.01/M default | logs a warning |
+
+`process()` returns both errors as the `AgentError` in `Result::err`;
+`check_budgets()` and `record_response()` throw them as typed exceptions.
+`CostTracker::record_usage()` records a `Usage` directly, and `CostRecord`
+carries `cache_read_tokens`/`cache_read_cost` and
+`cache_creation_tokens`/`cache_creation_cost`, which are included in
+`total_cost`.
+
+---
+
 ## Reasoning Techniques
 
 **Namespace:** `agenkit::techniques::reasoning`

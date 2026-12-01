@@ -55,6 +55,10 @@ nlohmann::json CostRecord::to_json() const {
     j["input_cost"] = input_cost;
     j["output_cost"] = output_cost;
     j["thinking_cost"] = thinking_cost;
+    j["cache_read_tokens"] = cache_read_tokens;
+    j["cache_creation_tokens"] = cache_creation_tokens;
+    j["cache_read_cost"] = cache_read_cost;
+    j["cache_creation_cost"] = cache_creation_cost;
     j["total_cost"] = total_cost;
 
     if (metadata.has_value()) {
@@ -85,6 +89,11 @@ CostRecord CostRecord::from_json(const nlohmann::json& j) {
     record.input_cost = j["input_cost"].get<double>();
     record.output_cost = j["output_cost"].get<double>();
     record.thinking_cost = j["thinking_cost"].get<double>();
+    // Cache fields were added for #1131; records serialized before then lack them.
+    record.cache_read_tokens = j.value("cache_read_tokens", 0);
+    record.cache_creation_tokens = j.value("cache_creation_tokens", 0);
+    record.cache_read_cost = j.value("cache_read_cost", 0.0);
+    record.cache_creation_cost = j.value("cache_creation_cost", 0.0);
     record.total_cost = j["total_cost"].get<double>();
 
     if (!j["metadata"].is_null()) {
@@ -92,6 +101,49 @@ CostRecord CostRecord::from_json(const nlohmann::json& j) {
     }
 
     return record;
+}
+
+ModelRates ModelRates::effective() const {
+    ModelRates r = *this;
+    if (r.cache_read == 0.0) {
+        r.cache_read = r.input * 0.1;
+    }
+    if (r.cache_write == 0.0) {
+        r.cache_write = r.input * 1.25;
+    }
+    return r;
+}
+
+UsageCost ModelRates::cost(const adapters::Usage& usage) const {
+    const std::int64_t prompt =
+        usage.prompt_tokens + usage.cache_read_tokens + usage.cache_creation_tokens;
+    const ModelRates& tier =
+        (long_context && long_context_threshold > 0 && prompt > long_context_threshold)
+            ? *long_context
+            : *this;
+    const ModelRates r = tier.effective();
+
+    auto per_token = [](std::int64_t tokens, double rate) {
+        return static_cast<double>(tokens) / 1000000.0 * rate;
+    };
+    UsageCost c;
+    c.input = per_token(usage.prompt_tokens, r.input);
+    c.output = per_token(usage.completion_tokens, r.output);
+    c.cache_read = per_token(usage.cache_read_tokens, r.cache_read);
+    c.cache_write = per_token(usage.cache_creation_tokens, r.cache_write);
+    return c;
+}
+
+std::string to_string(UnknownModelPolicy policy) {
+    switch (policy) {
+        case UnknownModelPolicy::Error:
+            return "error";
+        case UnknownModelPolicy::DefaultPrice:
+            return "default_price";
+        case UnknownModelPolicy::MaxKnownPrice:
+            return "max_known_price";
+    }
+    return "unknown";
 }
 
 nlohmann::json UsageStats::to_json() const {

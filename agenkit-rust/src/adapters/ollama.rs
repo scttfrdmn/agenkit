@@ -2,6 +2,7 @@
 //!
 //! This module provides an adapter for calling Ollama's local LLM API.
 //! Supports all Ollama models including Llama, Mistral, and others.
+use crate::adapters::METADATA_KEY_GEN_AI_SYSTEM;
 use crate::core::{Agent, AgentError, CallOptions, Message, OptionsAgent};
 use async_trait::async_trait;
 use futures::Stream;
@@ -11,6 +12,12 @@ use std::pin::Pin;
 
 #[cfg(feature = "native")]
 use reqwest::Client;
+
+/// The [`METADATA_KEY_GEN_AI_SYSTEM`] value on every Ollama response. It is
+/// one of the [`FREE_SYSTEMS`](crate::budget::FREE_SYSTEMS), so a
+/// [`BudgetLimiter`](crate::budget::BudgetLimiter) records Ollama calls at $0
+/// (#1148).
+pub const GEN_AI_SYSTEM: &str = "ollama";
 
 /// Configuration for Ollama API calls.
 #[derive(Debug, Clone)]
@@ -201,12 +208,20 @@ impl OllamaAgent {
     }
 
     /// Convert Ollama response to Agent message.
+    ///
+    /// The response is stamped with [`METADATA_KEY_GEN_AI_SYSTEM`] =
+    /// [`GEN_AI_SYSTEM`], which is how a [`BudgetLimiter`] knows a local model
+    /// costs nothing (#1148).
+    ///
+    /// [`BudgetLimiter`]: crate::budget::BudgetLimiter
     fn response_to_message(&self, response: ChatResponse) -> Message {
         let mut msg = Message::with_text(&response.message.role, &response.message.content);
 
         // Add metadata
         msg.metadata
             .insert("model".to_string(), json!(response.model));
+        msg.metadata
+            .insert(METADATA_KEY_GEN_AI_SYSTEM.to_string(), json!(GEN_AI_SYSTEM));
 
         if let Some(duration) = response.total_duration {
             msg.metadata
@@ -315,6 +330,8 @@ impl OllamaAgent {
                     if let Some(text) = content.as_str() {
                         let mut msg = Message::with_text("assistant", text);
                         msg.metadata.insert("streaming".to_string(), json!(true));
+                        msg.metadata
+                            .insert(METADATA_KEY_GEN_AI_SYSTEM.to_string(), json!(GEN_AI_SYSTEM));
                         chunks.push(msg);
                     }
                 }
@@ -414,6 +431,46 @@ mod tests {
         assert!(caps.contains(&"llm".to_string()));
         assert!(caps.contains(&"ollama".to_string()));
         assert!(caps.contains(&"local".to_string()));
+    }
+
+    /// #1148: the system key is what makes a BudgetLimiter price Ollama at $0.
+    #[tokio::test]
+    async fn test_response_is_stamped_with_gen_ai_system() {
+        let mut server = mockito::Server::new_async().await;
+        let mock = server
+            .mock("POST", "/api/chat")
+            .with_status(200)
+            .with_header("content-type", "application/json")
+            .with_body(
+                r#"{
+                "model": "llama2",
+                "message": {"role": "assistant", "content": "ok"},
+                "done": true,
+                "prompt_eval_count": 12,
+                "eval_count": 3
+            }"#,
+            )
+            .create_async()
+            .await;
+
+        let agent = OllamaAgent::new(OllamaConfig {
+            api_base: server.url(),
+            ..Default::default()
+        });
+        let response = agent
+            .process(Message::with_text("user", "hello"))
+            .await
+            .unwrap();
+
+        assert_eq!(response.metadata[METADATA_KEY_GEN_AI_SYSTEM], "ollama");
+        assert_eq!(response.metadata["model"], "llama2");
+        assert_eq!(response.metadata["usage"]["prompt_tokens"], 12);
+        mock.assert_async().await;
+    }
+
+    #[test]
+    fn test_default_model_is_llama2() {
+        assert_eq!(OllamaConfig::default().model, models::LLAMA2);
     }
 
     #[tokio::test]

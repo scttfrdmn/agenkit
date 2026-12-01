@@ -69,7 +69,7 @@ mod adapter_tests {
 
         let config = AnthropicConfig {
             api_key,
-            model: "claude-3-5-sonnet-20241022".to_string(),
+            model: "claude-sonnet-5-5".to_string(),
             max_tokens: 1024,
             api_base: "https://api.anthropic.com".to_string(),
             api_version: "2023-06-01".to_string(),
@@ -99,7 +99,7 @@ mod adapter_tests {
     async fn test_anthropic_adapter_capabilities() {
         let config = AnthropicConfig {
             api_key: "test-key".to_string(),
-            model: "claude-3-5-sonnet-20241022".to_string(),
+            model: "claude-sonnet-5-5".to_string(),
             max_tokens: 1024,
             api_base: "https://api.anthropic.com".to_string(),
             api_version: "2023-06-01".to_string(),
@@ -136,7 +136,7 @@ mod adapter_tests {
     async fn test_adapter_name_generation() {
         let config = AnthropicConfig {
             api_key: "test-key".to_string(),
-            model: "claude-3-5-sonnet-20241022".to_string(),
+            model: "claude-sonnet-5-5".to_string(),
             max_tokens: 1024,
             api_base: "https://api.anthropic.com".to_string(),
             api_version: "2023-06-01".to_string(),

@@ -3,6 +3,7 @@
 //! Provides integration with LiteLLM, a universal LLM gateway that offers
 //! an OpenAI-compatible API for 100+ LLM providers. Supports both completion
 //! and streaming modes.
+use crate::adapters::METADATA_KEY_GEN_AI_SYSTEM;
 use crate::core::{Agent, AgentError, CallOptions, Message, OptionsAgent};
 use async_trait::async_trait;
 use futures::Stream;
@@ -20,7 +21,9 @@ pub struct LiteLLMConfig {
     pub base_url: String,
 
     /// Model identifier in LiteLLM format
-    /// Examples: "gpt-4", "claude-3-5-sonnet-20241022", "bedrock/anthropic.claude-v2"
+    /// (default: gpt-6-luna, [`models::GPT_6_LUNA`]).
+    /// Examples: "gpt-6-luna", "claude-sonnet-5-5", "bedrock/us.anthropic.claude-sonnet-5-5",
+    /// "ollama/llama2" (a local model: free under a budget, #1148)
     pub model: String,
 
     /// API key for LiteLLM proxy authentication (optional)
@@ -43,7 +46,7 @@ impl Default for LiteLLMConfig {
     fn default() -> Self {
         Self {
             base_url: "http://localhost:4000".to_string(),
-            model: "gpt-3.5-turbo".to_string(),
+            model: models::GPT_6_LUNA.to_string(),
             api_key: None,
             temperature: Some(0.7),
             max_tokens: Some(1024),
@@ -124,7 +127,7 @@ struct LiteLLMUsage {
 /// async fn main() -> Result<(), Box<dyn std::error::Error>> {
 ///     let config = LiteLLMConfig {
 ///         base_url: "http://localhost:4000".to_string(),
-///         model: "gpt-4".to_string(),
+///         model: "gpt-6-luna".to_string(),
 ///         ..Default::default()
 ///     };
 ///
@@ -224,7 +227,25 @@ impl LiteLLMAdapter {
         }
     }
 
+    /// The `<provider>/` prefix LiteLLM routes the configured model by (`"ollama"`
+    /// from `"ollama/llama2"`), or `"litellm"` for a bare model name, where
+    /// LiteLLM infers the provider from the name. Python's and Go's LiteLLM
+    /// adapters stamp the same value.
+    fn gen_ai_system(&self) -> &str {
+        match self.config.model.split_once('/') {
+            Some((prefix, _)) if !prefix.is_empty() => prefix,
+            _ => "litellm",
+        }
+    }
+
     /// Convert LiteLLM response to Agent message.
+    ///
+    /// The response is stamped with [`METADATA_KEY_GEN_AI_SYSTEM`] = the
+    /// configured model's route prefix, so a [`BudgetLimiter`] prices an Ollama
+    /// route at $0 even when the proxy reports the model without its prefix
+    /// (#1148).
+    ///
+    /// [`BudgetLimiter`]: crate::budget::BudgetLimiter
     fn response_to_message(&self, response: LiteLLMResponse) -> Message {
         let content = if !response.choices.is_empty() {
             response.choices[0].message.content.clone()
@@ -239,6 +260,10 @@ impl LiteLLMAdapter {
             .insert("litellm_message_id".to_string(), json!(response.id));
         msg.metadata
             .insert("model".to_string(), json!(response.model));
+        msg.metadata.insert(
+            METADATA_KEY_GEN_AI_SYSTEM.to_string(),
+            json!(self.gen_ai_system()),
+        );
         msg.metadata.insert(
             "usage".to_string(),
             json!({
@@ -366,6 +391,10 @@ impl LiteLLMAdapter {
                             if let Some(text) = content.as_str() {
                                 let mut msg = Message::with_text("assistant", text);
                                 msg.metadata.insert("streaming".to_string(), json!(true));
+                                msg.metadata.insert(
+                                    METADATA_KEY_GEN_AI_SYSTEM.to_string(),
+                                    json!(self.gen_ai_system()),
+                                );
                                 chunks.push(msg);
                             }
                         }
@@ -430,26 +459,48 @@ impl OptionsAgent for LiteLLMAdapter {
 /// Common LiteLLM model identifiers.
 pub mod models {
     // OpenAI models
+
+    /// GPT-6 Luna - the adapter's default (#1149).
+    pub const GPT_6_LUNA: &str = "gpt-6-luna";
     pub const GPT_4: &str = "gpt-4";
+    #[deprecated(note = "OpenAI shut gpt-4-turbo down on 2026-10-23; use `GPT_6_LUNA` (#1149)")]
     pub const GPT_4_TURBO: &str = "gpt-4-turbo";
+    #[deprecated(note = "OpenAI shuts gpt-4o down on 2027-01-14; use `GPT_6_LUNA` (#1149)")]
     pub const GPT_4O: &str = "gpt-4o";
     pub const GPT_4O_MINI: &str = "gpt-4o-mini";
+    #[deprecated(note = "OpenAI shut gpt-3.5-turbo down on 2026-10-23; use `GPT_6_LUNA` (#1149)")]
     pub const GPT_3_5_TURBO: &str = "gpt-3.5-turbo";
 
     // Anthropic models
+    pub const CLAUDE_SONNET_5_5: &str = "claude-sonnet-5-5";
+    pub const CLAUDE_HAIKU_5_5: &str = "claude-haiku-5-5";
+    pub const CLAUDE_OPUS_5_5: &str = "claude-opus-5-5";
+    #[deprecated(
+        note = "Claude 3.5 Sonnet was retired on 2025-10-28; use `CLAUDE_SONNET_5_5` (#1149)"
+    )]
     pub const CLAUDE_3_5_SONNET: &str = "claude-3-5-sonnet-20241022";
+    #[deprecated(note = "Claude 3 Opus was retired on 2026-01-05; use `CLAUDE_OPUS_5_5` (#1149)")]
     pub const CLAUDE_3_OPUS: &str = "claude-3-opus-20240229";
+    #[deprecated(note = "Claude 3 Haiku was retired on 2026-04-20; use `CLAUDE_HAIKU_5_5` (#1149)")]
     pub const CLAUDE_3_HAIKU: &str = "claude-3-haiku-20240307";
 
-    // Bedrock models (prefix with bedrock/)
+    // Bedrock models (prefix with bedrock/; US cross-region inference profiles)
+    pub const BEDROCK_CLAUDE_SONNET_5_5: &str = "bedrock/us.anthropic.claude-sonnet-5-5";
+    pub const BEDROCK_CLAUDE_HAIKU_5_5: &str = "bedrock/us.anthropic.claude-haiku-5-5";
+    #[deprecated(note = "Claude 3.5 Sonnet is retired; use `BEDROCK_CLAUDE_SONNET_5_5` (#1149)")]
     pub const BEDROCK_CLAUDE_3_5_SONNET: &str = "bedrock/anthropic.claude-3-5-sonnet-20241022-v2:0";
+    #[deprecated(note = "Claude 3 Haiku is retired; use `BEDROCK_CLAUDE_HAIKU_5_5` (#1149)")]
     pub const BEDROCK_CLAUDE_3_HAIKU: &str = "bedrock/anthropic.claude-3-haiku-20240307-v1:0";
 
     // Gemini models (prefix with gemini/)
+    pub const GEMINI_3_6_FLASH: &str = "gemini/gemini-3.6-flash";
+    #[deprecated(note = "gemini-pro is no longer served; use `GEMINI_3_6_FLASH` (#1149)")]
     pub const GEMINI_PRO: &str = "gemini/gemini-pro";
+    #[deprecated(note = "gemini-2.0-flash-exp is no longer served; use `GEMINI_3_6_FLASH` (#1149)")]
     pub const GEMINI_2_FLASH: &str = "gemini/gemini-2.0-flash-exp";
 
-    // Ollama models (prefix with ollama/)
+    // Ollama models (prefix with ollama/): local, so a BudgetLimiter records
+    // them at $0 (`crate::budget::FREE_MODEL_PREFIXES`, #1148).
     pub const OLLAMA_LLAMA2: &str = "ollama/llama2";
     pub const OLLAMA_MISTRAL: &str = "ollama/mistral";
 }
@@ -479,7 +530,8 @@ mod tests {
     fn test_litellm_config_default() {
         let config = LiteLLMConfig::default();
         assert_eq!(config.base_url, "http://localhost:4000");
-        assert_eq!(config.model, "gpt-3.5-turbo");
+        assert_eq!(config.model, "gpt-6-luna");
+        assert_eq!(config.model, models::GPT_6_LUNA);
         assert_eq!(config.timeout_seconds, 60);
         assert_eq!(config.temperature, Some(0.7));
         assert_eq!(config.max_tokens, Some(1024));
@@ -547,7 +599,7 @@ mod tests {
 
         let response = LiteLLMResponse {
             id: "chatcmpl-123".to_string(),
-            model: "gpt-3.5-turbo".to_string(),
+            model: "gpt-6-luna".to_string(),
             choices: vec![LiteLLMChoice {
                 message: LiteLLMMessage {
                     role: "assistant".to_string(),
@@ -565,21 +617,84 @@ mod tests {
         let msg = adapter.response_to_message(response);
         assert_eq!(msg.role, "assistant");
         assert_eq!(msg.content_as_str(), Some("Hello!"));
-        assert_eq!(msg.metadata.get("model").unwrap(), &json!("gpt-3.5-turbo"));
+        assert_eq!(msg.metadata.get("model").unwrap(), &json!("gpt-6-luna"));
         assert_eq!(msg.metadata.get("finish_reason").unwrap(), &json!("stop"));
+        // A bare model name has no route prefix (Python and Go agree).
+        assert_eq!(msg.metadata[METADATA_KEY_GEN_AI_SYSTEM], "litellm");
+    }
+
+    /// #1148: the route prefix is the gen_ai system, so an Ollama route is
+    /// free even when the proxy reports the model without its prefix.
+    #[test]
+    fn test_gen_ai_system_is_the_route_prefix() {
+        let cases = [
+            ("ollama/llama2", "ollama"),
+            ("ollama_chat/llama3", "ollama_chat"),
+            ("bedrock/us.anthropic.claude-sonnet-5-5", "bedrock"),
+            ("gemini/gemini-3.6-flash", "gemini"),
+            ("gpt-6-luna", "litellm"),
+            ("/llama2", "litellm"),
+        ];
+        for (model, want) in cases {
+            let adapter = LiteLLMAdapter::new(LiteLLMConfig {
+                model: model.to_string(),
+                ..Default::default()
+            });
+            let response = LiteLLMResponse {
+                id: "chatcmpl-1".to_string(),
+                // What a proxy may report: the model without its route.
+                model: model.rsplit('/').next().unwrap().to_string(),
+                choices: vec![],
+                usage: LiteLLMUsage {
+                    prompt_tokens: 1,
+                    completion_tokens: 1,
+                    total_tokens: 2,
+                },
+            };
+            let msg = adapter.response_to_message(response);
+            assert_eq!(msg.metadata[METADATA_KEY_GEN_AI_SYSTEM], want, "{model}");
+        }
     }
 
     #[test]
     fn test_model_constants() {
+        assert_eq!(models::GPT_6_LUNA, "gpt-6-luna");
         assert_eq!(models::GPT_4, "gpt-4");
+        assert_eq!(models::CLAUDE_SONNET_5_5, "claude-sonnet-5-5");
+        assert_eq!(models::CLAUDE_HAIKU_5_5, "claude-haiku-5-5");
+        assert_eq!(models::CLAUDE_OPUS_5_5, "claude-opus-5-5");
+        assert_eq!(
+            models::BEDROCK_CLAUDE_SONNET_5_5,
+            "bedrock/us.anthropic.claude-sonnet-5-5"
+        );
+        assert_eq!(
+            models::BEDROCK_CLAUDE_HAIKU_5_5,
+            "bedrock/us.anthropic.claude-haiku-5-5"
+        );
+        assert_eq!(models::GEMINI_3_6_FLASH, "gemini/gemini-3.6-flash");
+        assert_eq!(models::OLLAMA_LLAMA2, "ollama/llama2");
+    }
+
+    /// The retired IDs stay public, deprecated, with their values unchanged (#1149).
+    #[test]
+    #[allow(deprecated)]
+    fn test_retired_model_constants_keep_their_values() {
         assert_eq!(models::GPT_4_TURBO, "gpt-4-turbo");
+        assert_eq!(models::GPT_4O, "gpt-4o");
+        assert_eq!(models::GPT_3_5_TURBO, "gpt-3.5-turbo");
         assert_eq!(models::CLAUDE_3_5_SONNET, "claude-3-5-sonnet-20241022");
+        assert_eq!(models::CLAUDE_3_OPUS, "claude-3-opus-20240229");
+        assert_eq!(models::CLAUDE_3_HAIKU, "claude-3-haiku-20240307");
         assert_eq!(
             models::BEDROCK_CLAUDE_3_5_SONNET,
             "bedrock/anthropic.claude-3-5-sonnet-20241022-v2:0"
         );
+        assert_eq!(
+            models::BEDROCK_CLAUDE_3_HAIKU,
+            "bedrock/anthropic.claude-3-haiku-20240307-v1:0"
+        );
         assert_eq!(models::GEMINI_PRO, "gemini/gemini-pro");
-        assert_eq!(models::OLLAMA_LLAMA2, "ollama/llama2");
+        assert_eq!(models::GEMINI_2_FLASH, "gemini/gemini-2.0-flash-exp");
     }
 
     #[tokio::test]
@@ -601,7 +716,7 @@ mod tests {
             .with_body(
                 r#"{
                 "id": "chatcmpl-seeded",
-                "model": "gpt-3.5-turbo",
+                "model": "gpt-6-luna",
                 "choices": [{
                     "message": {"role": "assistant", "content": "ok"},
                     "finish_reason": "stop"
@@ -645,7 +760,7 @@ mod tests {
             .with_body(
                 r#"{
                 "id": "chatcmpl-noopts",
-                "model": "gpt-3.5-turbo",
+                "model": "gpt-6-luna",
                 "choices": [{
                     "message": {"role": "assistant", "content": "ok"},
                     "finish_reason": "stop"

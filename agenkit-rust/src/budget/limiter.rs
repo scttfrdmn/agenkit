@@ -1,6 +1,7 @@
 //! Budget limiting middleware for enforcing cost constraints.
 
 use crate::adapters::usage::usage_from_message;
+use crate::adapters::METADATA_KEY_GEN_AI_SYSTEM;
 use crate::budget::tracker::CostTracker;
 use crate::core::{Agent, AgentError, IntrospectionResult, Message};
 use async_trait::async_trait;
@@ -263,6 +264,14 @@ impl Default for BudgetConfigBuilder {
 ///
 /// A model with no known price is handled by the limiter's
 /// [`UnknownModelPolicy`]; see [`with_unknown_model_policy`](Self::with_unknown_model_policy).
+/// A response from a free system ([`is_free`]: `metadata["gen_ai_system"]`
+/// is `"ollama"`, as the Ollama adapter sets it, or the model is a LiteLLM
+/// `ollama/` route) records its tokens at $0 and never fails as an unknown
+/// model, even under a hard cap, unless you set rates for its model, which
+/// win (#1148; see [`ModelPricing::rates_for`]).
+///
+/// [`is_free`]: crate::budget::is_free
+/// [`ModelPricing::rates_for`]: crate::budget::ModelPricing::rates_for
 ///
 /// # Example
 ///
@@ -440,8 +449,11 @@ impl<A: Agent + 'static> BudgetLimiter<A> {
 
     /// Record the cost of a response's token usage.
     ///
-    /// Returns [`BudgetError::UnknownModel`], after recording, when the policy
-    /// is [`UnknownModelPolicy::Error`] and the model has no known price. Any
+    /// Priced by [`CostTracker::record_system_usage`], so a free response
+    /// ([`is_free`](crate::budget::is_free)) is recorded at $0 unless you
+    /// priced its model. Returns
+    /// [`BudgetError::UnknownModel`], after recording, when the policy is
+    /// [`UnknownModelPolicy::Error`] and the model has no known price. Any
     /// other recording failure is logged, not returned: the call succeeded.
     async fn record_response_cost(
         &self,
@@ -459,17 +471,25 @@ impl<A: Agent + 'static> BudgetLimiter<A> {
             .and_then(|m| m.as_str())
             .filter(|m| !m.is_empty())
             .unwrap_or("unknown");
+        let system = response
+            .metadata
+            .get(METADATA_KEY_GEN_AI_SYSTEM)
+            .and_then(|s| s.as_str());
 
         let mut metadata = json!({ "model": model });
         if let Some(message_id) = response.metadata.get("message_id") {
             metadata["message_id"] = message_id.clone();
         }
+        if let Some(system) = system {
+            metadata[METADATA_KEY_GEN_AI_SYSTEM] = json!(system);
+        }
 
         match self
             .tracker
-            .record_usage(
+            .record_system_usage(
                 session_id,
                 &self.agent_name,
+                system,
                 model,
                 &usage,
                 self.unknown_model_policy,
@@ -565,6 +585,7 @@ impl<A: Agent + 'static> Agent for BudgetLimiter<A> {
 mod tests {
     use super::*;
     use crate::budget::pricing::ModelRates;
+    use crate::budget::tracker::{CostStorage, InMemoryCostStorage};
 
     struct TestAgent;
 
@@ -934,6 +955,155 @@ mod tests {
             failing.process(msg).await,
             Err(AgentError::Timeout(_))
         ));
+    }
+
+    // --- #1148: local models are free, even under a hard cap ---
+
+    /// Returns `model`, an optional `gen_ai_system` and 1M prompt + 1M
+    /// completion tokens, as an LLM adapter puts them in response metadata.
+    struct SystemAgent {
+        system: Option<&'static str>,
+        model: &'static str,
+    }
+
+    #[async_trait]
+    impl Agent for SystemAgent {
+        fn name(&self) -> &str {
+            "system-agent"
+        }
+
+        async fn process(&self, _message: Message) -> Result<Message, AgentError> {
+            let mut response = Message::with_text("assistant", "ok");
+            response
+                .metadata
+                .insert("model".to_string(), json!(self.model));
+            if let Some(system) = self.system {
+                response
+                    .metadata
+                    .insert(METADATA_KEY_GEN_AI_SYSTEM.to_string(), json!(system));
+            }
+            response.metadata.insert(
+                "usage".to_string(),
+                json!({"prompt_tokens": 1_000_000, "completion_tokens": 1_000_000,
+                       "cache_read_tokens": 500}),
+            );
+            Ok(response)
+        }
+    }
+
+    async fn run_hard_capped(
+        system: Option<&'static str>,
+        model: &'static str,
+    ) -> (
+        Result<Message, BudgetError>,
+        CostTracker,
+        InMemoryCostStorage,
+    ) {
+        let storage = InMemoryCostStorage::new();
+        let tracker = CostTracker::with_storage_and_pricing(
+            Arc::new(storage.clone()),
+            crate::budget::ModelPricing::new(),
+        );
+        let limiter = BudgetLimiter::new(
+            SystemAgent { system, model },
+            "system-agent".to_string(),
+            tracker.clone(),
+            global_budget(100.0, BudgetAction::Error),
+        );
+        assert_eq!(limiter.unknown_model_policy(), UnknownModelPolicy::Error);
+        let result = limiter
+            .process_with_budget(&Message::with_text("user", "hi"), "s")
+            .await;
+        (result, tracker, storage)
+    }
+
+    #[tokio::test]
+    async fn test_free_responses_record_zero_under_hard_cap() {
+        let cases = [
+            ("Ollama adapter default", Some("ollama"), "llama2"),
+            ("system key is case-insensitive", Some("Ollama"), "llama3.3"),
+            (
+                "LiteLLM ollama_chat system, bare model ID",
+                Some("ollama_chat"),
+                "llama2",
+            ),
+            ("LiteLLM ollama/ route", None, "ollama/llama2"),
+            ("LiteLLM ollama_chat/ route", None, "ollama_chat/llama3"),
+        ];
+        for (name, system, model) in cases {
+            let (result, tracker, storage) = run_hard_capped(system, model).await;
+            assert!(result.is_ok(), "{name}: {result:?}");
+
+            let stats = tracker.get_global_stats().await.unwrap();
+            assert_eq!(stats.total_cost, 0.0, "{name}");
+            // The tokens are still recorded; only the cost is zero.
+            assert_eq!(stats.total_calls, 1, "{name}");
+            assert_eq!(stats.total_input_tokens, 1_000_000, "{name}");
+            assert_eq!(stats.total_output_tokens, 1_000_000, "{name}");
+
+            let records = storage.get_all_records().await.unwrap();
+            assert_eq!(records[0].cache_read_tokens, 500, "{name}");
+            let metadata = records[0].metadata.as_ref().unwrap();
+            assert!(
+                metadata.get("unknown_model_policy").is_none(),
+                "{name}: a free model is not an unknown one: {metadata}"
+            );
+            if let Some(system) = system {
+                assert_eq!(metadata[METADATA_KEY_GEN_AI_SYSTEM], system, "{name}");
+            }
+        }
+    }
+
+    /// #1148 precedence: rates you set win over the free rule, for a free
+    /// system and a free LiteLLM route alike.
+    #[tokio::test]
+    async fn test_free_response_with_user_rates_is_charged_them() {
+        let cases = [
+            ("Ollama system", Some("ollama"), "llama2"),
+            ("LiteLLM ollama/ route", None, "ollama/llama2"),
+        ];
+        for (name, system, model) in cases {
+            let tracker = CostTracker::new();
+            tracker
+                .pricing()
+                .set_rates(model, ModelRates::new(1.0, 2.0))
+                .await;
+            let limiter = BudgetLimiter::new(
+                SystemAgent { system, model },
+                "system-agent".to_string(),
+                tracker.clone(),
+                global_budget(100.0, BudgetAction::Error),
+            );
+            let result = limiter
+                .process_with_budget(&Message::with_text("user", "hi"), "s")
+                .await;
+            assert!(result.is_ok(), "{name}: {result:?}");
+            // 1M input at $1 + 1M output at $2 (+ 500 cache-read tokens at the derived $0.10).
+            let recorded = tracker.get_global_cost().await.unwrap();
+            assert!(
+                approx(recorded, 3.0 + 500.0 / 1_000_000.0 * 0.10),
+                "{name}: recorded ${recorded}"
+            );
+        }
+    }
+
+    /// Negative control: only a free system or route is free.
+    #[tokio::test]
+    async fn test_unknown_cloud_and_unmarked_local_models_still_fail_under_hard_cap() {
+        let cases = [
+            ("unknown cloud model", Some("openai"), "gpt-99-imaginary"),
+            ("local model name without the system key", None, "llama2"),
+            ("look-alike prefix", None, "myollama/llama2"),
+        ];
+        for (name, system, model) in cases {
+            let (result, tracker, _) = run_hard_capped(system, model).await;
+            match result {
+                Err(BudgetError::UnknownModel { model: got }) => assert_eq!(got, model, "{name}"),
+                other => panic!("{name}: want BudgetError::UnknownModel, got {other:?}"),
+            }
+            let recorded = tracker.get_global_cost().await.unwrap();
+            assert!(recorded > 0.0, "{name}: recorded ${recorded}");
+        }
     }
 
     #[test]

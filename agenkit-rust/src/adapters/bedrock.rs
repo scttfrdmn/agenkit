@@ -31,7 +31,7 @@ pub struct BedrockConfig {
     /// foundation-model ID — the bare ID does not support on-demand
     /// throughput and is rejected by the Converse API.
     /// Examples:
-    /// - "us.anthropic.claude-sonnet-5"
+    /// - "us.anthropic.claude-sonnet-5-5"
     /// - "us.anthropic.claude-haiku-4-5-20251001-v1:0"
     /// - "meta.llama3-70b-instruct-v1:0"
     /// - "mistral.mistral-large-2402-v1:0"
@@ -67,7 +67,7 @@ impl Default for BedrockConfig {
     fn default() -> Self {
         Self {
             region: "us-east-1".to_string(),
-            model: "us.anthropic.claude-sonnet-5".to_string(),
+            model: models::CLAUDE_SONNET_5_5.to_string(),
             access_key_id: None,
             secret_access_key: None,
             session_token: None,
@@ -105,7 +105,7 @@ impl Default for BedrockConfig {
 /// async fn main() -> Result<(), Box<dyn std::error::Error>> {
 ///     let config = BedrockConfig {
 ///         region: "us-east-1".to_string(),
-///         model: "us.anthropic.claude-sonnet-5".to_string(),
+///         model: "us.anthropic.claude-sonnet-5-5".to_string(),
 ///         ..Default::default()
 ///     };
 ///
@@ -473,7 +473,7 @@ impl BedrockAdapter {
     /// async fn main() -> Result<(), Box<dyn std::error::Error>> {
     ///     let config = BedrockConfig {
     ///         region: "us-east-1".to_string(),
-    ///         model: "us.anthropic.claude-sonnet-5".to_string(),
+    ///         model: "us.anthropic.claude-sonnet-5-5".to_string(),
     ///         ..Default::default()
     ///     };
     ///
@@ -565,9 +565,28 @@ impl OptionsAgent for BedrockAdapter {
 
 /// Available Bedrock model identifiers.
 pub mod models {
-    // Claude models
+    // Claude models: US cross-region inference profiles, which on-demand
+    // Converse calls require.
+
+    /// Claude Sonnet 5.5 - the adapter's default (#1149).
+    pub const CLAUDE_SONNET_5_5: &str = "us.anthropic.claude-sonnet-5-5";
+    /// Claude Haiku 5.5.
+    pub const CLAUDE_HAIKU_5_5: &str = "us.anthropic.claude-haiku-5-5";
+    /// Claude Opus 5.5.
+    pub const CLAUDE_OPUS_5_5: &str = "us.anthropic.claude-opus-5-5";
+
+    /// Named for retired Claude 3.5 Sonnet, but has pointed at Claude Sonnet 5 since #948.
+    #[deprecated(
+        note = "named for retired Claude 3.5 Sonnet; it is Claude Sonnet 5. Use `CLAUDE_SONNET_5_5` (#1149)"
+    )]
     pub const CLAUDE_3_5_SONNET: &str = "us.anthropic.claude-sonnet-5";
+    /// Claude 3 Opus (retired).
+    #[deprecated(note = "Claude 3 Opus is retired; use `CLAUDE_OPUS_5_5` (#1149)")]
     pub const CLAUDE_3_OPUS: &str = "anthropic.claude-3-opus-20240229-v1:0";
+    /// Named for retired Claude 3 Haiku, but has pointed at Claude Haiku 4.5 since #948.
+    #[deprecated(
+        note = "named for retired Claude 3 Haiku; it is Claude Haiku 4.5. Use `CLAUDE_HAIKU_5_5` (#1149)"
+    )]
     pub const CLAUDE_3_HAIKU: &str = "us.anthropic.claude-haiku-4-5-20251001-v1:0";
 
     // Llama models
@@ -602,7 +621,8 @@ mod tests {
     fn test_bedrock_config_default() {
         let config = BedrockConfig::default();
         assert_eq!(config.region, "us-east-1");
-        assert_eq!(config.model, "us.anthropic.claude-sonnet-5");
+        assert_eq!(config.model, "us.anthropic.claude-sonnet-5-5");
+        assert_eq!(config.model, models::CLAUDE_SONNET_5_5);
         assert_eq!(config.temperature, None);
         assert_eq!(config.max_tokens, Some(4096));
         assert_eq!(config.top_p, None);
@@ -613,7 +633,7 @@ mod tests {
     fn test_bedrock_config_custom() {
         let config = BedrockConfig {
             region: "us-west-2".to_string(),
-            model: "anthropic.claude-3-haiku-20240307-v1:0".to_string(),
+            model: "us.anthropic.claude-haiku-5-5".to_string(),
             access_key_id: Some("AKIAIOSFODNN7EXAMPLE".to_string()),
             secret_access_key: Some("wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY".to_string()),
             session_token: Some("token".to_string()),
@@ -625,7 +645,7 @@ mod tests {
         };
 
         assert_eq!(config.region, "us-west-2");
-        assert_eq!(config.model, "anthropic.claude-3-haiku-20240307-v1:0");
+        assert_eq!(config.model, "us.anthropic.claude-haiku-5-5");
         assert_eq!(config.temperature, Some(0.9));
         assert_eq!(config.max_tokens, Some(2048));
     }
@@ -653,6 +673,18 @@ mod tests {
 
     #[test]
     fn test_model_constants() {
+        assert_eq!(models::CLAUDE_SONNET_5_5, "us.anthropic.claude-sonnet-5-5");
+        assert_eq!(models::CLAUDE_HAIKU_5_5, "us.anthropic.claude-haiku-5-5");
+        assert_eq!(models::CLAUDE_OPUS_5_5, "us.anthropic.claude-opus-5-5");
+        assert_eq!(models::LLAMA_3_70B, "meta.llama3-70b-instruct-v1:0");
+        assert_eq!(models::MISTRAL_LARGE, "mistral.mistral-large-2402-v1:0");
+        assert_eq!(models::TITAN_PREMIER, "amazon.titan-text-premier-v1:0");
+    }
+
+    /// The retired names stay public, deprecated, with their values unchanged (#1149).
+    #[test]
+    #[allow(deprecated)]
+    fn test_retired_model_constants_keep_their_values() {
         assert_eq!(models::CLAUDE_3_5_SONNET, "us.anthropic.claude-sonnet-5");
         assert_eq!(
             models::CLAUDE_3_OPUS,
@@ -662,16 +694,13 @@ mod tests {
             models::CLAUDE_3_HAIKU,
             "us.anthropic.claude-haiku-4-5-20251001-v1:0"
         );
-        assert_eq!(models::LLAMA_3_70B, "meta.llama3-70b-instruct-v1:0");
-        assert_eq!(models::MISTRAL_LARGE, "mistral.mistral-large-2402-v1:0");
-        assert_eq!(models::TITAN_PREMIER, "amazon.titan-text-premier-v1:0");
     }
 
     #[test]
     fn test_bedrock_config_with_credentials() {
         let config = BedrockConfig {
             region: "us-east-1".to_string(),
-            model: "us.anthropic.claude-sonnet-5".to_string(),
+            model: "us.anthropic.claude-sonnet-5-5".to_string(),
             access_key_id: Some("test-key".to_string()),
             secret_access_key: Some("test-secret".to_string()),
             session_token: None,
@@ -686,7 +715,7 @@ mod tests {
     fn test_bedrock_config_without_credentials() {
         let config = BedrockConfig {
             region: "us-east-1".to_string(),
-            model: "us.anthropic.claude-sonnet-5".to_string(),
+            model: "us.anthropic.claude-sonnet-5-5".to_string(),
             access_key_id: None,
             secret_access_key: None,
             session_token: None,

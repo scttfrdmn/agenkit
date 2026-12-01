@@ -197,14 +197,16 @@ impl CostTracker {
     /// Record the cost of one response's token usage, including prompt-cache
     /// reads and writes.
     ///
-    /// The model is matched exactly, then after
-    /// [`normalize_model_id`](crate::budget::normalize_model_id). A model with
-    /// no known price is recorded according to `policy`, and its record's
-    /// metadata gets `"unknown_model_policy"`. Under
+    /// This is [`record_system_usage`](Self::record_system_usage) with no
+    /// system: the model is matched exactly, then after
+    /// [`normalize_model_id`](crate::budget::normalize_model_id), and a LiteLLM
+    /// Ollama route such as `ollama/llama2` is free unless you priced it
+    /// ([`FREE_MODEL_PREFIXES`](crate::budget::FREE_MODEL_PREFIXES), #1148). A
+    /// model with no known price is recorded according to `policy`, and its
+    /// record's metadata gets `"unknown_model_policy"`. Under
     /// [`UnknownModelPolicy::Error`] the usage is recorded at
     /// [`ModelPricing::max_rates`] and then [`BudgetError::UnknownModel`] is
-    /// returned. [`BudgetLimiter`](crate::budget::BudgetLimiter) calls this
-    /// after every wrapped call.
+    /// returned.
     ///
     /// # Example
     ///
@@ -232,7 +234,51 @@ impl CostTracker {
         policy: UnknownModelPolicy,
         metadata: Option<serde_json::Value>,
     ) -> Result<CostRecord, BudgetError> {
-        let (rates, known) = match self.pricing.rates(model).await {
+        self.record_system_usage(session_id, agent_name, None, model, usage, policy, metadata)
+            .await
+    }
+
+    /// Record the cost of one response from `system` (its
+    /// [`METADATA_KEY_GEN_AI_SYSTEM`](crate::adapters::METADATA_KEY_GEN_AI_SYSTEM)
+    /// metadata, if any), priced by [`ModelPricing::rates_for`]: your own
+    /// rates for the model, else $0 for a free system such as Ollama
+    /// ([`is_free`](crate::budget::is_free), #1148), else the built-in table,
+    /// else `policy`, as in [`record_usage`](Self::record_usage). A free
+    /// response records its tokens and never fails with
+    /// [`BudgetError::UnknownModel`].
+    /// [`BudgetLimiter`](crate::budget::BudgetLimiter) calls this after every
+    /// wrapped call.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use agenkit::adapters::Usage;
+    /// use agenkit::budget::{CostTracker, UnknownModelPolicy};
+    ///
+    /// # #[tokio::main] async fn main() {
+    /// let tracker = CostTracker::new();
+    /// let usage = Usage { prompt_tokens: 1_000, completion_tokens: 500, ..Usage::default() };
+    /// let record = tracker
+    ///     .record_system_usage("s1", "local", Some("ollama"), "llama2", &usage,
+    ///                          UnknownModelPolicy::Error, None)
+    ///     .await
+    ///     .unwrap();
+    /// assert_eq!((record.cost, record.input_tokens), (0.0, 1_000));
+    /// # }
+    /// ```
+    // `record_usage`'s arguments plus the system; see `CostRecord::new` (#778).
+    #[allow(clippy::too_many_arguments)]
+    pub async fn record_system_usage(
+        &self,
+        session_id: &str,
+        agent_name: &str,
+        system: Option<&str>,
+        model: &str,
+        usage: &Usage,
+        policy: UnknownModelPolicy,
+        metadata: Option<serde_json::Value>,
+    ) -> Result<CostRecord, BudgetError> {
+        let (rates, known) = match self.pricing.rates_for(system, model).await {
             Some(rates) => (rates, true),
             None => {
                 let rates = match policy {
@@ -713,5 +759,105 @@ mod tests {
 
         let session2_cost = tracker.get_session_cost("session-2").await.unwrap();
         assert!(session2_cost > 0.0);
+    }
+
+    // --- #1148: free systems ---
+
+    #[tokio::test]
+    async fn test_free_system_records_tokens_at_zero() {
+        let tracker = CostTracker::new();
+        let usage = Usage {
+            prompt_tokens: 1_000_000,
+            completion_tokens: 1_000_000,
+            cache_read_tokens: 10,
+            cache_creation_tokens: 20,
+            ..Usage::default()
+        };
+        let record = tracker
+            .record_system_usage(
+                "s",
+                "a",
+                Some("ollama"),
+                "llama2",
+                &usage,
+                UnknownModelPolicy::Error,
+                None,
+            )
+            .await
+            .unwrap();
+        assert_eq!(record.cost, 0.0);
+        assert_eq!(
+            (record.input_tokens, record.output_tokens),
+            (1_000_000, 1_000_000)
+        );
+        assert_eq!(
+            (record.cache_read_tokens, record.cache_creation_tokens),
+            (10, 20)
+        );
+        assert!(record.metadata.is_none(), "not tagged as an unknown model");
+    }
+
+    #[tokio::test]
+    async fn test_free_system_with_user_rates_is_charged_them() {
+        let tracker = CostTracker::new();
+        tracker
+            .pricing()
+            .set_rates("llama2", ModelRates::new(1.0, 2.0))
+            .await;
+        let usage = Usage {
+            prompt_tokens: 1_000_000,
+            completion_tokens: 1_000_000,
+            ..Usage::default()
+        };
+        let record = tracker
+            .record_system_usage(
+                "s",
+                "a",
+                Some("ollama"),
+                "llama2",
+                &usage,
+                UnknownModelPolicy::Error,
+                None,
+            )
+            .await
+            .unwrap();
+        assert!(approx(record.cost, 3.0), "{record:?}");
+    }
+
+    #[tokio::test]
+    async fn test_litellm_ollama_routes_are_free_on_every_recording_path() {
+        let tracker = CostTracker::new();
+        let usage = Usage {
+            prompt_tokens: 1_000_000,
+            completion_tokens: 1_000_000,
+            ..Usage::default()
+        };
+        let record = tracker
+            .record_usage(
+                "s",
+                "a",
+                "ollama/llama2",
+                &usage,
+                UnknownModelPolicy::Error,
+                None,
+            )
+            .await
+            .unwrap();
+        assert_eq!(record.cost, 0.0);
+        assert!(record.metadata.is_none(), "not tagged as an unknown model");
+
+        tracker
+            .record_cost(
+                "s",
+                "a",
+                "ollama_chat/llama3",
+                1_000_000,
+                1_000_000,
+                0,
+                None,
+            )
+            .await
+            .unwrap();
+        assert_eq!(tracker.get_global_cost().await.unwrap(), 0.0);
     }
 }

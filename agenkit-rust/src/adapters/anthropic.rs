@@ -1,7 +1,7 @@
 //! Anthropic Claude API adapter.
 //!
 //! This module provides an adapter for calling Anthropic's Claude API via HTTP.
-//! Supports Claude 3 Opus, Sonnet, and Haiku models with both completion and streaming.
+//! Supports every Claude model (Opus, Sonnet and Haiku) with both completion and streaming.
 use crate::core::{Agent, AgentError, CallOptions, Message, OptionsAgent};
 use async_trait::async_trait;
 use futures::stream::Stream;
@@ -24,7 +24,7 @@ pub struct AnthropicConfig {
     /// API key (required) - get from https://console.anthropic.com/
     pub api_key: String,
 
-    /// Model to use (default: claude-sonnet-5)
+    /// Model to use (default: claude-sonnet-5-5, [`models::SONNET_5_5`])
     pub model: String,
 
     /// Maximum tokens to generate (default: 4096)
@@ -64,7 +64,7 @@ impl Default for AnthropicConfig {
     fn default() -> Self {
         Self {
             api_key: std::env::var("ANTHROPIC_API_KEY").unwrap_or_default(),
-            model: "claude-sonnet-5".to_string(),
+            model: models::SONNET_5_5.to_string(),
             max_tokens: 4096,
             temperature: 1.0,
             top_p: 1.0,
@@ -203,7 +203,7 @@ struct MessageDeltaData {
 /// to Claude API calls and responses back to Agent messages.
 ///
 /// # Features
-/// - Supports all Claude 3 models (Opus, Sonnet, Haiku)
+/// - Supports all Claude models (Opus, Sonnet, Haiku); see [`models`]
 /// - Async message processing
 /// - Configurable model and max tokens (sampling parameters are not sent; #1071)
 /// - Error handling with typed errors
@@ -217,7 +217,7 @@ struct MessageDeltaData {
 /// async fn main() -> Result<(), Box<dyn std::error::Error>> {
 ///     let config = AnthropicConfig {
 ///         api_key: std::env::var("ANTHROPIC_API_KEY")?,
-///         model: "claude-sonnet-5".to_string(),
+///         model: "claude-sonnet-5-5".to_string(),
 ///         ..Default::default()
 ///     };
 ///
@@ -633,21 +633,35 @@ impl OptionsAgent for AnthropicAgent {
     }
 }
 
-/// Available Claude models (November 2025).
+/// Claude model IDs (November 2026).
 pub mod models {
-    /// Claude Sonnet 4 - Latest and most capable (November 2025)
+    /// Claude Sonnet 5.5 - the current Sonnet and the adapter's default (#1149).
+    pub const SONNET_5_5: &str = "claude-sonnet-5-5";
+
+    /// Claude Haiku 5.5 - the current Haiku: fast and low-cost.
+    pub const HAIKU_5_5: &str = "claude-haiku-5-5";
+
+    /// Claude Opus 5.5 - the current Opus.
+    pub const OPUS_5_5: &str = "claude-opus-5-5";
+
+    /// Claude Sonnet 4 (retired 2026-06-15).
+    #[deprecated(note = "Claude Sonnet 4 was retired on 2026-06-15; use `SONNET_5_5` (#1149)")]
     pub const SONNET_4: &str = "claude-sonnet-4-20250514";
 
-    /// Claude 3.5 Sonnet v2 - Previous generation
+    /// Claude 3.5 Sonnet v2 (retired 2025-10-28).
+    #[deprecated(note = "Claude 3.5 Sonnet was retired on 2025-10-28; use `SONNET_5_5` (#1149)")]
     pub const SONNET_3_5_V2: &str = "claude-3-5-sonnet-20241022";
 
-    /// Claude 3.5 Sonnet - Original 3.5
+    /// Claude 3.5 Sonnet (retired 2025-10-28).
+    #[deprecated(note = "Claude 3.5 Sonnet was retired on 2025-10-28; use `SONNET_5_5` (#1149)")]
     pub const SONNET_3_5: &str = "claude-3-5-sonnet-20240620";
 
-    /// Claude 3.5 Haiku - Fast and cost-effective
+    /// Claude 3.5 Haiku (retired 2026-02-19).
+    #[deprecated(note = "Claude 3.5 Haiku was retired on 2026-02-19; use `HAIKU_5_5` (#1149)")]
     pub const HAIKU_3_5: &str = "claude-3-5-haiku-20241022";
 
-    /// Claude 3 Opus - Highest capability
+    /// Claude 3 Opus (retired 2026-01-05).
+    #[deprecated(note = "Claude 3 Opus was retired on 2026-01-05; use `OPUS_5_5` (#1149)")]
     pub const OPUS_3: &str = "claude-3-opus-20240229";
 }
 
@@ -683,10 +697,29 @@ mod tests {
     #[allow(deprecated)]
     fn test_default_config_values() {
         let config = AnthropicConfig::default();
-        assert_eq!(config.model, "claude-sonnet-5");
+        assert_eq!(config.model, "claude-sonnet-5-5");
+        assert_eq!(config.model, models::SONNET_5_5);
         assert_eq!(config.max_tokens, 4096);
         assert!((config.temperature - 1.0).abs() < f64::EPSILON);
         assert_eq!(config.api_version, "2023-06-01");
+    }
+
+    #[test]
+    fn test_model_constants() {
+        assert_eq!(models::SONNET_5_5, "claude-sonnet-5-5");
+        assert_eq!(models::HAIKU_5_5, "claude-haiku-5-5");
+        assert_eq!(models::OPUS_5_5, "claude-opus-5-5");
+    }
+
+    /// The retired IDs stay public, deprecated, with their values unchanged (#1149).
+    #[test]
+    #[allow(deprecated)]
+    fn test_retired_model_constants_keep_their_values() {
+        assert_eq!(models::SONNET_4, "claude-sonnet-4-20250514");
+        assert_eq!(models::SONNET_3_5_V2, "claude-3-5-sonnet-20241022");
+        assert_eq!(models::SONNET_3_5, "claude-3-5-sonnet-20240620");
+        assert_eq!(models::HAIKU_3_5, "claude-3-5-haiku-20241022");
+        assert_eq!(models::OPUS_3, "claude-3-opus-20240229");
     }
 
     #[tokio::test]
@@ -703,7 +736,7 @@ mod tests {
                 "type": "message",
                 "role": "assistant",
                 "content": [{"type": "text", "text": "Paris is the capital of France."}],
-                "model": "claude-sonnet-5",
+                "model": "claude-sonnet-5-5",
                 "stop_reason": "end_turn",
                 "usage": {"input_tokens": 15, "output_tokens": 10}
             }"#,
@@ -721,7 +754,7 @@ mod tests {
         let response = agent.process(msg).await.unwrap();
 
         assert!(response.content_as_str().unwrap_or("").contains("Paris"));
-        assert_eq!(response.metadata["model"], "claude-sonnet-5");
+        assert_eq!(response.metadata["model"], "claude-sonnet-5-5");
         assert!(response.metadata.contains_key("stop_reason"));
         assert!(response.metadata.contains_key("usage"));
         mock.assert_async().await;
@@ -789,7 +822,7 @@ mod tests {
                 "type": "message",
                 "role": "assistant",
                 "content": [{"type": "text", "text": "42"}],
-                "model": "claude-sonnet-5",
+                "model": "claude-sonnet-5-5",
                 "stop_reason": "end_turn",
                 "usage": {"input_tokens": 5, "output_tokens": 2}
             }"#,
@@ -833,7 +866,7 @@ mod tests {
                 "type": "message",
                 "role": "assistant",
                 "content": [{"type": "text", "text": "I am a helpful assistant."}],
-                "model": "claude-sonnet-5",
+                "model": "claude-sonnet-5-5",
                 "stop_reason": "end_turn",
                 "usage": {"input_tokens": 20, "output_tokens": 8}
             }"#,
@@ -873,7 +906,7 @@ mod tests {
                 "type": "message",
                 "role": "assistant",
                 "content": [{"type": "text", "text": "ok"}],
-                "model": "claude-sonnet-5",
+                "model": "claude-sonnet-5-5",
                 "stop_reason": "stop_sequence",
                 "usage": {"input_tokens": 1, "output_tokens": 1}
             }"#,
@@ -922,7 +955,7 @@ mod tests {
                 "type": "message",
                 "role": "assistant",
                 "content": [{"type": "text", "text": "ok"}],
-                "model": "claude-sonnet-5",
+                "model": "claude-sonnet-5-5",
                 "stop_reason": "end_turn",
                 "usage": {"input_tokens": 1, "output_tokens": 1}
             }"#,
@@ -973,7 +1006,7 @@ mod tests {
                 "type": "message",
                 "role": "assistant",
                 "content": [{"type": "text", "text": "ok"}],
-                "model": "claude-sonnet-5",
+                "model": "claude-sonnet-5-5",
                 "stop_reason": "end_turn",
                 "usage": {"input_tokens": 1, "output_tokens": 1}
             }"#,

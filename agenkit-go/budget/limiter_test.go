@@ -88,6 +88,14 @@ func TestRecordsCostForEveryAdapterUsageShape(t *testing.T) {
 			want:  2.00,
 		},
 		{
+			// adapter/llm/openai.go reports the served, dated model ID. Before
+			// the ISO-date rule this was unknown, so a hard cap raised
+			// UnknownModelError on every OpenAI response.
+			adapter: "openai (dated served model)", model: "gpt-4o-2024-08-06",
+			usage: map[string]interface{}{"prompt_tokens": 1_000_000, "completion_tokens": 1_000_000},
+			want:  12.50,
+		},
+		{
 			adapter: "openai", model: "gpt-4o",
 			usage: map[string]interface{}{"prompt_tokens": 1_000_000, "completion_tokens": 1_000_000, "total_tokens": 2_000_000},
 			want:  12.50,

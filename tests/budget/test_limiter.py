@@ -79,6 +79,15 @@ ADAPTER_SHAPES = [
         id="openai",
     ),
     pytest.param(
+        # OpenAIAdapter reports the served, dated model ID. Before the ISO-date
+        # rule it was unknown, so the default hard cap raised UnknownModelError
+        # on every OpenAI response.
+        "gpt-4o-2024-08-06",
+        {"prompt_tokens": 1_000_000, "completion_tokens": 1_000_000},
+        12.50,
+        id="openai-dated-served-model",
+    ),
+    pytest.param(
         "gemini-pro",
         {"prompt_tokens": 1_000_000, "completion_tokens": 1_000_000},
         2.00,

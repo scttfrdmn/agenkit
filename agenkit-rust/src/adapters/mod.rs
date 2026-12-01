@@ -9,6 +9,13 @@
 pub mod usage;
 pub use usage::{usage_from_message, Usage};
 
+/// `Message::metadata` key naming the provider system that produced a
+/// response, e.g. `"ollama"`. The same string as Python's
+/// `METADATA_KEY_GEN_AI_SYSTEM` and Go's `MetadataKeyGenAISystem`.
+/// [`BudgetLimiter`](crate::budget::BudgetLimiter) prices a response from a
+/// free system ([`FREE_SYSTEMS`](crate::budget::FREE_SYSTEMS)) at $0 (#1148).
+pub const METADATA_KEY_GEN_AI_SYSTEM: &str = "gen_ai_system";
+
 #[cfg(feature = "native")]
 pub mod openai;
 

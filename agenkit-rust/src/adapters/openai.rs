@@ -1,7 +1,7 @@
 //! OpenAI API adapter.
 //!
 //! This module provides an adapter for calling OpenAI's GPT API via HTTP.
-//! Supports GPT-4, GPT-4 Turbo, GPT-3.5 Turbo, and other OpenAI models.
+//! Supports GPT-6 Luna (the default), GPT-4o and other OpenAI chat models.
 use crate::core::{Agent, AgentError, CallOptions, Message, OptionsAgent};
 use async_trait::async_trait;
 use futures::Stream;
@@ -18,7 +18,7 @@ pub struct OpenAIConfig {
     /// API key (required) - get from https://platform.openai.com/api-keys
     pub api_key: String,
 
-    /// Model to use (default: gpt-4o)
+    /// Model to use (default: gpt-4o, [`models::GPT_4O`])
     pub model: String,
 
     /// Maximum tokens to generate (default: 4096)
@@ -47,7 +47,7 @@ impl Default for OpenAIConfig {
     fn default() -> Self {
         Self {
             api_key: std::env::var("OPENAI_API_KEY").unwrap_or_default(),
-            model: "gpt-4o".to_string(),
+            model: models::GPT_4O.to_string(),
             max_tokens: 4096,
             temperature: 0.7,
             top_p: 1.0,
@@ -121,7 +121,7 @@ struct Usage {
 /// to OpenAI API calls and responses back to Agent messages.
 ///
 /// # Features
-/// - Supports all OpenAI chat models (GPT-4, GPT-3.5, etc.)
+/// - Supports all OpenAI chat models; see [`models`]
 /// - Async message processing
 /// - Configurable temperature, top_p, and penalties
 /// - Error handling with typed errors
@@ -135,7 +135,7 @@ struct Usage {
 /// async fn main() -> Result<(), Box<dyn std::error::Error>> {
 ///     let config = OpenAIConfig {
 ///         api_key: std::env::var("OPENAI_API_KEY")?,
-///         model: "gpt-4-turbo".to_string(),
+///         model: "gpt-4o".to_string(),
 ///         ..Default::default()
 ///     };
 ///
@@ -492,21 +492,29 @@ impl OptionsAgent for OpenAIAgent {
     }
 }
 
-/// Available OpenAI models (November 2025).
+/// OpenAI model IDs (November 2026).
 pub mod models {
-    /// GPT-4 Turbo - Most capable, 128k context
-    pub const GPT_4_TURBO: &str = "gpt-4-turbo";
+    /// GPT-6 Luna - OpenAI's listed replacement for GPT-4o, and the default from
+    /// v0.92.8 (#1190). It is a reasoning model: this adapter still sends
+    /// `max_tokens` and `temperature`, which it may reject.
+    pub const GPT_6_LUNA: &str = "gpt-6-luna";
 
     /// GPT-4 - High capability, 8k context
     pub const GPT_4: &str = "gpt-4";
 
-    /// GPT-4o - Multimodal flagship
+    /// GPT-4o - the adapter's default until v0.92.8 (#1190). OpenAI shuts it
+    /// down on 2027-01-14.
     pub const GPT_4O: &str = "gpt-4o";
 
     /// GPT-4o Mini - Fast and affordable
     pub const GPT_4O_MINI: &str = "gpt-4o-mini";
 
-    /// GPT-3.5 Turbo - Fast and cost-effective
+    /// GPT-4 Turbo (shut down 2026-10-23).
+    #[deprecated(note = "OpenAI shut gpt-4-turbo down on 2026-10-23; use `GPT_4O` (#1149)")]
+    pub const GPT_4_TURBO: &str = "gpt-4-turbo";
+
+    /// GPT-3.5 Turbo (shut down 2026-10-23).
+    #[deprecated(note = "OpenAI shut gpt-3.5-turbo down on 2026-10-23; use `GPT_4O` (#1149)")]
     pub const GPT_3_5_TURBO: &str = "gpt-3.5-turbo";
 }
 
@@ -542,8 +550,20 @@ mod tests {
     fn test_default_config_values() {
         let config = OpenAIConfig::default();
         assert_eq!(config.model, "gpt-4o");
+        assert_eq!(config.model, models::GPT_4O);
         assert_eq!(config.max_tokens, 4096);
         assert!((config.temperature - 0.7).abs() < f64::EPSILON);
+    }
+
+    /// The retired and deprecated IDs stay public, deprecated, with their
+    /// values unchanged (#1149).
+    #[test]
+    #[allow(deprecated)]
+    fn test_model_constants() {
+        assert_eq!(models::GPT_6_LUNA, "gpt-6-luna");
+        assert_eq!(models::GPT_4O, "gpt-4o");
+        assert_eq!(models::GPT_4_TURBO, "gpt-4-turbo");
+        assert_eq!(models::GPT_3_5_TURBO, "gpt-3.5-turbo");
     }
 
     #[tokio::test]
@@ -558,7 +578,7 @@ mod tests {
                 r#"{
                 "id": "chatcmpl-test123",
                 "object": "chat.completion",
-                "model": "gpt-4o",
+                "model": "gpt-6-luna",
                 "choices": [{
                     "message": {"role": "assistant", "content": "Paris is the capital of France."},
                     "finish_reason": "stop",
@@ -648,7 +668,7 @@ mod tests {
                 r#"{
                 "id": "chatcmpl-abc",
                 "object": "chat.completion",
-                "model": "gpt-4o",
+                "model": "gpt-6-luna",
                 "choices": [{
                     "message": {"role": "assistant", "content": "42"},
                     "finish_reason": "stop",
@@ -694,7 +714,7 @@ mod tests {
                 r#"{
                 "id": "chatcmpl-role",
                 "object": "chat.completion",
-                "model": "gpt-4o",
+                "model": "gpt-6-luna",
                 "choices": [{
                     "message": {"role": "assistant", "content": "Hello!"},
                     "finish_reason": "stop",
@@ -739,7 +759,7 @@ mod tests {
                 r#"{
                 "id": "chatcmpl-seeded",
                 "object": "chat.completion",
-                "model": "gpt-4o",
+                "model": "gpt-6-luna",
                 "choices": [{
                     "message": {"role": "assistant", "content": "ok"},
                     "finish_reason": "stop",
@@ -788,7 +808,7 @@ mod tests {
                 r#"{
                 "id": "chatcmpl-noopts",
                 "object": "chat.completion",
-                "model": "gpt-4o",
+                "model": "gpt-6-luna",
                 "choices": [{
                     "message": {"role": "assistant", "content": "ok"},
                     "finish_reason": "stop",

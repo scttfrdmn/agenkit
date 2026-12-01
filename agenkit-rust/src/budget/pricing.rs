@@ -62,22 +62,83 @@ const CLAUDE_DERIVED_RATES: &[(&str, f64, f64)] = &[
     ("claude-3-haiku", 0.25, 1.25),
 ];
 
-/// OpenAI rates: (model, input, output). `gpt-4o` is the OpenAI adapter's
-/// default model and comes from the Go table.
+/// OpenAI rates: (model, input, output). `gpt-4o` is the OpenAI and LiteLLM
+/// adapters' default until v0.92.8, when `gpt-6-luna` takes over (#1190).
+/// The derived cache read rate, 0.1 x input, is OpenAI's published one for
+/// `gpt-6-luna` ($0.01).
 const OPENAI_RATES: &[(&str, f64, f64)] = &[
     ("gpt-4", 30.00, 60.00),
     ("gpt-4-turbo", 10.00, 30.00),
     ("gpt-3.5-turbo", 0.50, 1.50),
     ("gpt-4o", 2.50, 10.00),
+    ("gpt-6-luna", 0.10, 0.50),
 ];
 
-/// Google rates: (model, input, output). `gemini-2.0-flash-exp` is the Gemini
-/// adapter's default model and comes from the Go table (free tier).
+/// Google rates: (model, input, output). `gemini-3.6-flash` is the Gemini
+/// adapter's default model (#1149); `gemini-2.0-flash-exp` comes from the Go
+/// table (free tier). The derived cache read rate, 0.1 x input, is Google's
+/// published one for `gemini-3.6-flash` ($0.15).
 const GOOGLE_RATES: &[(&str, f64, f64)] = &[
     ("gemini-pro", 0.50, 1.50),
     ("gemini-ultra", 10.00, 30.00),
     ("gemini-2.0-flash-exp", 0.00, 0.00),
+    // Google's rate from 2027-01-01 (0.75/3.75 until then): a hard cap must never under-count.
+    ("gemini-3.6-flash", 1.50, 7.50),
 ];
+
+/// Systems whose responses cost nothing (#1148): local inference servers.
+/// Compared case-insensitively with a response's
+/// [`METADATA_KEY_GEN_AI_SYSTEM`](crate::adapters::METADATA_KEY_GEN_AI_SYSTEM)
+/// metadata. The Ollama adapter sets `"ollama"`; the LiteLLM adapter sets its
+/// model's route prefix, `"ollama"` or `"ollama_chat"` for an Ollama route.
+/// #1152 will generate this list from `specs/pricing.json`.
+pub const FREE_SYSTEMS: &[&str] = &["ollama", "ollama_chat"];
+
+/// Model ID prefixes that route to a free system: LiteLLM's Ollama routes,
+/// such as `ollama/llama2` (#1148). Compared case-insensitively.
+pub const FREE_MODEL_PREFIXES: &[&str] = &["ollama/", "ollama_chat/"];
+
+/// Whether a response costs nothing (#1148): its `system` (the
+/// [`METADATA_KEY_GEN_AI_SYSTEM`](crate::adapters::METADATA_KEY_GEN_AI_SYSTEM)
+/// metadata, if any) is one of the [`FREE_SYSTEMS`], or its `model` starts with
+/// one of the [`FREE_MODEL_PREFIXES`].
+///
+/// A free response is recorded at $0 and never fails with
+/// [`BudgetError::UnknownModel`](crate::budget::BudgetError::UnknownModel); its
+/// tokens are still recorded. Rates you set for the model win over this rule:
+/// see [`ModelPricing::rates_for`] for the full order.
+///
+/// # Example
+///
+/// ```
+/// use agenkit::budget::is_free;
+///
+/// assert!(is_free(Some("ollama"), "llama2"));
+/// assert!(is_free(Some("Ollama"), "llama3.3"));
+/// assert!(is_free(Some("ollama_chat"), "llama2"));
+/// assert!(is_free(None, "ollama/llama2")); // LiteLLM routing
+/// assert!(is_free(None, "ollama_chat/llama3"));
+/// assert!(!is_free(None, "llama2")); // a bare local model name is not enough
+/// assert!(!is_free(Some("openai"), "gpt-6-luna"));
+/// ```
+pub fn is_free(system: Option<&str>, model: &str) -> bool {
+    let free_system = system.is_some_and(|system| {
+        FREE_SYSTEMS
+            .iter()
+            .any(|free| system.trim().eq_ignore_ascii_case(free))
+    });
+    free_system || is_free_model(model)
+}
+
+/// Whether `model` starts with one of the [`FREE_MODEL_PREFIXES`].
+fn is_free_model(model: &str) -> bool {
+    let model = model.trim();
+    FREE_MODEL_PREFIXES.iter().any(|prefix| {
+        model
+            .get(..prefix.len())
+            .is_some_and(|head| head.eq_ignore_ascii_case(prefix))
+    })
+}
 
 /// Reduce a provider-specific model ID to the base model name used as a pricing key.
 ///
@@ -355,6 +416,10 @@ struct PricingEntry {
     provider: String,
     rates: ModelRates,
     metadata: Option<serde_json::Value>,
+    /// Set by the user ([`ModelPricing::set_rates`],
+    /// [`ModelPricing::update_pricing`]) rather than the built-in table. User
+    /// rates win over the free-systems rule (#1148).
+    user: bool,
 }
 
 impl PricingEntry {
@@ -410,6 +475,7 @@ impl ModelPricing {
                     provider: provider.to_string(),
                     rates,
                     metadata: None,
+                    user: false,
                 },
             );
         };
@@ -483,12 +549,54 @@ impl ModelPricing {
         Ok(rates.cost(&usage).total())
     }
 
-    /// Full rates for a model, or `None` if it is unknown.
+    /// Full rates for a model, or `None` if it is unknown: [`rates_for`]
+    /// with no system, so a LiteLLM Ollama route (`ollama/llama2`) is free
+    /// unless you priced it.
     ///
-    /// Matching is exact first, then by [`normalize_model_id`].
+    /// [`rates_for`]: Self::rates_for
     pub async fn rates(&self, model: &str) -> Option<ModelRates> {
+        self.rates_for(None, model).await
+    }
+
+    /// Full rates for a response from `system` (its
+    /// [`METADATA_KEY_GEN_AI_SYSTEM`](crate::adapters::METADATA_KEY_GEN_AI_SYSTEM)
+    /// metadata, if any) and `model`, or `None` if the model is unknown.
+    ///
+    /// The first of these applies (#1148):
+    ///
+    /// 1. rates you set for the model with [`set_rates`](Self::set_rates) or
+    ///    [`update_pricing`](Self::update_pricing);
+    /// 2. all-zero rates for a free response ([`is_free`]: an Ollama system or
+    ///    a LiteLLM `ollama/` route);
+    /// 3. the built-in table;
+    /// 4. `None`: an unknown model, which the caller's
+    ///    [`UnknownModelPolicy`](crate::budget::UnknownModelPolicy) handles.
+    ///
+    /// Model IDs are matched exactly first, then by [`normalize_model_id`].
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use agenkit::budget::{ModelPricing, ModelRates};
+    ///
+    /// # #[tokio::main] async fn main() {
+    /// let pricing = ModelPricing::new();
+    /// assert_eq!(pricing.rates_for(Some("ollama"), "llama2").await, Some(ModelRates::default()));
+    /// assert_eq!(pricing.rates_for(None, "llama2").await, None);
+    ///
+    /// // Your own rates win: here, the electricity a local model burns.
+    /// pricing.set_rates("llama2", ModelRates::new(0.02, 0.02)).await;
+    /// let rates = pricing.rates_for(Some("ollama"), "llama2").await.unwrap();
+    /// assert_eq!((rates.input, rates.output), (0.02, 0.02));
+    /// # }
+    /// ```
+    pub async fn rates_for(&self, system: Option<&str>, model: &str) -> Option<ModelRates> {
         let pricing = self.pricing.read().await;
-        lookup(&pricing, model).map(|(_, entry)| entry.rates.clone())
+        match lookup(&pricing, model) {
+            Some((_, entry)) if entry.user => Some(entry.rates.clone()),
+            _ if is_free(system, model) => Some(ModelRates::default()),
+            found => found.map(|(_, entry)| entry.rates.clone()),
+        }
     }
 
     /// Set the full rates for a model ID, including cache prices.
@@ -496,7 +604,8 @@ impl ModelPricing {
     /// An exact ID takes precedence over normalized matching, so this is how to
     /// price a Bedrock inference profile, an application inference profile ARN,
     /// a local model, or any model not in the default table. A new ID gets the
-    /// provider `"custom"`.
+    /// provider `"custom"`. Rates set here win over the free-systems rule
+    /// ([`rates_for`](Self::rates_for), #1148).
     ///
     /// # Example
     ///
@@ -517,7 +626,10 @@ impl ModelPricing {
     pub async fn set_rates(&self, model: &str, rates: ModelRates) {
         let mut pricing = self.pricing.write().await;
         match pricing.get_mut(model) {
-            Some(entry) => entry.rates = rates,
+            Some(entry) => {
+                entry.rates = rates;
+                entry.user = true;
+            }
             None => {
                 pricing.insert(
                     model.to_string(),
@@ -525,6 +637,7 @@ impl ModelPricing {
                         provider: "custom".to_string(),
                         rates,
                         metadata: None,
+                        user: true,
                     },
                 );
             }
@@ -592,7 +705,8 @@ impl ModelPricing {
 
     /// Update input and output pricing for a model. Cache prices are derived
     /// from the input price and any long-context tier is dropped; use
-    /// [`set_rates`](Self::set_rates) to set them explicitly.
+    /// [`set_rates`](Self::set_rates) to set them explicitly. Like
+    /// `set_rates`, these rates win over the free-systems rule (#1148).
     pub async fn update_pricing(&self, info: ModelPricingInfo) {
         let mut pricing = self.pricing.write().await;
         pricing.insert(
@@ -601,6 +715,7 @@ impl ModelPricing {
                 provider: info.provider,
                 rates: ModelRates::new(info.input_cost_per_million, info.output_cost_per_million),
                 metadata: info.metadata,
+                user: true,
             },
         );
     }
@@ -938,5 +1053,144 @@ mod tests {
     fn test_default_rates() {
         let d = ModelPricing::new().default_rates();
         assert_eq!((d.input, d.output), (0.01, 0.01));
+    }
+
+    // --- #1149: the new OpenAI and Gemini defaults; #1148: free systems ---
+
+    #[tokio::test]
+    async fn test_new_default_model_rates() {
+        let pricing = ModelPricing::new();
+
+        let luna = pricing
+            .rates("gpt-6-luna")
+            .await
+            .expect("gpt-6-luna priced");
+        assert_eq!((luna.input, luna.output), (0.10, 0.50));
+        assert!(approx(luna.cache_read_rate(), 0.01), "{luna:?}");
+
+        // Google's 2027 rate, not the 0.75/3.75 it charges through 2026-12-31.
+        let flash = pricing
+            .rates("gemini-3.6-flash")
+            .await
+            .expect("gemini-3.6-flash priced");
+        assert_eq!((flash.input, flash.output), (1.50, 7.50));
+        assert!(approx(flash.cache_read_rate(), 0.15), "{flash:?}");
+
+        let providers = [("gpt-6-luna", "openai"), ("gemini-3.6-flash", "google")];
+        for (model, provider) in providers {
+            let info = pricing.get_model_pricing(model).await.unwrap();
+            assert_eq!(info.provider, provider, "{model}");
+        }
+    }
+
+    #[test]
+    fn test_is_free() {
+        let free = [
+            (Some("ollama"), "llama2"),
+            (Some("Ollama"), "llama3.3"),
+            (Some(" OLLAMA "), "mistral"),
+            // The system decides, whatever the model is called.
+            (Some("ollama"), "gpt-6-luna"),
+            // LiteLLM's `ollama_chat/` route prefix, stamped as the system,
+            // with the bare model ID a proxy may report.
+            (Some("ollama_chat"), "llama2"),
+            (Some("OLLAMA_CHAT"), "llama3"),
+            // LiteLLM's Ollama routes are free with no system key.
+            (None, "ollama/llama2"),
+            (None, "ollama_chat/llama3"),
+            (Some("openai"), "ollama/llama2"),
+            (None, "OLLAMA/llama2"),
+        ];
+        for (system, model) in free {
+            assert!(is_free(system, model), "is_free({system:?}, {model:?})");
+        }
+
+        let not_free = [
+            (None, "llama2"),
+            (Some("openai"), "gpt-6-luna"),
+            (Some("anthropic"), "claude-sonnet-5-5"),
+            (Some("ollama-cloud"), "llama2"),
+            (Some(""), "llama2"),
+            (None, "myollama/llama2"),
+            (None, "ollama"),
+            (None, ""),
+        ];
+        for (system, model) in not_free {
+            assert!(!is_free(system, model), "is_free({system:?}, {model:?})");
+        }
+    }
+
+    #[tokio::test]
+    async fn test_free_model_prefixes_price_at_zero() {
+        let pricing = ModelPricing::new();
+        for id in ["ollama/llama2", "ollama_chat/llama3.3", "OLLAMA/mistral"] {
+            assert_eq!(
+                pricing.rates(id).await,
+                Some(ModelRates::default()),
+                "rates({id:?})"
+            );
+        }
+        let cost = pricing
+            .calculate("ollama/llama2", 1_000_000, 1_000_000)
+            .await
+            .unwrap();
+        assert_eq!(cost, 0.0);
+
+        // A bare local model name is still unknown: only the system key makes it free.
+        assert!(pricing.rates("llama2").await.is_none());
+        // Free routes are not table rows, so they cannot raise the maxima.
+        assert!(!pricing
+            .list_models()
+            .await
+            .contains(&"ollama/llama2".to_string()));
+
+        // Rates you set win over the free rule (#1148).
+        pricing
+            .set_rates("ollama/llama2", ModelRates::new(1.0, 2.0))
+            .await;
+        assert_eq!(pricing.rates("ollama/llama2").await.unwrap().input, 1.0);
+    }
+
+    /// #1148 precedence: user rates, then free, then the built-in table, then unknown.
+    #[tokio::test]
+    async fn test_rates_for_precedence() {
+        let pricing = ModelPricing::new();
+        let free = Some(ModelRates::default());
+
+        // A free system is free, even for a model the built-in table prices.
+        assert_eq!(pricing.rates_for(Some("ollama"), "llama2").await, free);
+        assert_eq!(pricing.rates_for(Some("ollama"), "gpt-6-luna").await, free);
+        // Without a free system or route, the table, then unknown.
+        let luna = pricing.rates_for(None, "gpt-6-luna").await.unwrap();
+        assert_eq!(luna.input, 0.10);
+        assert_eq!(pricing.rates_for(Some("openai"), "llama2").await, None);
+
+        // Rates the user set win over the free rule, by either setter, and
+        // through normalized matching.
+        pricing.set_rates("llama2", ModelRates::new(1.0, 2.0)).await;
+        let set = pricing.rates_for(Some("ollama"), "llama2").await.unwrap();
+        assert_eq!((set.input, set.output), (1.0, 2.0));
+
+        pricing
+            .update_pricing(ModelPricingInfo {
+                model: "llama3.3".to_string(),
+                provider: "custom".to_string(),
+                input_cost_per_million: 3.0,
+                output_cost_per_million: 4.0,
+                metadata: None,
+            })
+            .await;
+        let updated = pricing.rates_for(Some("Ollama"), "llama3.3").await.unwrap();
+        assert_eq!((updated.input, updated.output), (3.0, 4.0));
+
+        // Overriding a built-in row makes it the user's.
+        pricing
+            .set_rates("gpt-6-luna", ModelRates::new(5.0, 6.0))
+            .await;
+        let overridden = pricing
+            .rates_for(Some("ollama"), "gpt-6-luna-2026-11-01")
+            .await
+            .unwrap();
+        assert_eq!(overridden.input, 5.0);
     }
 }

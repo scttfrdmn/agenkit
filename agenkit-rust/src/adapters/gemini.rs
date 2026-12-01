@@ -1,6 +1,6 @@
 //! Google Gemini LLM adapter.
 //!
-//! Provides integration with Google's Gemini models (Gemini 2.0, Gemini 1.5 Pro, etc.).
+//! Provides integration with Google's Gemini models (Gemini 3.6 Flash, the default, and others).
 //! Supports both completion and streaming modes via the Gemini REST API.
 use crate::core::{Agent, AgentError, CallOptions, Message, OptionsAgent};
 use async_trait::async_trait;
@@ -18,8 +18,8 @@ pub struct GeminiConfig {
     /// Google API key. If not provided, uses GEMINI_API_KEY or GOOGLE_API_KEY environment variable
     pub api_key: String,
 
-    /// Model to use (default: gemini-2.0-flash-exp)
-    /// Examples: "gemini-2.0-flash-exp", "gemini-1.5-pro", "gemini-1.5-flash"
+    /// Model to use (default: gemini-3.6-flash, [`models::GEMINI_3_6_FLASH`])
+    /// Examples: "gemini-3.6-flash"
     pub model: String,
 
     /// Temperature for sampling (0.0 - 2.0)
@@ -49,7 +49,7 @@ impl Default for GeminiConfig {
 
         Self {
             api_key,
-            model: "gemini-2.0-flash-exp".to_string(),
+            model: models::GEMINI_3_6_FLASH.to_string(),
             temperature: Some(0.7),
             max_tokens: Some(8192),
             top_p: Some(1.0),
@@ -149,7 +149,7 @@ struct GeminiResponse {
 /// async fn main() -> Result<(), Box<dyn std::error::Error>> {
 ///     let config = GeminiConfig {
 ///         api_key: std::env::var("GEMINI_API_KEY")?,
-///         model: "gemini-2.0-flash-exp".to_string(),
+///         model: "gemini-3.6-flash".to_string(),
 ///         ..Default::default()
 ///     };
 ///
@@ -571,18 +571,26 @@ impl OptionsAgent for GeminiAdapter {
     }
 }
 
-/// Available Gemini models.
+/// Gemini model IDs (November 2026).
 pub mod models {
-    /// Gemini 2.0 Flash (experimental) - Fast and efficient
+    /// Gemini 3.6 Flash - the adapter's default (#1149); Google's listed
+    /// replacement for Gemini 2.0 Flash.
+    pub const GEMINI_3_6_FLASH: &str = "gemini-3.6-flash";
+
+    /// Gemini 2.0 Flash (experimental), no longer served.
+    #[deprecated(note = "gemini-2.0-flash-exp is no longer served; use `GEMINI_3_6_FLASH` (#1149)")]
     pub const GEMINI_2_FLASH_EXP: &str = "gemini-2.0-flash-exp";
 
-    /// Gemini 1.5 Pro - Most capable model
+    /// Gemini 1.5 Pro, no longer served.
+    #[deprecated(note = "gemini-1.5-pro is no longer served; use `GEMINI_3_6_FLASH` (#1149)")]
     pub const GEMINI_1_5_PRO: &str = "gemini-1.5-pro";
 
-    /// Gemini 1.5 Flash - Fast and efficient
+    /// Gemini 1.5 Flash, no longer served.
+    #[deprecated(note = "gemini-1.5-flash is no longer served; use `GEMINI_3_6_FLASH` (#1149)")]
     pub const GEMINI_1_5_FLASH: &str = "gemini-1.5-flash";
 
-    /// Gemini Pro - General purpose
+    /// Gemini Pro, no longer served.
+    #[deprecated(note = "gemini-pro is no longer served; use `GEMINI_3_6_FLASH` (#1149)")]
     pub const GEMINI_PRO: &str = "gemini-pro";
 }
 
@@ -632,7 +640,7 @@ mod tests {
         // Don't test default if env vars not set
         let config = GeminiConfig {
             api_key: "test-key".to_string(),
-            model: "gemini-2.0-flash-exp".to_string(),
+            model: "gemini-3.6-flash".to_string(),
             temperature: Some(0.7),
             max_tokens: Some(8192),
             top_p: Some(1.0),
@@ -641,7 +649,9 @@ mod tests {
             timeout_seconds: 60,
         };
 
-        assert_eq!(config.model, "gemini-2.0-flash-exp");
+        assert_eq!(config.model, "gemini-3.6-flash");
+        // The model default does not depend on the API key environment variables.
+        assert_eq!(GeminiConfig::default().model, models::GEMINI_3_6_FLASH);
         assert_eq!(config.temperature, Some(0.7));
         assert_eq!(config.max_tokens, Some(8192));
         assert_eq!(config.top_p, Some(1.0));
@@ -718,8 +728,11 @@ mod tests {
         assert_eq!(contents[0].role, "model");
     }
 
+    /// The retired IDs stay public, deprecated, with their values unchanged (#1149).
     #[test]
+    #[allow(deprecated)]
     fn test_model_constants() {
+        assert_eq!(models::GEMINI_3_6_FLASH, "gemini-3.6-flash");
         assert_eq!(models::GEMINI_2_FLASH_EXP, "gemini-2.0-flash-exp");
         assert_eq!(models::GEMINI_1_5_PRO, "gemini-1.5-pro");
         assert_eq!(models::GEMINI_1_5_FLASH, "gemini-1.5-flash");

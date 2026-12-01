@@ -11,7 +11,8 @@
 //! - **CostTracker**: Recording and querying costs per session/agent/global
 //! - **BudgetLimiter**: Middleware enforcing cost limits with configurable actions.
 //!   It records each response's cost from its `usage` metadata and handles
-//!   unpriced models with an [`UnknownModelPolicy`]
+//!   unpriced models with an [`UnknownModelPolicy`]; responses from a free
+//!   system such as Ollama ([`is_free`], [`FREE_SYSTEMS`]) cost $0
 //! - **BudgetWarning**: Non-blocking warnings at configurable thresholds
 //! - **ModelOptimizer**: Intelligent model routing based on query complexity
 //! - **ThinkingBudgetAllocator**: Dynamic budget allocation for extended thinking modes
@@ -71,6 +72,7 @@ pub use limiter::{
 pub use models::{CostRecord, UsageStats};
 pub use optimizer::{ModelOptimizer, OptimizerConfig};
 pub use pricing::{
-    normalize_model_id, LongContextRates, ModelPricing, ModelPricingInfo, ModelRates, UsageCost,
+    is_free, normalize_model_id, LongContextRates, ModelPricing, ModelPricingInfo, ModelRates,
+    UsageCost, FREE_MODEL_PREFIXES, FREE_SYSTEMS,
 };
 pub use tracker::{CostStorage, CostTracker, InMemoryCostStorage};

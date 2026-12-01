@@ -10,6 +10,9 @@ import scala.concurrent.{ExecutionContext, Future}
   * (not a message role), so any `system` messages are concatenated and sent
   * separately; the rest go in `messages`. The reply text is read from
   * `content[0].text`.
+  *
+  * The response's metadata carries `model` (the configured model ID) and, when
+  * the API reports it, `usage` (read it with [[TokenUsage.fromMessage]]).
   */
 class AnthropicAdapter(
   apiKey: String,
@@ -60,7 +63,7 @@ class AnthropicAdapter(
             .map(v => withRead + ("cache_creation_tokens" -> v.num.toLong)).getOrElse(withRead)
         }
 
-        usageMeta match
-          case Some(meta) => Message.of("assistant", text).copy(metadata = Map("usage" -> meta))
-          case None       => Message.of("assistant", text)
+        // `model` is the configured ID, which budget layers price by.
+        val metadata = Map[String, Any]("model" -> model) ++ usageMeta.map("usage" -> _)
+        Message.of("assistant", text).copy(metadata = metadata)
       }

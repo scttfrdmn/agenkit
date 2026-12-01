@@ -1816,15 +1816,45 @@ High-level only — issue lists live on the milestones.
 - TS, Rust, Zig, C++, C#, Java and Scala budget limiters record real usage and price
   current Claude/Bedrock IDs (#1131); Go/Python OpenAI dated-ID regression fixed
 
-**v0.93.0 — Graph/Framework-Builder Support** ([milestone #98](https://github.com/scttfrdmn/agenkit/milestone/98))
-- Durable interrupt/resume contract in `agenkit.checkpointing`, wired to
-  `HumanInLoopAgent` and `minilanggraph` (#934, #932); HITL gating/escalation (#935)
-- Graph-shaped memory backend (#930); graph-frameworks guide for builders (#933)
-- Protocol adapters as a tracked 6th parity category (#1002)
-- Python `ruff check` gated in CI (#1054)
+**v0.92.7 — Budget regressions and retired defaults (patch)**
+- Local models (Ollama, LiteLLM `ollama/…`) price at $0 instead of raising
+  `UnknownModelError` under a hard cap — a regression from v0.92.4–v0.92.6
+- Adapters default to `claude-sonnet-5-5` (Bedrock `us.anthropic.claude-sonnet-5-5`) in
+  all nine languages; retired OpenAI/Gemini defaults and model constants replaced
+- Python `BudgetLimiter` enforces `stream()`/`process_with`; Go gains `ProcessWith`
+- Retired model IDs removed from docs and examples; small reliability fixes
+  (#827, #835, #760, #861)
+
+**v0.92.8 — Shared pricing, budget completeness, registry publishing**
+- One price table: `specs/pricing.json` rendered into all nine languages by a generator
+  with a CI drift check; shared model-ID and pricing test vectors for every suite
+- Remaining #1131 gaps: streaming/processWith in every language, Anthropic prompt-cache
+  usage, Zig adapter usage/metadata, Rust session IDs
+- Automated publishing to npm, crates.io, NuGet and Maven Central (Apache-2.0 metadata
+  everywhere); Zig and C++ source tarballs attached to releases
+- CI hygiene: scheduled parity-report refresh replaces the 90-day timer (#1112),
+  seeded chaos/optimizer RNGs (#1113); Zig 0.17 migration
+
+**v0.93.0 — Forage: Bedrock, S3 checkpoints, tool schemas** ([milestone #98](https://github.com/scttfrdmn/agenkit/milestone/98))
+- Go Bedrock adapter tests, strict configuration, inference-scope limits (#1119)
+- Go provider sub-packages so consumers don't pull every SDK, with compatibility
+  aliases (#666)
+- Checkpoint S3 encryption, endpoint and integrity options; Go checkpointing tests (#1120)
+- Go tool input schemas through the MCP server and client adapter (#1115)
 - Anthropic adapters: configurable API version, default to 2026-10-21 (#1075)
 
-**v0.94.0 — Spec Conformance Rung 3 & Parity** ([milestone #104](https://github.com/scttfrdmn/agenkit/milestone/104))
+**v0.94.0 — Tool calling, governance & HITL** ([milestone #104](https://github.com/scttfrdmn/agenkit/milestone/104))
+- Native tool calling in the LLM interface, starting with Bedrock Converse (#1116)
+- Tool-call middleware for per-call policy and audit (#1117)
+- Per-action approval gate for tool calls (#1118), built on the durable
+  interrupt/resume contract (#934) and extended `HumanInLoopAgent` (#935)
+
+**v0.95.0 — Graph/Framework-Builder Support**
+- Graph-shaped memory backend (#930); `minilanggraph` on real checkpointing (#932);
+  graph-frameworks guide for builders (#933)
+- Core graph composition primitive (#931) stays demand-gated
+
+**v0.96.0 — Spec Conformance Rung 3 & Parity**
 - Continues the v0.92.0 theme, whose release shipped only its first tranche
   (rung 2 checker, 38 conformance registrations — see `CHANGELOG.md`)
 - Rung 3 spec conformance: execute `specs/patterns/*.yaml` test cases (#909)
@@ -1853,6 +1883,6 @@ See [.github/STRATEGIC_2026_ROADMAP.md](.github/STRATEGIC_2026_ROADMAP.md) for d
 - 🐛 Issues: [GitHub Issues](https://github.com/scttfrdmn/agenkit/issues)
 - 🐦 Twitter/X: [@agenkit]
 
-Last updated: 2026-10-24, tracking v0.92.0 (see `VERSION` and `CHANGELOG.md` for
+Last updated: 2026-11-30, tracking v0.92.6 (see `VERSION` and `CHANGELOG.md` for
 the current release — this line will drift again if hand-maintained, so treat
 those two files as authoritative and this one as historical narrative only).

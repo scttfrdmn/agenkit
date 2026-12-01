@@ -285,3 +285,45 @@ def test_max_rates():
     m = ModelPricing().max_rates()
     # Opus 4 / 4.1: $15 input, $75 output, $18.75 cache write, $1.50 cache read.
     assert (m.input, m.output, m.cache_write, m.cache_read) == (15.00, 75.00, 18.75, 1.50)
+
+
+# --- #1148 / #1149: new adapter defaults and free local models ---
+
+
+@pytest.mark.parametrize(
+    ("model_id", "expected"),
+    [
+        ("gpt-6-luna", (0.10, 0.50, 0.01)),
+        ("gpt-6-luna-2026-11-01", (0.10, 0.50, 0.01)),  # dated served model
+        # Google's rate from 2027-01-01, not the lower one before it.
+        ("gemini-3.6-flash", (1.50, 7.50, 0.15)),
+    ],
+)
+def test_new_default_model_rates(model_id, expected):
+    rates = ModelPricing().rates(model_id)
+    assert rates is not None
+    assert (rates.input, rates.output, rates.cache_read) == pytest.approx(expected)
+
+
+@pytest.mark.parametrize(
+    ("model_id", "system", "free"),
+    [
+        ("llama2", "ollama", True),
+        ("llama2", " OLLAMA ", True),
+        ("ollama/llama2", None, True),
+        ("Ollama_Chat/llama2", "ollama_chat", True),
+        ("llama2", None, False),
+        ("llama2", "aws.bedrock", False),
+        ("claude-sonnet-5-5", "anthropic", False),
+    ],
+)
+def test_is_free(model_id, system, free):
+    pricing = ModelPricing()
+    assert pricing.is_free(model_id, system) is free
+    rates = pricing.rates(model_id, system=system)
+    assert (rates is not None and rates.input == 0.0 and rates.output == 0.0) is free
+
+
+def test_free_model_calculates_zero_without_warning(caplog):
+    assert ModelPricing().calculate("ollama/llama2", 1_000_000, "output") == 0.0
+    assert "Unknown model" not in caplog.text

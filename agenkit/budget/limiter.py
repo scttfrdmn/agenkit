@@ -9,7 +9,7 @@ import functools
 import logging
 from collections.abc import Callable
 
-from ..interfaces import Agent, Message, usage_from_message
+from ..interfaces import METADATA_KEY_GEN_AI_SYSTEM, Agent, Message, usage_from_message
 from .tracker import CostTracker
 
 logger = logging.getLogger(__name__)
@@ -73,9 +73,11 @@ async def _record_response_cost(
 
     model = response.metadata.get("model") or "unknown"
     metadata = {"message_id": response.metadata.get("message_id"), "model": model}
+    system = response.metadata.get(METADATA_KEY_GEN_AI_SYSTEM)
 
     pricing = tracker.model_pricing
-    rates = pricing.rates(model)
+    # A local model (Ollama, #1148) is free: $0 and never UnknownModelError.
+    rates = pricing.rates(model, system=system if isinstance(system, str) else None)
     known = rates is not None
     if rates is None:
         metadata["unknown_model_policy"] = policy

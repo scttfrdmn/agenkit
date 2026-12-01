@@ -36,7 +36,7 @@ class GeminiLLM(LLM):
     Args:
         api_key: Google API key. If not provided, will use GEMINI_API_KEY or
             GOOGLE_API_KEY environment variable.
-        model: Model identifier (default: gemini-2.0-flash-exp)
+        model: Model identifier (default: gemini-3.6-flash)
         **client_kwargs: Additional arguments passed to genai.Client
 
     Example:
@@ -65,7 +65,7 @@ class GeminiLLM(LLM):
     def __init__(
         self,
         api_key: str | None = None,
-        model: str = "gemini-2.0-flash-exp",
+        model: str = "gemini-3.6-flash",
         **client_kwargs: Any,
     ):
         """Initialize Gemini LLM adapter."""

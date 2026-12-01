@@ -37,7 +37,7 @@ class FAQAgent(Agent):
         Args:
             anthropic_api_key: Anthropic API key for Claude
         """
-        self._llm = AnthropicLLM(api_key=anthropic_api_key, model="claude-3-haiku-20240307")
+        self._llm = AnthropicLLM(api_key=anthropic_api_key, model="claude-haiku-5-5")
         self._name = "faq"
 
     @property

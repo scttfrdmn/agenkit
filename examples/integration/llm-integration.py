@@ -46,7 +46,7 @@ async def example_openai() -> None:
 
     llm = OpenAILLM(
         api_key=api_key,
-        model="gpt-3.5-turbo",  # or 'gpt-4'
+        model="gpt-6-luna",
         temperature=0.7,
         max_tokens=150,
     )
@@ -72,7 +72,7 @@ async def example_anthropic() -> None:
 
     llm = AnthropicLLM(
         api_key=api_key,
-        model="claude-3-5-sonnet-20241022",
+        model="claude-sonnet-5-5",
         max_tokens=150,
     )
 
@@ -123,7 +123,7 @@ async def example_production_middleware() -> None:
     # Create base LLM
     base_llm = OpenAILLM(
         api_key=api_key,
-        model="gpt-3.5-turbo",
+        model="gpt-6-luna",
         temperature=0.7,
     )
 
@@ -165,7 +165,7 @@ async def example_streaming() -> None:
 
     llm = OpenAILLM(
         api_key=api_key,
-        model="gpt-3.5-turbo",
+        model="gpt-6-luna",
     )
 
     print('  Streaming response: "Tell me a haiku about code"')

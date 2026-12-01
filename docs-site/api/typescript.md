@@ -286,7 +286,7 @@ import { OpenAIAdapter } from '@agenkit/core/adapters';
 
 const llm = new OpenAIAdapter({
   apiKey: process.env.OPENAI_API_KEY,
-  model: 'gpt-4'
+  model: 'gpt-6-luna'
 });
 
 const response = await llm.generate(message);
@@ -299,7 +299,7 @@ import { AnthropicAdapter } from '@agenkit/core/adapters';
 
 const llm = new AnthropicAdapter({
   apiKey: process.env.ANTHROPIC_API_KEY,
-  model: 'claude-3-5-sonnet-20241022'
+  model: 'claude-sonnet-5-5'
 });
 
 const response = await llm.generate(message);
@@ -312,7 +312,7 @@ import { BedrockAdapter } from '@agenkit/core/adapters';
 
 const llm = new BedrockAdapter({
   region: 'us-east-1',
-  model: 'anthropic.claude-3-sonnet-20240229-v1:0'
+  model: 'us.anthropic.claude-sonnet-5-5'
 });
 
 const response = await llm.generate(message);
@@ -325,7 +325,7 @@ import { GeminiAdapter } from '@agenkit/core/adapters';
 
 const llm = new GeminiAdapter({
   apiKey: process.env.GEMINI_API_KEY,
-  model: 'gemini-pro'
+  model: 'gemini-3.6-flash'
 });
 
 const response = await llm.generate(message);

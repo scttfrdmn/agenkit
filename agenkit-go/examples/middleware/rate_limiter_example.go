@@ -211,68 +211,68 @@ func example3WeightedRateLimiting() {
 	fmt.Println("EXAMPLE 3: Weighted Rate Limiting - Variable Request Costs")
 	fmt.Println(strings.Repeat("=", 80))
 	fmt.Println("\n📋 SCENARIO: Different LLM models have different costs")
-	fmt.Println("   GPT-4: Heavy model (5 tokens per request)")
-	fmt.Println("   GPT-3.5: Light model (1 token per request)")
+	fmt.Println("   Claude Opus 5.5: Heavy model (5 tokens per request)")
+	fmt.Println("   Claude Haiku 5.5: Light model (1 token per request)")
 	fmt.Println("   Rate: 10 tokens/second, Capacity: 50 tokens")
 
 	// Create agents for different model tiers
-	gpt4Agent := NewMockLLMAgent("gpt-4", 100*time.Millisecond)
-	gpt35Agent := NewMockLLMAgent("gpt-3.5-turbo", 30*time.Millisecond)
+	heavyAgent := NewMockLLMAgent("claude-opus-5-5", 100*time.Millisecond)
+	lightAgent := NewMockLLMAgent("claude-haiku-5-5", 30*time.Millisecond)
 
 	// Weighted rate limiting: expensive requests consume more tokens
 	heavyConfig := middleware.RateLimiterConfig{
 		Rate:             10.0, // 10 tokens/second
 		Capacity:         50,   // Large burst capacity
-		TokensPerRequest: 5,    // GPT-4 consumes 5 tokens
+		TokensPerRequest: 5,    // Opus consumes 5 tokens
 	}
 	lightConfig := middleware.RateLimiterConfig{
 		Rate:             10.0,
 		Capacity:         50,
-		TokensPerRequest: 1, // GPT-3.5 consumes 1 token
+		TokensPerRequest: 1, // Haiku consumes 1 token
 	}
 
-	gpt4Limited := middleware.NewRateLimiterDecorator(gpt4Agent, heavyConfig)
-	gpt35Limited := middleware.NewRateLimiterDecorator(gpt35Agent, lightConfig)
+	heavyLimited := middleware.NewRateLimiterDecorator(heavyAgent, heavyConfig)
+	lightLimited := middleware.NewRateLimiterDecorator(lightAgent, lightConfig)
 
 	ctx := context.Background()
 
-	fmt.Println("\n🚀 Test 1: GPT-4 requests (5 tokens each)")
+	fmt.Println("\n🚀 Test 1: Opus requests (5 tokens each)")
 	start := time.Now()
 	for i := 0; i < 5; i++ {
 		reqStart := time.Now()
-		_, _ = gpt4Limited.Process(ctx, agenkit.NewMessage("user", "Complex task"))
+		_, _ = heavyLimited.Process(ctx, agenkit.NewMessage("user", "Complex task"))
 		elapsed := time.Since(reqStart)
-		fmt.Printf("  GPT-4 Request %d: Completed in %dms (5 tokens)\n", i+1, elapsed.Milliseconds())
+		fmt.Printf("  Opus Request %d: Completed in %dms (5 tokens)\n", i+1, elapsed.Milliseconds())
 	}
 	fmt.Printf("  Total: %d requests, %v\n", 5, time.Since(start).Round(time.Millisecond))
 
-	fmt.Println("\n🚀 Test 2: GPT-3.5 requests (1 token each)")
+	fmt.Println("\n🚀 Test 2: Haiku requests (1 token each)")
 	start = time.Now()
 	for i := 0; i < 15; i++ {
 		reqStart := time.Now()
-		_, _ = gpt35Limited.Process(ctx, agenkit.NewMessage("user", "Simple task"))
+		_, _ = lightLimited.Process(ctx, agenkit.NewMessage("user", "Simple task"))
 		elapsed := time.Since(reqStart)
 		if i < 3 || i >= 12 {
-			fmt.Printf("  GPT-3.5 Request %d: Completed in %dms (1 token)\n", i+1, elapsed.Milliseconds())
+			fmt.Printf("  Haiku Request %d: Completed in %dms (1 token)\n", i+1, elapsed.Milliseconds())
 		} else if i == 3 {
 			fmt.Println("  ... (requests 4-13) ...")
 		}
 	}
 	fmt.Printf("  Total: %d requests, %v\n", 15, time.Since(start).Round(time.Millisecond))
 
-	gpt4Metrics := gpt4Limited.Metrics()
-	gpt35Metrics := gpt35Limited.Metrics()
+	heavyMetrics := heavyLimited.Metrics()
+	lightMetrics := lightLimited.Metrics()
 
 	fmt.Println("\n📊 COMPARISON:")
-	fmt.Printf("  GPT-4:   %d requests × 5 tokens = %d tokens consumed\n",
-		gpt4Metrics.AllowedRequests, gpt4Metrics.AllowedRequests*5)
-	fmt.Printf("  GPT-3.5: %d requests × 1 token = %d tokens consumed\n",
-		gpt35Metrics.AllowedRequests, gpt35Metrics.AllowedRequests)
+	fmt.Printf("  Opus:  %d requests × 5 tokens = %d tokens consumed\n",
+		heavyMetrics.AllowedRequests, heavyMetrics.AllowedRequests*5)
+	fmt.Printf("  Haiku: %d requests × 1 token = %d tokens consumed\n",
+		lightMetrics.AllowedRequests, lightMetrics.AllowedRequests)
 
 	fmt.Println("\n💡 KEY INSIGHTS:")
 	fmt.Println("   ✓ Expensive operations consume more tokens (fair resource allocation)")
-	fmt.Println("   ✓ 5 GPT-4 requests = 25 tokens (rate limited)")
-	fmt.Println("   ✓ 15 GPT-3.5 requests = 15 tokens (faster)")
+	fmt.Println("   ✓ 5 Opus requests = 25 tokens (rate limited)")
+	fmt.Println("   ✓ 15 Haiku requests = 15 tokens (faster)")
 	fmt.Println("   ✓ Weighted limiting prevents abuse of expensive resources")
 }
 
@@ -424,8 +424,8 @@ func main() {
 
 3. WEIGHTED RATE LIMITING:
    - Assign costs based on resource usage
-   - GPT-4: 5 tokens (expensive)
-   - GPT-3.5: 1 token (cheap)
+   - Claude Opus 5.5: 5 tokens (expensive)
+   - Claude Haiku 5.5: 1 token (cheap)
    - Prevents abuse of expensive operations
 
 4. MULTI-TENANT PATTERNS:

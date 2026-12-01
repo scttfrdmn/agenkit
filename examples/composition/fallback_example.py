@@ -51,7 +51,7 @@ class PremiumLLMAgent(Agent):
 
     @property
     def name(self) -> str:
-        return "gpt-4"
+        return "claude-opus-5-5"
 
     @property
     def capabilities(self) -> list[str]:
@@ -63,7 +63,7 @@ class PremiumLLMAgent(Agent):
 
         # Simulate rate limiting
         if self.requests > self.quota:
-            raise Exception("Rate limit exceeded: GPT-4 quota exhausted")
+            raise Exception("Rate limit exceeded: Claude Opus 5.5 quota exhausted")
 
         # Simulate premium processing
         await asyncio.sleep(0.3)
@@ -71,7 +71,7 @@ class PremiumLLMAgent(Agent):
         return Message(
             role="agent",
             content="Premium response: High-quality analysis with detailed reasoning.",
-            metadata={"model": "gpt-4", "cost": 0.03, "quality": 0.95},
+            metadata={"model": "claude-opus-5-5", "cost": 0.02, "quality": 0.95},
         )
 
 
@@ -83,7 +83,7 @@ class StandardLLMAgent(Agent):
 
     @property
     def name(self) -> str:
-        return "gpt-3.5-turbo"
+        return "gpt-6-luna"
 
     @property
     def capabilities(self) -> list[str]:
@@ -100,7 +100,7 @@ class StandardLLMAgent(Agent):
         return Message(
             role="agent",
             content="Standard response: Good quality answer.",
-            metadata={"model": "gpt-3.5-turbo", "cost": 0.002, "quality": 0.80},
+            metadata={"model": "gpt-6-luna", "cost": 0.0005, "quality": 0.80},
         )
 
 
@@ -143,7 +143,7 @@ async def example_cost_optimization():
 
     # Process multiple requests
     print("Processing 10 requests with cost optimization...")
-    print("Strategy: Try GPT-4 → GPT-3.5 → Llama-3\n")
+    print("Strategy: Try Claude Opus 5.5 → GPT-6 Luna → Llama-3\n")
 
     total_cost = 0.0
     results = []
@@ -180,9 +180,9 @@ async def example_cost_optimization():
         print(f"     {model}: {count}/10 requests")
 
     print("\n💡 Cost Optimization Strategy:")
-    print("   - First 5 requests: Use GPT-4 (within quota)")
-    print("   - After quota: Fallback to GPT-3.5 (15× cheaper)")
-    print("   - If GPT-3.5 fails: Fallback to local Llama (free)")
+    print("   - First 5 requests: Use Claude Opus 5.5 (within quota)")
+    print("   - After quota: Fallback to GPT-6 Luna (40× cheaper)")
+    print("   - If GPT-6 Luna fails: Fallback to local Llama (free)")
     print("   - Result: Maintain service with 50-90% cost savings")
 
 
@@ -590,7 +590,7 @@ async def main():
 
 REAL-WORLD PATTERNS:
 ✅ Multi-region: us-east → us-west → eu-west
-✅ Cost tiers: GPT-4 → GPT-3.5 → local model
+✅ Cost tiers: Claude Opus 5.5 → GPT-6 Luna → local model
 ✅ Quality: Premium → standard → basic
 ✅ Auth: Authenticated → public service
 ✅ Circuit breaker: Primary → backup

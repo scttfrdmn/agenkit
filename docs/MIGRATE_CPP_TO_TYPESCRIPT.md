@@ -31,7 +31,7 @@ Message msg{
     .content = "Hello!",
     .metadata = {
         {"confidence", 0.95},
-        {"model", "gpt-4"},
+        {"model", "gpt-6-luna"},
     },
 };
 
@@ -49,7 +49,7 @@ const msg: Message = {
     content: 'Hello!',
     metadata: {
         confidence: 0.95,
-        model: 'gpt-4',
+        model: 'gpt-6-luna',
     },
 };
 ```

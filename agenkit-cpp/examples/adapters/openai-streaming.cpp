@@ -34,7 +34,7 @@ int main() {
     // Configure OpenAI
     OpenAIConfig config;
     config.api_key = api_key_env;
-    config.model = "gpt-4o-mini";
+    config.model = "gpt-6-luna";
     config.max_tokens = 1024;
     config.temperature = 0.7;
 

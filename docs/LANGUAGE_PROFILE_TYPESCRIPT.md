@@ -336,7 +336,7 @@ const msgWithMeta: Message = {
     content: 'Response',
     metadata: {
         confidence: 0.95,
-        model: 'gpt-4',
+        model: 'gpt-6-luna',
     },
 };
 

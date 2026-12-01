@@ -54,7 +54,7 @@ import { OpenAIAgent } from '@agenkit/core';
 
 const agent = new OpenAIAgent({
   apiKey: process.env.OPENAI_API_KEY!,
-  model: 'gpt-4o',
+  model: 'gpt-6-luna',
 });
 
 const response = await agent.process({
@@ -72,7 +72,7 @@ import { AnthropicAgent } from '@agenkit/core';
 
 const agent = new AnthropicAgent({
   apiKey: process.env.ANTHROPIC_API_KEY!,
-  model: 'claude-sonnet-4-20250514',
+  model: 'claude-sonnet-5-5',
 });
 
 const response = await agent.process({

@@ -29,7 +29,7 @@ async def basic_llm_chain():
         print("❌ OPENAI_API_KEY not set")
         return
 
-    llm = OpenAILLM(api_key=api_key, model="gpt-4o-mini")
+    llm = OpenAILLM(api_key=api_key, model="gpt-6-luna")
 
     # Create a simple chain
     chain = LLMChain(
@@ -54,7 +54,7 @@ async def chained_transformations():
         print("❌ OPENAI_API_KEY not set")
         return
 
-    llm = OpenAILLM(api_key=api_key, model="gpt-4o-mini")
+    llm = OpenAILLM(api_key=api_key, model="gpt-6-luna")
 
     # Create transformation functions
     def uppercase_input(text: str) -> dict:
@@ -89,7 +89,7 @@ async def multiple_llm_calls():
         print("❌ OPENAI_API_KEY not set")
         return
 
-    llm = OpenAILLM(api_key=api_key, model="gpt-4o-mini")
+    llm = OpenAILLM(api_key=api_key, model="gpt-6-luna")
 
     # Create a chain that generates, then refines
     generate = LLMChain(
@@ -126,7 +126,7 @@ async def with_system_message():
         print("❌ OPENAI_API_KEY not set")
         return
 
-    llm = OpenAILLM(api_key=api_key, model="gpt-4o-mini")
+    llm = OpenAILLM(api_key=api_key, model="gpt-6-luna")
 
     # Create chain with personality
     chain = LLMChain(

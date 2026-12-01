@@ -168,7 +168,7 @@ let generator = Arc::new(OllamaAgent::new(OllamaConfig {
 
 // Production: Real LLM (OpenAI - paid, cloud)
 let generator = Arc::new(OpenAIAgent::new(OpenAIConfig {
-    model: "gpt-4".to_string(),
+    model: "gpt-6-luna".to_string(),
     api_key: std::env::var("OPENAI_API_KEY").unwrap(),
     ..Default::default()
 }));
@@ -214,11 +214,11 @@ cargo run --example ollama-basic
 #### Cloud Providers (Paid)
 Move to cloud providers when ready:
 ```bash
-# OpenAI (GPT-4)
+# OpenAI (GPT-6 Luna)
 export OPENAI_API_KEY="sk-..."
 cargo run --example openai-basic
 
-# Anthropic (Claude 3.5 Sonnet)
+# Anthropic (Claude Sonnet 5.5)
 export ANTHROPIC_API_KEY="sk-ant-..."
 cargo run --example anthropic-basic
 ```

@@ -29,7 +29,7 @@ pub fn main() !void {
 
     // Initialize OpenAI adapter
     // API key is read from OPENAI_API_KEY environment variable
-    var llm_impl = OpenAILLM.init(allocator, "", "gpt-4-turbo") catch |err| {
+    var llm_impl = OpenAILLM.init(allocator, "", "gpt-6-luna") catch |err| {
         std.debug.print("Error: Failed to initialize OpenAI adapter: {}\n", .{err});
         std.debug.print("Make sure OPENAI_API_KEY environment variable is set.\n", .{});
         return err;

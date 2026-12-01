@@ -177,7 +177,7 @@ msg = Message(role="user", content="Hello", metadata={})
 response = Message(
     role="assistant",
     content="Hi there!",
-    metadata={"model": "gpt-4-turbo"}
+    metadata={"model": "gpt-6-luna"}
 )
 
 # System message
@@ -539,7 +539,7 @@ from agenkit.adapters.llm import OpenAILLM
 
 llm = OpenAILLM(
     api_key="sk-...",  # or env: OPENAI_API_KEY
-    model="gpt-4-turbo",
+    model="gpt-6-luna",
     temperature=0.7,  # 0.0-2.0 (validated)
     max_tokens=1024,  # >0 (validated)
     top_p=0.9,        # 0.0-1.0 (validated)
@@ -552,7 +552,7 @@ import "github.com/yourusername/agenkit-go/adapter/llm"
 
 llm, err := llm.NewOpenAI(
     llm.WithAPIKey(os.Getenv("OPENAI_API_KEY")),
-    llm.WithModel("gpt-4-turbo"),
+    llm.WithModel("gpt-6-luna"),
     llm.WithTemperature(0.7),
     llm.WithMaxTokens(1024),
 )
@@ -564,7 +564,7 @@ import { OpenAILLM } from 'agenkit/llm';
 
 const llm = new OpenAILLM({
   apiKey: process.env.OPENAI_API_KEY!,
-  model: 'gpt-4-turbo',
+  model: 'gpt-6-luna',
   temperature: 0.7,
   maxTokens: 1024,
 });
@@ -631,7 +631,7 @@ from agenkit.adapters.llm import AnthropicLLM
 
 llm = AnthropicLLM(
     api_key="sk-ant-...",  # or env: ANTHROPIC_API_KEY
-    model="claude-3-5-sonnet-20241022",
+    model="claude-sonnet-5-5",
     temperature=1.0,
     max_tokens=4096,
 )
@@ -641,7 +641,7 @@ llm = AnthropicLLM(
 ```go
 // Sampling params (temperature, top_p) are not sent to Anthropic (#1071);
 // pass call options such as llm.WithMaxTokens to Complete/Stream instead.
-anthropicLLM := llm.NewAnthropicLLM(os.Getenv("ANTHROPIC_API_KEY"), "claude-3-5-sonnet-20241022")
+anthropicLLM := llm.NewAnthropicLLM(os.Getenv("ANTHROPIC_API_KEY"), "claude-sonnet-5-5")
 ```
 
 **TypeScript:**
@@ -650,7 +650,7 @@ import { AnthropicLLM } from 'agenkit/llm';
 
 const llm = new AnthropicLLM({
   apiKey: process.env.ANTHROPIC_API_KEY!,
-  model: 'claude-3-5-sonnet-20241022',
+  model: 'claude-sonnet-5-5',
   temperature: 1.0,
   maxTokens: 4096,
 });

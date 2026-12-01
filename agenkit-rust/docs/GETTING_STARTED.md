@@ -768,7 +768,7 @@ use std::env;
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let agent = OpenAIAgent::new(
         env::var("OPENAI_API_KEY")?,
-        "gpt-4-turbo",
+        "gpt-6-luna",
     )
     .with_temperature(0.7)?
     .with_max_tokens(1024)?;
@@ -788,7 +788,7 @@ use agenkit::adapters::AnthropicAgent;
 
 let agent = AnthropicAgent::new(
     env::var("ANTHROPIC_API_KEY")?,
-    "claude-3-5-sonnet-20241022",
+    "claude-sonnet-5-5",
 )
 .with_temperature(1.0)?
 .with_max_tokens(4096)?;

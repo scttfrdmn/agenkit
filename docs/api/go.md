@@ -54,7 +54,7 @@ type IntrospectionResult struct {
 
 ```go
 type AnthropicConfig struct {
-    Model     string  // default: "claude-sonnet-4-6"
+    Model     string  // default: "claude-sonnet-5-5"
     APIKey    string  // falls back to ANTHROPIC_API_KEY env var
     MaxTokens int     // default: 4096
     Temperature float64 // default: 1.0
@@ -67,7 +67,7 @@ func NewAnthropicClient(cfg AnthropicConfig) (*AnthropicClient, error)
 
 ```go
 type OpenAIConfig struct {
-    Model       string  // default: "gpt-4o"
+    Model       string  // default: "gpt-6-luna"
     APIKey      string  // falls back to OPENAI_API_KEY env var
     MaxTokens   int     // default: 4096
     Temperature float64 // default: 0.7

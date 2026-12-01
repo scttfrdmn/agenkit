@@ -128,7 +128,7 @@ async def demo_cost_tracking_with_thinking():
         cost = await tracker.record_cost(
             session_id="demo-session",
             agent_name="reasoning-agent",
-            model="claude-sonnet-4",
+            model="claude-sonnet-5-5",
             input_tokens=input_tokens,
             output_tokens=output_tokens,
             thinking_tokens=budget.max_thinking_tokens,
@@ -219,7 +219,7 @@ async def demo_thinking_cost_comparison():
     cost_instant = await tracker_instant.record_cost(
         session_id="instant",
         agent_name="agent",
-        model="claude-sonnet-4",
+        model="claude-sonnet-5-5",
         input_tokens=input_tokens,
         output_tokens=output_tokens,
         thinking_tokens=0,
@@ -229,7 +229,7 @@ async def demo_thinking_cost_comparison():
     cost_extended = await tracker_extended.record_cost(
         session_id="extended",
         agent_name="agent",
-        model="claude-sonnet-4",
+        model="claude-sonnet-5-5",
         input_tokens=input_tokens,
         output_tokens=output_tokens,
         thinking_tokens=10000,  # Extended thinking

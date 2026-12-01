@@ -33,7 +33,7 @@ from agenkit.patterns import (
 class ClaudeAgent(Agent):
     """Base agent using Anthropic Claude."""
 
-    def __init__(self, name: str, system_prompt: str, model: str = "claude-3-haiku-20240307"):
+    def __init__(self, name: str, system_prompt: str, model: str = "claude-haiku-5-5"):
         self._name = name
         self._system_prompt = system_prompt
         self._llm = None
@@ -258,12 +258,12 @@ async def multi_model_ensemble():
             ClaudeAgent(
                 name="Haiku_Fast",
                 system_prompt="Provide a quick, concise answer (1-2 sentences).",
-                model="claude-3-haiku-20240307",
+                model="claude-haiku-5-5",
             ),
             ClaudeAgent(
                 name="Sonnet_Balanced",
                 system_prompt="Provide a balanced, detailed answer (2-3 sentences).",
-                model="claude-3-5-sonnet-20241022",
+                model="claude-sonnet-5-5",
             ),
         ],
         aggregator=default_aggregators["concatenate"],
@@ -298,8 +298,8 @@ async def main():
     await multi_model_ensemble()
 
     print("\n✅ All examples complete!")
-    print("\nNote: Examples use claude-3-haiku for cost-effectiveness.")
-    print("For production, consider claude-3-5-sonnet or claude-opus.")
+    print("\nNote: Examples use claude-haiku-5-5 for cost-effectiveness.")
+    print("For production, consider claude-sonnet-5-5 or claude-opus-5-5.")
 
 
 if __name__ == "__main__":

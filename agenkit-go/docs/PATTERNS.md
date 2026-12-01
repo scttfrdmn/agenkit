@@ -649,7 +649,7 @@ func main() {
 
     llm, err := adapter.NewAnthropicAdapter(
         os.Getenv("ANTHROPIC_API_KEY"),
-        adapter.WithModel("claude-3-5-sonnet-20241022"),
+        adapter.WithModel("claude-sonnet-5-5"),
     )
     if err != nil {
         log.Fatalf("failed to create LLM: %v", err)

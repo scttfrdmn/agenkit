@@ -871,7 +871,7 @@ class SinglePurposeChain:
 
 # ✅ Just a function
 async def translate(text: str, language: str) -> str:
-    llm = OpenAILLM(model="gpt-4")
+    llm = OpenAILLM(model="gpt-6-luna")
     messages = [Message(role="user", content=f"Translate to {language}: {text}")]
     response = await llm.complete(messages)
     return response.content

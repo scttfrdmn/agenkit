@@ -34,7 +34,7 @@ import io.agenkit.adapters.OpenAiAdapter;
 import io.agenkit.core.Message;
 import io.agenkit.patterns.ConversationalAgent;
 
-var llm = new OpenAiAdapter(System.getenv("OPENAI_API_KEY"), "gpt-4o-mini");
+var llm = new OpenAiAdapter(System.getenv("OPENAI_API_KEY"), "gpt-6-luna");
 var agent = new ConversationalAgent("assistant", llm);
 
 Message response = agent.process(Message.of("user", "Hello!")).get();
@@ -106,11 +106,11 @@ its usage is recorded at the highest known rates. Price it, or choose another
 `UnknownModelPolicy` (`DEFAULT_PRICE`, `MAX_KNOWN_PRICE`):
 
 ```java
-BudgetLimiter limiter = new BudgetLimiter(agent, 10.00, "claude-sonnet-5");
+BudgetLimiter limiter = new BudgetLimiter(agent, 10.00, "claude-sonnet-5-5");
 limiter.getCostTracker().getPricing()
         .setRates("my-local-model", new ModelRates(0, 0)); // exact IDs take precedence
 
-new BudgetLimiter(agent, 10.00, "claude-sonnet-5", UnknownModelPolicy.MAX_KNOWN_PRICE);
+new BudgetLimiter(agent, 10.00, "claude-sonnet-5-5", UnknownModelPolicy.MAX_KNOWN_PRICE);
 ```
 
 ## Examples

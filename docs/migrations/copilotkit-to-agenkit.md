@@ -115,7 +115,7 @@ class GetWeatherTool {
 
 const agent = new OpenAICompatibleAgent({
   baseURL: 'https://api.openai.com/v1',
-  model: 'gpt-4o-mini',
+  model: 'gpt-6-luna',
   tools: [new GetWeatherTool()],
 });
 
@@ -283,7 +283,7 @@ const runtime = new CopilotRuntime({ actions: [...] });
 export const POST = copilotRuntimeNextJSAppRouterEndpoint({ runtime, serviceAdapter });
 
 // After
-const agent = new OpenAICompatibleAgent({ model: 'gpt-4o-mini', tools: [...] });
+const agent = new OpenAICompatibleAgent({ model: 'gpt-6-luna', tools: [...] });
 const adapter = new AGUIAdapter(agent);
 export async function POST(req: Request) {
   return adapter.handleRequest(await req.json());

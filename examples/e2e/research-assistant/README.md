@@ -548,7 +548,7 @@ import openai
 
 async def _create_plan_with_llm(self, task: str) -> List[str]:
     response = await openai.ChatCompletion.acreate(
-        model="gpt-4",
+        model="gpt-6-luna",
         messages=[
             {"role": "system", "content": "You are a research planning assistant."},
             {"role": "user", "content": f"Create a step-by-step plan to answer: {task}"},

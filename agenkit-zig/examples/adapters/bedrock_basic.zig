@@ -52,7 +52,7 @@ pub fn main() !void {
     std.debug.print("1. Use LiteLLM adapter (recommended):\n", .{});
     std.debug.print("   - Configure LiteLLM proxy with Bedrock backend\n", .{});
     std.debug.print("   - Handles AWS authentication automatically\n", .{});
-    std.debug.print("   - Example: litellm --model bedrock/anthropic.claude-3\n\n", .{});
+    std.debug.print("   - Example: litellm --model bedrock/us.anthropic.claude-sonnet-5-5\n\n", .{});
 
     std.debug.print("2. Contribute SigV4 implementation:\n", .{});
     std.debug.print("   - See: src/adapter/bedrock.zig:makeRequest()\n", .{});
@@ -84,7 +84,7 @@ fn demonstrateInitialization(allocator: std.mem.Allocator) !void {
         allocator,
         "", // Uses AWS_ACCESS_KEY_ID from env
         "", // Uses AWS_SECRET_ACCESS_KEY from env
-        "anthropic.claude-3-sonnet-20240229-v1:0",
+        "us.anthropic.claude-sonnet-5-5",
         "", // Uses AWS_REGION from env or defaults to us-east-1
     ) catch |err| {
         std.debug.print("Error: {}\n", .{err});
@@ -105,9 +105,9 @@ fn demonstrateSupportedModels() void {
     std.debug.print("Available Bedrock models (examples):\n\n", .{});
 
     std.debug.print("Anthropic Claude:\n", .{});
-    std.debug.print("- anthropic.claude-3-opus-20240229-v1:0 (most capable)\n", .{});
-    std.debug.print("- anthropic.claude-3-sonnet-20240229-v1:0 (balanced)\n", .{});
-    std.debug.print("- anthropic.claude-3-haiku-20240307-v1:0 (fastest, cheapest)\n\n", .{});
+    std.debug.print("- us.anthropic.claude-opus-5-5 (most capable)\n", .{});
+    std.debug.print("- us.anthropic.claude-sonnet-5-5 (balanced)\n", .{});
+    std.debug.print("- us.anthropic.claude-haiku-5-5 (fastest, cheapest)\n\n", .{});
 
     std.debug.print("AI21 Jurassic:\n", .{});
     std.debug.print("- ai21.j2-ultra-v1\n", .{});

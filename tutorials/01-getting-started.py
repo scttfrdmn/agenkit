@@ -261,7 +261,7 @@ def __(has_openai, mo, os):
         from agenkit.adapters.llm import OpenAILLM
         from agenkit.patterns import ConversationalAgent
 
-        llm = OpenAILLM(api_key=os.getenv("OPENAI_API_KEY"), model="gpt-4")
+        llm = OpenAILLM(api_key=os.getenv("OPENAI_API_KEY"), model="gpt-6-luna")
 
         openai_agent = ConversationalAgent(
             llm=llm, system_prompt="You are a helpful AI assistant. Be concise and friendly."
@@ -283,7 +283,7 @@ def __(has_anthropic, mo, os):
         from agenkit.patterns import ConversationalAgent as Conv
 
         anthropic_llm = AnthropicLLM(
-            api_key=os.getenv("ANTHROPIC_API_KEY"), model="claude-sonnet-5"
+            api_key=os.getenv("ANTHROPIC_API_KEY"), model="claude-sonnet-5-5"
         )
 
         claude_agent = Conv(

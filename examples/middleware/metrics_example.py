@@ -80,7 +80,7 @@ class LLMAgent(Agent):
         return Message(
             role="agent",
             content=f"Response from {self._name}",
-            metadata={"model": "gpt-4", "tokens": 150},
+            metadata={"model": "gpt-6-luna", "tokens": 150},
         )
 
 
@@ -90,7 +90,7 @@ async def example_basic_metrics():
     print("Use case: Monitor LLM API latency and error rates\n")
 
     # Create agent and wrap with metrics
-    agent = LLMAgent(name="gpt-4", mean_latency=0.1, error_rate=0.1)
+    agent = LLMAgent(name="gpt-6-luna", mean_latency=0.1, error_rate=0.1)
     monitored_agent = MetricsDecorator(agent)
 
     # Simulate production traffic
@@ -125,14 +125,22 @@ async def example_performance_comparison():
     print("Use case: A/B test different LLM providers\n")
 
     # Create agents for different providers
-    gpt4_agent = MetricsDecorator(LLMAgent(name="gpt-4", mean_latency=0.3, error_rate=0.02))
+    gpt_agent = MetricsDecorator(LLMAgent(name="gpt-6-luna", mean_latency=0.3, error_rate=0.02))
 
-    claude_agent = MetricsDecorator(LLMAgent(name="claude-3", mean_latency=0.2, error_rate=0.01))
+    claude_agent = MetricsDecorator(
+        LLMAgent(name="claude-sonnet-5-5", mean_latency=0.2, error_rate=0.01)
+    )
 
-    gemini_agent = MetricsDecorator(LLMAgent(name="gemini-pro", mean_latency=0.15, error_rate=0.05))
+    gemini_agent = MetricsDecorator(
+        LLMAgent(name="gemini-3.6-flash", mean_latency=0.15, error_rate=0.05)
+    )
 
     # Run same workload on all agents
-    agents = [("GPT-4", gpt4_agent), ("Claude-3", claude_agent), ("Gemini Pro", gemini_agent)]
+    agents = [
+        ("GPT-6 Luna", gpt_agent),
+        ("Claude Sonnet 5.5", claude_agent),
+        ("Gemini 3.6 Flash", gemini_agent),
+    ]
 
     print("Running 10 requests on each provider...")
     for name, agent in agents:
@@ -142,20 +150,20 @@ async def example_performance_comparison():
 
     # Compare metrics
     print("\n📊 Performance Comparison:\n")
-    print(f"{'Provider':<15} {'Latency (avg)':<15} {'Error Rate':<15} {'P99 Latency':<15}")
-    print("-" * 60)
+    print(f"{'Provider':<18} {'Latency (avg)':<15} {'Error Rate':<15} {'P99 Latency':<15}")
+    print("-" * 63)
 
     for name, agent in agents:
         metrics = agent.get_metrics()
         print(
-            f"{name:<15} {metrics.average_latency():<15.3f} "
+            f"{name:<18} {metrics.average_latency():<15.3f} "
             f"{metrics.error_rate():<15.1%} {metrics.max_latency:<15.3f}"
         )
 
     print("\n💡 Decision Framework:")
-    print("   - Gemini Pro: Fastest but highest error rate")
-    print("   - Claude-3: Best balance of speed and reliability")
-    print("   - GPT-4: Slowest but most reliable")
+    print("   - Gemini 3.6 Flash: Fastest but highest error rate")
+    print("   - Claude Sonnet 5.5: Best balance of speed and reliability")
+    print("   - GPT-6 Luna: Slowest but most reliable")
     print("   Choose based on your SLA requirements!")
 
 

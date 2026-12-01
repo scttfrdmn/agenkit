@@ -46,7 +46,7 @@ pub fn main() !void {
         "The derivative of x² is 2x",
         45,
     );
-    try interaction1.addMetadata("model", "gpt-4");
+    try interaction1.addMetadata("model", "gpt-6-luna");
     try interaction1.addMetadata("temperature", "0.7");
     try recorder.recordInteraction("math-tutor-001", interaction1);
     interaction1.deinit();
@@ -57,7 +57,7 @@ pub fn main() !void {
         "The chain rule states that d/dx[f(g(x))] = f'(g(x)) × g'(x)",
         120,
     );
-    try interaction2.addMetadata("model", "gpt-4");
+    try interaction2.addMetadata("model", "gpt-6-luna");
     try recorder.recordInteraction("math-tutor-001", interaction2);
     interaction2.deinit();
 
@@ -74,7 +74,7 @@ pub fn main() !void {
         "The function looks good. Simple and correct. Consider adding type hints.",
         85,
     );
-    try interaction3.addMetadata("model", "claude-3-sonnet");
+    try interaction3.addMetadata("model", "claude-sonnet-5-5");
     try recorder.recordInteraction("code-review-001", interaction3);
     interaction3.deinit();
 

@@ -293,7 +293,7 @@ async def example_triage_handoff() -> None:
     print("Example 1: Triage Agent + Handoff (billing vs tech support)")
     print("=" * 60)
 
-    llm = OpenAILLM(model="gpt-4o-mini", api_key="test-key")
+    llm = OpenAILLM(model="gpt-6-luna", api_key="test-key")
 
     billing_agent = OAIAgent(
         name="billing",
@@ -344,7 +344,7 @@ async def example_function_tool() -> None:
     print("Example 2: function_tool (mock order lookup)")
     print("=" * 60)
 
-    llm = OpenAILLM(model="gpt-4o-mini", api_key="test-key")
+    llm = OpenAILLM(model="gpt-6-luna", api_key="test-key")
 
     @function_tool
     def lookup_order(input: str) -> str:
@@ -396,7 +396,7 @@ async def example_async_streaming() -> None:
     print("Example 3: Async Streaming (Runner.run)")
     print("=" * 60)
 
-    llm = OpenAILLM(model="gpt-4o-mini", api_key="test-key")
+    llm = OpenAILLM(model="gpt-6-luna", api_key="test-key")
 
     agent = OAIAgent(
         name="assistant",

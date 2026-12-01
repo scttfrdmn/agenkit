@@ -87,7 +87,7 @@ from semantic_kernel.connectors.ai.open_ai import OpenAIChatCompletion
 kernel = sk.Kernel()
 kernel.add_service(OpenAIChatCompletion(
     service_id="gpt4",
-    ai_model_id="gpt-4o-mini",
+    ai_model_id="gpt-6-luna",
     api_key=os.environ["OPENAI_API_KEY"],
 ))
 
@@ -109,7 +109,7 @@ from agenkit.adapters.llm import OpenAILLM
 from agenkit.patterns import ReActAgent
 from agenkit import Message
 
-llm = OpenAILLM(model="gpt-4o-mini", api_key=os.environ["OPENAI_API_KEY"])
+llm = OpenAILLM(model="gpt-6-luna", api_key=os.environ["OPENAI_API_KEY"])
 
 class AddTool:
     name = "add"
@@ -147,7 +147,7 @@ print(result)
 from agenkit import Message
 from agenkit.adapters.llm import OpenAILLM
 
-llm = OpenAILLM(model="gpt-4o-mini", api_key=api_key)
+llm = OpenAILLM(model="gpt-6-luna", api_key=api_key)
 system_prompt = "You are a helpful assistant."
 
 response = await llm.complete([
@@ -247,11 +247,11 @@ result = await agent.process(
 ```python
 # Before
 kernel = sk.Kernel()
-kernel.add_service(OpenAIChatCompletion(ai_model_id="gpt-4o-mini", api_key=key))
+kernel.add_service(OpenAIChatCompletion(ai_model_id="gpt-6-luna", api_key=key))
 
 # After
 from agenkit.adapters.llm import OpenAILLM
-llm = OpenAILLM(model="gpt-4o-mini", api_key=key)
+llm = OpenAILLM(model="gpt-6-luna", api_key=key)
 ```
 
 ### Step 2: Replace KernelPlugins with Tool classes

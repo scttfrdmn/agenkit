@@ -27,7 +27,7 @@ async def openai_via_litellm():
         return
 
     # LiteLLM uses OpenAI's model naming
-    llm = LiteLLMLLM(model="gpt-4o-mini", api_key=api_key)
+    llm = LiteLLMLLM(model="gpt-6-luna", api_key=api_key)
 
     messages = [Message(role="user", content="What is LiteLLM?")]
 
@@ -49,7 +49,7 @@ async def anthropic_via_litellm():
 
     # LiteLLM format: "claude-" prefix
     llm = LiteLLMLLM(
-        model="claude-3-haiku-20240307",
+        model="claude-haiku-5-5",
         api_key=api_key,
     )
 
@@ -101,19 +101,19 @@ async def provider_agnostic_function():
     openai_key = os.getenv("OPENAI_API_KEY")
     if openai_key:
         print("OpenAI:")
-        result = await ask_question("gpt-4o-mini", openai_key)
+        result = await ask_question("gpt-6-luna", openai_key)
         print(f"  {result}\n")
 
     anthropic_key = os.getenv("ANTHROPIC_API_KEY")
     if anthropic_key:
         print("Anthropic:")
-        result = await ask_question("claude-3-haiku-20240307", anthropic_key)
+        result = await ask_question("claude-haiku-5-5", anthropic_key)
         print(f"  {result}\n")
 
     gemini_key = os.getenv("GEMINI_API_KEY")
     if gemini_key:
         print("Gemini:")
-        result = await ask_question("gemini/gemini-2.0-flash-exp", gemini_key)
+        result = await ask_question("gemini/gemini-3.6-flash", gemini_key)
         print(f"  {result}\n")
 
 
@@ -128,7 +128,7 @@ async def streaming_via_litellm():
         print("❌ OPENAI_API_KEY not set")
         return
 
-    llm = LiteLLMLLM(model="gpt-4o-mini", api_key=api_key)
+    llm = LiteLLMLLM(model="gpt-6-luna", api_key=api_key)
 
     messages = [Message(role="user", content="Count from 1 to 10.")]
 
@@ -164,7 +164,7 @@ async def azure_openai_example():
     try:
         # LiteLLM format for Azure: "azure/<deployment-name>"
         llm = LiteLLMLLM(
-            model="azure/gpt-4",
+            model="azure/gpt-6-luna",
             api_key=azure_api_key,
             api_base=azure_api_base,
             api_version=azure_api_version,
@@ -200,7 +200,7 @@ async def bedrock_via_litellm():
     try:
         # LiteLLM format for Bedrock: "bedrock/<model-id>"
         llm = LiteLLMLLM(
-            model="bedrock/anthropic.claude-3-haiku-20240307-v1:0",
+            model="bedrock/us.anthropic.claude-haiku-5-5",
             aws_region_name=aws_region,
         )
 

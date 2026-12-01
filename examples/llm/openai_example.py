@@ -2,7 +2,7 @@
 Basic OpenAI LLM usage.
 
 Shows:
-- GPT-4 completions
+- GPT completions
 - Streaming responses
 - Error handling
 - Token usage tracking
@@ -29,7 +29,7 @@ async def basic_completion():
 
     llm = OpenAILLM(
         api_key=api_key,
-        model="gpt-4o-mini",  # Fast and cost-effective
+        model="gpt-6-luna",  # Fast and cost-effective
     )
 
     # Create a message
@@ -62,7 +62,7 @@ async def streaming_example():
         print("❌ OPENAI_API_KEY not set")
         return
 
-    llm = OpenAILLM(api_key=api_key, model="gpt-4o-mini")
+    llm = OpenAILLM(api_key=api_key, model="gpt-6-luna")
 
     messages = [Message(role="user", content="Write a haiku about AI agents.")]
 
@@ -91,7 +91,7 @@ async def conversation_example():
         print("❌ OPENAI_API_KEY not set")
         return
 
-    llm = OpenAILLM(api_key=api_key, model="gpt-4o-mini")
+    llm = OpenAILLM(api_key=api_key, model="gpt-6-luna")
 
     # Build conversation history
     messages = [
@@ -125,21 +125,21 @@ async def cost_tracking():
         print("❌ OPENAI_API_KEY not set")
         return
 
-    llm = OpenAILLM(api_key=api_key, model="gpt-4o-mini")
+    llm = OpenAILLM(api_key=api_key, model="gpt-6-luna")
 
     messages = [Message(role="user", content="Explain machine learning in 50 words.")]
 
     response = await llm.complete(messages, max_tokens=100)
 
-    # Calculate approximate cost (GPT-4o-mini pricing as of Jan 2025)
+    # Calculate approximate cost (GPT-6 Luna list pricing)
     if "usage" in response.metadata:
         usage = response.metadata["usage"]
         prompt_tokens = usage.get("prompt_tokens", 0)
         completion_tokens = usage.get("completion_tokens", 0)
 
-        # GPT-4o-mini: $0.15/1M input, $0.60/1M output
-        input_cost = (prompt_tokens / 1_000_000) * 0.15
-        output_cost = (completion_tokens / 1_000_000) * 0.60
+        # GPT-6 Luna: $0.10/1M input, $0.50/1M output
+        input_cost = (prompt_tokens / 1_000_000) * 0.10
+        output_cost = (completion_tokens / 1_000_000) * 0.50
         total_cost = input_cost + output_cost
 
         print(f"Prompt tokens: {prompt_tokens}")

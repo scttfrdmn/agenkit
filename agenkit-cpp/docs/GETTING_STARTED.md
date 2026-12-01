@@ -421,7 +421,7 @@ if (session_id.has_value()) {
 }
 
 // Or with value_or for defaults
-auto model = find_metadata(msg, "model").value_or("gpt-4-turbo");
+auto model = find_metadata(msg, "model").value_or("gpt-6-luna");
 ```
 
 ### std::variant for Type-Safe Unions
@@ -586,7 +586,7 @@ Connect your agents to real language models.
 // Configure
 adapters::ClaudeConfig config;
 config.api_key = std::getenv("ANTHROPIC_API_KEY");
-config.model   = adapters::ClaudeModels::SONNET_4;  // claude-sonnet-4-5
+config.model   = "claude-sonnet-5-5";
 
 // Create adapter
 auto llm = std::make_shared<adapters::ClaudeAgent>(config);
@@ -607,7 +607,7 @@ if (result.is_ok()) {
 
 adapters::OpenAIConfig config;
 config.api_key = std::getenv("OPENAI_API_KEY");
-config.model   = "gpt-4-turbo";
+config.model   = "gpt-6-luna";
 
 auto llm = std::make_shared<adapters::OpenAIAgent>(config);
 ```
@@ -639,7 +639,7 @@ LLM adapters validate parameters at construction time:
 ```cpp
 adapters::ClaudeConfig config;
 config.api_key    = std::getenv("ANTHROPIC_API_KEY");
-config.model      = adapters::ClaudeModels::SONNET_4;
+config.model      = "claude-sonnet-5-5";
 config.max_tokens  = 4096;  // Valid: > 0
 
 // Invalid values throw std::invalid_argument immediately:

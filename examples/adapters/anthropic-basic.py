@@ -29,7 +29,7 @@ async def basic_completion():
 
     llm = AnthropicLLM(
         api_key=api_key,
-        model="claude-3-haiku-20240307",  # Fast Claude model
+        model="claude-haiku-5-5",  # Fast Claude model
     )
 
     # Create a message
@@ -61,7 +61,7 @@ async def streaming_example():
         print("❌ ANTHROPIC_API_KEY not set")
         return
 
-    llm = AnthropicLLM(api_key=api_key, model="claude-3-haiku-20240307")
+    llm = AnthropicLLM(api_key=api_key, model="claude-haiku-5-5")
 
     messages = [Message(role="user", content="Count from 1 to 10, one number per line.")]
 
@@ -91,7 +91,7 @@ async def temperature_comparison():
         print("❌ ANTHROPIC_API_KEY not set")
         return
 
-    llm = AnthropicLLM(api_key=api_key, model="claude-3-haiku-20240307")
+    llm = AnthropicLLM(api_key=api_key, model="claude-haiku-5-5")
 
     messages = [
         Message(role="user", content="Write a creative tagline for a framework called Agenkit.")

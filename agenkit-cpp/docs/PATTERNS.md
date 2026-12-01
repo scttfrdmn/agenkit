@@ -159,7 +159,7 @@ public:
 int main() {
     ClaudeConfig config;
     config.api_key = std::getenv("ANTHROPIC_API_KEY");
-    config.model   = ClaudeModels::SONNET_4;
+    config.model   = "claude-sonnet-5-5";
     auto llm = std::make_shared<ClaudeAgent>(config);
 
     // Build the pipeline
@@ -333,7 +333,7 @@ using namespace agenkit::adapters;
 int main() {
     ClaudeConfig config;
     config.api_key = std::getenv("ANTHROPIC_API_KEY");
-    config.model   = ClaudeModels::SONNET_4;
+    config.model   = "claude-sonnet-5-5";
 
     // Both generator and critic use the same model
     auto agent    = std::make_shared<ClaudeAgent>(config);
@@ -543,10 +543,10 @@ using namespace agenkit::adapters;
 int main() {
     ClaudeConfig config;
     config.api_key = std::getenv("ANTHROPIC_API_KEY");
-    config.model   = ClaudeModels::OPUS_4;  // Use a powerful model for planning
+    config.model   = "claude-opus-5-5";  // Use a powerful model for planning
     auto planner = std::make_shared<ClaudeAgent>(config);
 
-    config.model = ClaudeModels::SONNET_4;  // Faster model for execution
+    config.model = "claude-sonnet-5-5";  // Faster model for execution
     auto executor = std::make_shared<ClaudeAgent>(config);
 
     PlanningAgent planner_agent(planner, executor, 15);  // max 15 steps
@@ -600,7 +600,7 @@ using namespace agenkit::adapters;
 int main() {
     ClaudeConfig config;
     config.api_key = std::getenv("ANTHROPIC_API_KEY");
-    config.model   = ClaudeModels::SONNET_4;
+    config.model   = "claude-sonnet-5-5";
     auto llm = std::make_shared<ClaudeAgent>(config);
 
     // Create specialized task agents from the same LLM
@@ -679,7 +679,7 @@ using namespace agenkit::adapters;
 int main() {
     ClaudeConfig config;
     config.api_key = std::getenv("ANTHROPIC_API_KEY");
-    config.model   = ClaudeModels::SONNET_4;
+    config.model   = "claude-sonnet-5-5";
     auto llm = std::make_shared<ClaudeAgent>(config);
 
     ConversationalConfig conv_config;
@@ -809,7 +809,7 @@ public:
 int main() {
     ClaudeConfig config;
     config.api_key = std::getenv("ANTHROPIC_API_KEY");
-    config.model   = ClaudeModels::OPUS_4;
+    config.model   = "claude-opus-5-5";
     auto orchestrator_llm = std::make_shared<ClaudeAgent>(config);
 
     std::vector<std::shared_ptr<Agent>> specialists = {
@@ -904,7 +904,7 @@ public:
 int main() {
     ClaudeConfig config;
     config.api_key = std::getenv("ANTHROPIC_API_KEY");
-    config.model   = ClaudeModels::OPUS_4;
+    config.model   = "claude-opus-5-5";
     auto llm = std::make_shared<ClaudeAgent>(config);
 
     AutonomousConfig auto_config;
@@ -978,11 +978,11 @@ using namespace agenkit::adapters;
 int main() {
     ClaudeConfig fast_config;
     fast_config.api_key = std::getenv("ANTHROPIC_API_KEY");
-    fast_config.model   = ClaudeModels::SONNET_4;
+    fast_config.model   = "claude-sonnet-5-5";
 
     ClaudeConfig smart_config;
     smart_config.api_key = std::getenv("ANTHROPIC_API_KEY");
-    smart_config.model   = ClaudeModels::OPUS_4;
+    smart_config.model   = "claude-opus-5-5";
 
     // Specialists
     auto researcher = std::make_shared<ClaudeAgent>(fast_config);
@@ -1056,7 +1056,7 @@ using namespace agenkit::adapters;
 int main() {
     ClaudeConfig config;
     config.api_key = std::getenv("ANTHROPIC_API_KEY");
-    config.model   = ClaudeModels::SONNET_4;
+    config.model   = "claude-sonnet-5-5";
     auto llm = std::make_shared<ClaudeAgent>(config);
 
     MemoryHierarchyConfig mem_config;

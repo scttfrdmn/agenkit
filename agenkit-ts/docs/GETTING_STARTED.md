@@ -505,7 +505,7 @@ import { OpenAIAgent } from '@agenkit/core';
 
 const agent = new OpenAIAgent({
   apiKey: process.env.OPENAI_API_KEY!,
-  model: 'gpt-4o',
+  model: 'gpt-6-luna',
 });
 
 // Stream chunks to stdout
@@ -550,7 +550,7 @@ import { OpenAIAgent, createMessage } from '@agenkit/core';
 
 const agent = new OpenAIAgent({
   apiKey: process.env.OPENAI_API_KEY!,
-  model: 'gpt-4o',
+  model: 'gpt-6-luna',
   temperature: 0.7,  // 0.0 to 2.0
   maxTokens: 1024,   // max tokens in response
   systemPrompt: 'You are a helpful assistant.',
@@ -569,7 +569,7 @@ import { AnthropicAgent, createMessage } from '@agenkit/core';
 
 const agent = new AnthropicAgent({
   apiKey: process.env.ANTHROPIC_API_KEY!,
-  model: 'claude-sonnet-4-20250514',
+  model: 'claude-sonnet-5-5',
   temperature: 1.0,  // 0.0 to 1.0 for Anthropic
   maxTokens: 4096,
   systemPrompt: 'You are a TypeScript expert.',
@@ -616,7 +616,7 @@ import { OpenAIAgent, createMessage } from '@agenkit/core';
 
 const agent = new OpenAIAgent({
   apiKey: process.env.OPENAI_API_KEY!,
-  model: 'gpt-4o',
+  model: 'gpt-6-luna',
 });
 
 // The agent tracks conversation history internally

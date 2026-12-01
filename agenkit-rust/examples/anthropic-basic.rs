@@ -2,7 +2,7 @@
 //!
 //! Demonstrates:
 //! - Simple text completion with Claude models
-//! - Model comparison (Sonnet 4 vs Haiku)
+//! - Model comparison (Sonnet 5.5 vs Haiku 5.5)
 //! - System prompts for role setting
 //! - Metadata extraction and token usage
 //!
@@ -24,12 +24,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let api_key =
         std::env::var("ANTHROPIC_API_KEY").expect("ANTHROPIC_API_KEY environment variable not set");
 
-    // Example 1: Simple completion with Claude Sonnet 4
-    print_separator("Example 1: Simple Completion with Claude Sonnet 4");
+    // Example 1: Simple completion with Claude Sonnet 5.5
+    print_separator("Example 1: Simple Completion with Claude Sonnet 5.5");
 
     let config = AnthropicConfig {
         api_key: api_key.clone(),
-        model: "claude-sonnet-4-20250514".to_string(),
+        model: "claude-sonnet-5-5".to_string(),
         max_tokens: 150,
         ..Default::default()
     };
@@ -63,7 +63,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let system_config = AnthropicConfig {
         api_key: api_key.clone(),
-        model: "claude-3-5-sonnet-20241022".to_string(),
+        model: "claude-sonnet-5-5".to_string(),
         max_tokens: 200,
         ..Default::default()
     };
@@ -112,10 +112,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("Prompt: {}\n", prompt);
 
     // Claude Sonnet (more capable)
-    println!("Claude 3.5 Sonnet Response:");
+    println!("Claude Sonnet 5.5 Response:");
     let sonnet_config = AnthropicConfig {
         api_key: api_key.clone(),
-        model: "claude-3-5-sonnet-20241022".to_string(),
+        model: "claude-sonnet-5-5".to_string(),
         max_tokens: 200,
         ..Default::default()
     };
@@ -135,10 +135,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("\n{}\n", "-".repeat(60));
 
     // Claude Haiku (faster, cheaper)
-    println!("Claude 3.5 Haiku Response:");
+    println!("Claude Haiku 5.5 Response:");
     let haiku_config = AnthropicConfig {
         api_key: api_key.clone(),
-        model: "claude-3-5-haiku-20241022".to_string(),
+        model: "claude-haiku-5-5".to_string(),
         max_tokens: 200,
         ..Default::default()
     };
@@ -169,7 +169,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         println!("{}:", label);
         let config = AnthropicConfig {
             api_key: api_key.clone(),
-            model: "claude-3-5-sonnet-20241022".to_string(),
+            model: "claude-sonnet-5-5".to_string(),
             max_tokens,
             ..Default::default()
         };
@@ -187,7 +187,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     print_separator("✓ All Anthropic examples completed!");
 
     println!("Key Takeaways:");
-    println!("  • Claude Sonnet 4 is the most capable model (Nov 2025)");
+    println!("  • Claude Sonnet 5.5 balances capability and cost");
     println!("  • Claude Haiku is faster and more cost-effective");
     println!("  • System prompts help set the assistant's role");
     println!("  • max_tokens bounds response length");

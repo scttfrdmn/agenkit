@@ -51,7 +51,7 @@ class AgenkitTool(BaseTool):
 from agenkit.patterns import ReActAgent
 from agenkit.adapters import OpenAIAdapter
 
-llm_adapter = OpenAIAdapter(api_key="your-key", model="gpt-4")
+llm_adapter = OpenAIAdapter(api_key="your-key", model="gpt-6-luna")
 agenkit_agent = ReActAgent(llm=llm_adapter)
 
 # Wrap as LangChain tool
@@ -637,7 +637,7 @@ class ProductionHybridSystem:
         self.vectorstore = Chroma.from_documents(splits, self.embeddings)
 
         # Agenkit: Core orchestration
-        llm_adapter = OpenAIAdapter(api_key="key", model="gpt-4")
+        llm_adapter = OpenAIAdapter(api_key="key", model="gpt-6-luna")
         orchestrator = OrchestrationAgent(llm=llm_adapter)
 
         # Agenkit: Middleware stack

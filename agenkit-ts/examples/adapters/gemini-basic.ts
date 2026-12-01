@@ -37,7 +37,7 @@ async function main() {
 
   // Create Gemini adapter
   const adapter = new GeminiAdapter({
-    model: 'gemini-2.0-flash-exp',
+    model: 'gemini-3.6-flash',
     temperature: 0.7,
     maxTokens: 1024,
   });
@@ -123,14 +123,14 @@ async function main() {
   console.log(`Full response length: ${fullResponse.length} characters`);
   console.log();
 
-  // Example 4: Model comparison
+  // Example 4: A shorter answer
   console.log('-'.repeat(60));
-  console.log('Example 4: Using Gemini 1.5 Pro (more capable)');
+  console.log('Example 4: Shorter answer (smaller maxTokens)');
   console.log('-'.repeat(60));
   console.log();
 
-  const proAdapter = new GeminiAdapter({
-    model: 'gemini-1.5-pro',
+  const shortAdapter = new GeminiAdapter({
+    model: 'gemini-3.6-flash',
     temperature: 0.7,
     maxTokens: 200,
   });
@@ -143,13 +143,11 @@ async function main() {
   console.log(`User: ${message4.content}`);
   console.log();
 
-  const response4 = await proAdapter.process(message4);
-  console.log(`Gemini Pro: ${response4.content}`);
+  const response4 = await shortAdapter.process(message4);
+  console.log(`Gemini 3.6 Flash: ${response4.content}`);
   console.log();
-  console.log('Model comparison:');
-  console.log('  gemini-2.0-flash-exp: Fastest, experimental features');
-  console.log('  gemini-1.5-pro: Most capable, best for complex tasks');
-  console.log('  gemini-1.5-flash: Fast and cost-effective');
+  console.log('Model:');
+  console.log('  gemini-3.6-flash: Fast and cost-effective');
   console.log();
 
   // Example 5: Multi-turn dialogue
@@ -187,7 +185,7 @@ async function main() {
   console.log();
 
   const advancedAdapter = new GeminiAdapter({
-    model: 'gemini-2.0-flash-exp',
+    model: 'gemini-3.6-flash',
     temperature: 0.9,
     maxTokens: 150,
     topP: 0.95,

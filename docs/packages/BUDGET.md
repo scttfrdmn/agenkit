@@ -45,7 +45,7 @@ from agenkit.budget import BudgetTracker
 tracker = BudgetTracker(
     max_tokens=100000,      # 100K token limit
     max_cost=10.0,          # $10 cost limit
-    model="claude-sonnet-4"
+    model="claude-sonnet-5-5"
 )
 
 # Track token usage
@@ -67,8 +67,8 @@ if tracker.is_budget_exceeded():
 **Output:**
 ```
 Tokens used: 1500/100000
-Cost: $0.03/$10.00
-Remaining: 99.7%
+Cost: $0.01/$10.00
+Remaining: 99.9%
 ```
 
 ### Go
@@ -86,7 +86,7 @@ func main() {
     tracker := budget.NewBudgetTracker(
         100000,  // max tokens
         10.0,    // max cost
-        "claude-sonnet-4",
+        "claude-sonnet-5-5",
     )
 
     // Track usage
@@ -111,63 +111,55 @@ func main() {
 ```python
 from agenkit.budget import BudgetTracker
 
-# GPT-4 Turbo
-tracker_gpt4 = BudgetTracker(
-    max_tokens=50000,
-    max_cost=5.0,
-    model="gpt-4-turbo"
-)
-
-# GPT-3.5 Turbo (more cost-effective)
-tracker_gpt35 = BudgetTracker(
+# GPT-6 Luna
+tracker_openai = BudgetTracker(
     max_tokens=100000,
     max_cost=5.0,
-    model="gpt-3.5-turbo"
+    model="gpt-6-luna"
 )
 ```
 
-**Pricing** (as of 2024):
-- GPT-4 Turbo: $0.01/1K prompt, $0.03/1K completion
-- GPT-3.5 Turbo: $0.0005/1K prompt, $0.0015/1K completion
+**Pricing** (per 1M tokens):
+- GPT-6 Luna: $0.10 input, $0.50 output
 
 ### Anthropic Claude Models
 
 ```python
-# Claude Sonnet 4
+# Claude Sonnet 5.5
 tracker_sonnet = BudgetTracker(
     max_tokens=100000,
     max_cost=10.0,
-    model="claude-sonnet-4"
+    model="claude-sonnet-5-5"
 )
 
 # Claude Haiku (fastest, cheapest)
 tracker_haiku = BudgetTracker(
     max_tokens=200000,
     max_cost=5.0,
-    model="claude-haiku-3.5"
+    model="claude-haiku-5-5"
 )
 
 # Claude Opus (most capable)
 tracker_opus = BudgetTracker(
     max_tokens=50000,
     max_cost=10.0,
-    model="claude-opus-4"
+    model="claude-opus-5-5"
 )
 ```
 
-**Pricing**:
-- Claude Sonnet 4: $0.003/1K prompt, $0.015/1K completion
-- Claude Haiku 3.5: $0.00025/1K prompt, $0.00125/1K completion
-- Claude Opus 4: $0.015/1K prompt, $0.075/1K completion
+**Pricing** (per 1M tokens):
+- Claude Sonnet 5.5: $2 input, $10 output
+- Claude Haiku 5.5: $0.10 input, $0.50 output
+- Claude Opus 5.5: $4 input, $20 output
 
 ### Google Gemini Models
 
 ```python
-# Gemini Pro
+# Gemini 3.6 Flash
 tracker_gemini = BudgetTracker(
     max_tokens=100000,
     max_cost=8.0,
-    model="gemini-pro"
+    model="gemini-3.6-flash"
 )
 ```
 
@@ -202,14 +194,14 @@ from agenkit.budget import MultiModelBudgetTracker
 
 # Track multiple models with shared budget
 tracker = MultiModelBudgetTracker(
-    models=["gpt-4-turbo", "gpt-3.5-turbo", "claude-sonnet-4"],
+    models=["gpt-6-luna", "claude-haiku-5-5", "claude-sonnet-5-5"],
     max_cost=50.0  # Shared $50 budget
 )
 
 # Track usage per model
-tracker.add_tokens("gpt-4-turbo", prompt=100, completion=500)
-tracker.add_tokens("gpt-3.5-turbo", prompt=200, completion=800)
-tracker.add_tokens("claude-sonnet-4", prompt=150, completion=600)
+tracker.add_tokens("gpt-6-luna", prompt=100, completion=500)
+tracker.add_tokens("claude-haiku-5-5", prompt=200, completion=800)
+tracker.add_tokens("claude-sonnet-5-5", prompt=150, completion=600)
 
 # Get breakdown
 breakdown = tracker.get_breakdown()
@@ -222,13 +214,13 @@ for model, stats in breakdown.items():
 **Go:**
 ```go
 tracker := budget.NewMultiModelBudgetTracker(
-    []string{"gpt-4-turbo", "gpt-3.5-turbo", "claude-sonnet-4"},
+    []string{"gpt-6-luna", "claude-haiku-5-5", "claude-sonnet-5-5"},
     50.0,
 )
 
-tracker.AddTokens("gpt-4-turbo", 100, 500)
-tracker.AddTokens("gpt-3.5-turbo", 200, 800)
-tracker.AddTokens("claude-sonnet-4", 150, 600)
+tracker.AddTokens("gpt-6-luna", 100, 500)
+tracker.AddTokens("claude-haiku-5-5", 200, 800)
+tracker.AddTokens("claude-sonnet-5-5", 150, 600)
 
 breakdown := tracker.GetBreakdown()
 for model, stats := range breakdown {
@@ -248,7 +240,7 @@ from agenkit.budget import BudgetTracker, BudgetAlert
 tracker = BudgetTracker(
     max_tokens=100000,
     max_cost=10.0,
-    model="claude-sonnet-4"
+    model="claude-sonnet-5-5"
 )
 
 # Add alert callbacks
@@ -273,7 +265,7 @@ tracker.add_tokens(prompt=10000, completion=20000)
 
 **Go:**
 ```go
-tracker := budget.NewBudgetTracker(100000, 10.0, "claude-sonnet-4")
+tracker := budget.NewBudgetTracker(100000, 10.0, "claude-sonnet-5-5")
 
 // Add alert callbacks
 tracker.AddAlert(0.5, func() {
@@ -301,8 +293,8 @@ Automatically switch models to reduce costs:
 from agenkit.budget import CostOptimizer
 
 optimizer = CostOptimizer(
-    primary_model="claude-sonnet-4",
-    fallback_model="claude-haiku-3.5",  # Cheaper alternative
+    primary_model="claude-sonnet-5-5",
+    fallback_model="claude-haiku-5-5",  # Cheaper alternative
     cost_threshold=5.0  # Switch after $5 spent
 )
 
@@ -321,8 +313,8 @@ print(f"Total cost: ${optimizer.total_cost:.2f}")
 **Go:**
 ```go
 optimizer := budget.NewCostOptimizer(
-    "claude-sonnet-4",
-    "claude-haiku-3.5",
+    "claude-sonnet-5-5",
+    "claude-haiku-5-5",
     5.0,
 )
 
@@ -339,7 +331,7 @@ Estimate tokens before sending:
 ```python
 from agenkit.budget import TokenEstimator
 
-estimator = TokenEstimator(model="claude-sonnet-4")
+estimator = TokenEstimator(model="claude-sonnet-5-5")
 
 # Estimate tokens for message
 prompt = "What is the capital of France?"
@@ -360,7 +352,7 @@ else:
 
 **Go:**
 ```go
-estimator := budget.NewTokenEstimator("claude-sonnet-4")
+estimator := budget.NewTokenEstimator("claude-sonnet-5-5")
 
 prompt := "What is the capital of France?"
 estimated := estimator.Estimate(prompt)
@@ -388,7 +380,7 @@ from agenkit.budget import SessionBudgetManager
 manager = SessionBudgetManager(
     default_max_tokens=10000,
     default_max_cost=1.0,  # $1 per session
-    model="claude-sonnet-4"
+    model="claude-sonnet-5-5"
 )
 
 # Create session tracker
@@ -411,7 +403,7 @@ manager.reset_session(session_id)
 
 **Go:**
 ```go
-manager := budget.NewSessionBudgetManager(10000, 1.0, "claude-sonnet-4")
+manager := budget.NewSessionBudgetManager(10000, 1.0, "claude-sonnet-5-5")
 
 // Get tracker for session
 sessionID := "user-123"
@@ -517,7 +509,7 @@ from agenkit.middleware import CachingMiddleware
 from agenkit.budget import BudgetTracker
 
 # Track cache savings
-tracker = BudgetTracker(max_tokens=100000, max_cost=10.0, model="claude-sonnet-4")
+tracker = BudgetTracker(max_tokens=100000, max_cost=10.0, model="claude-sonnet-5-5")
 
 cached_agent = CachingMiddleware(
     agent,
@@ -545,21 +537,21 @@ print(f"Cache savings: ${tracker.get_cache_savings():.2f}")
 dev_tracker = BudgetTracker(
     max_tokens=10000,
     max_cost=1.0,
-    model="claude-haiku-3.5"  # Cheapest for testing
+    model="claude-haiku-5-5"  # Cheapest for testing
 )
 
 # Production - per user/session
 prod_tracker = BudgetTracker(
     max_tokens=100000,
     max_cost=10.0,
-    model="claude-sonnet-4"
+    model="claude-sonnet-5-5"
 )
 
 # Production - total service
 service_tracker = BudgetTracker(
     max_tokens=10_000_000,
     max_cost=1000.0,
-    model="claude-sonnet-4"
+    model="claude-sonnet-5-5"
 )
 ```
 
@@ -587,7 +579,7 @@ asyncio.create_task(budget_monitor())
 
 ```python
 # Always estimate first
-estimator = TokenEstimator(model="claude-sonnet-4")
+estimator = TokenEstimator(model="claude-sonnet-5-5")
 estimated = estimator.estimate(prompt)
 
 if tracker.would_exceed_budget(estimated):
@@ -605,11 +597,11 @@ tracker.add_tokens(prompt=estimated, completion=len(response))
 # Implement tiered model selection
 def select_model(complexity: str, budget_remaining: float) -> str:
     if complexity == "simple" or budget_remaining < 0.20:
-        return "claude-haiku-3.5"  # Cheap
+        return "claude-haiku-5-5"  # Cheap
     elif complexity == "medium" or budget_remaining < 0.50:
-        return "claude-sonnet-4"   # Balanced
+        return "claude-sonnet-5-5"   # Balanced
     else:
-        return "claude-opus-4"     # Best quality
+        return "claude-opus-5-5"     # Best quality
 ```
 
 ### 5. Track Per-Feature Costs
@@ -617,9 +609,9 @@ def select_model(complexity: str, budget_remaining: float) -> str:
 ```python
 # Separate budgets per feature
 feature_trackers = {
-    "chat": BudgetTracker(max_cost=50.0, model="claude-sonnet-4"),
-    "summary": BudgetTracker(max_cost=20.0, model="claude-haiku-3.5"),
-    "analysis": BudgetTracker(max_cost=100.0, model="claude-opus-4"),
+    "chat": BudgetTracker(max_cost=50.0, model="claude-sonnet-5-5"),
+    "summary": BudgetTracker(max_cost=20.0, model="claude-haiku-5-5"),
+    "analysis": BudgetTracker(max_cost=100.0, model="claude-opus-5-5"),
 }
 
 # Track and optimize per feature
@@ -732,7 +724,7 @@ tracker = CostTracker()
 cost = await tracker.record_cost(
     session_id="session-1",
     agent_name="reasoning-agent",
-    model="claude-sonnet-4",
+    model="claude-sonnet-5-5",
     input_tokens=1000,
     output_tokens=500,
     thinking_tokens=10000  # Extended thinking
@@ -755,9 +747,9 @@ from agenkit.budget import ModelOptimizer, ThinkingBudgetAllocator
 
 allocator = ThinkingBudgetAllocator()
 optimizer = ModelOptimizer(
-    cheap_model="claude-haiku-3",
-    medium_model="claude-sonnet-4",
-    expensive_model="claude-opus-4",
+    cheap_model="claude-haiku-5-5",
+    medium_model="claude-sonnet-5-5",
+    expensive_model="claude-opus-5-5",
     llm_clients=clients,
     thinking_budget_allocator=allocator
 )

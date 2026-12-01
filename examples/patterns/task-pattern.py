@@ -40,7 +40,7 @@ class DocumentSummarizationAgent:
     In production, replace with actual LLM (OpenAI, Anthropic, etc.)
     """
 
-    def __init__(self, model: str = "gpt-4"):
+    def __init__(self, model: str = "gpt-6-luna"):
         self.model = model
         self._connections = []  # Simulated resources
 

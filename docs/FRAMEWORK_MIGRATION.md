@@ -146,7 +146,7 @@ class CompanyNamer(Agent):
         return Message(role="assistant", content=response)
 
 # Create agent
-llm = OpenAIAdapter(model="gpt-4")
+llm = OpenAIAdapter(model="gpt-6-luna")
 agent = CompanyNamer(llm)
 
 # Run agent
@@ -237,7 +237,7 @@ Review:"""
         return Message(role="assistant", content=review)
 
 # Create pipeline
-llm = OpenAIAdapter(model="gpt-4")
+llm = OpenAIAdapter(model="gpt-6-luna")
 pipeline = SequentialAgent(
     agents=[
         SynopsisWriter(llm),
@@ -314,7 +314,7 @@ tools = [
     Tool(name="calculator", func=calculator, description="Do math")
 ]
 
-llm = OpenAIAdapter(model="gpt-4")
+llm = OpenAIAdapter(model="gpt-6-luna")
 agent = ReActAgent(
     llm=llm,
     tools=tools,

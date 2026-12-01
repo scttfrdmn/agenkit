@@ -583,16 +583,13 @@ Connects to Anthropic's Claude models.
 ```cpp
 namespace agenkit::adapters {
 
-struct ClaudeModels {
-    static constexpr const char* SONNET_4    = "claude-sonnet-4-5";
-    static constexpr const char* OPUS_4      = "claude-opus-4-5";
-    static constexpr const char* HAIKU_3     = "claude-3-haiku-20240307";
-    static constexpr const char* SONNET_3_5  = "claude-3-5-sonnet-20241022";
-};
+// Current model IDs: "claude-sonnet-5-5" (default), "claude-opus-5-5",
+// "claude-haiku-5-5". The ClaudeModels constants that name retired IDs
+// are deprecated.
 
 struct ClaudeConfig {
     std::string api_key;
-    std::string model       = ClaudeModels::SONNET_4;
+    std::string model       = "claude-sonnet-5-5";
     double      temperature = 1.0;   // deprecated: ignored, never sent; warns if != 1.0 (#1071)
     int         max_tokens  = 4096;  // > 0, validated
     std::string base_url    = "https://api.anthropic.com";
@@ -637,7 +634,7 @@ namespace agenkit::adapters {
 
 struct OpenAIConfig {
     std::string api_key;
-    std::string model       = "gpt-4-turbo";
+    std::string model       = "gpt-6-luna";
     double      temperature = 1.0;   // 0.0 – 2.0, validated
     int         max_tokens  = 4096;  // > 0, validated
     double      top_p       = 1.0;

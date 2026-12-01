@@ -31,11 +31,11 @@ void example_basic_tracking() {
     // 2. Record some costs
     std::cout << "Recording costs for multiple API calls...\n\n";
 
-    tracker->record_cost("session-123", "assistant", "claude-sonnet-4", 1000, 500);
-    tracker->record_cost("session-123", "assistant", "claude-sonnet-4", 800, 400);
-    tracker->record_cost("session-456", "summarizer", "claude-haiku-3", 2000, 300);
-    tracker->record_cost("session-456", "summarizer", "claude-haiku-3", 1500, 250);
-    tracker->record_cost("session-789", "analyzer", "claude-opus-4", 500, 1000);
+    tracker->record_cost("session-123", "assistant", "claude-sonnet-5-5", 1000, 500);
+    tracker->record_cost("session-123", "assistant", "claude-sonnet-5-5", 800, 400);
+    tracker->record_cost("session-456", "summarizer", "claude-haiku-5-5", 2000, 300);
+    tracker->record_cost("session-456", "summarizer", "claude-haiku-5-5", 1500, 250);
+    tracker->record_cost("session-789", "analyzer", "claude-opus-5-5", 500, 1000);
 
     std::cout << "Recorded 5 API calls across 3 sessions and 3 agents\n";
 
@@ -114,9 +114,9 @@ void example_model_pricing() {
     print_separator();
     std::cout << "=== Cost Calculations ===\n\n";
 
-    double input_cost = pricing->calculate("claude-sonnet-4", 1000, "input");
-    double output_cost = pricing->calculate("claude-sonnet-4", 500, "output");
-    std::cout << "Claude Sonnet 4 (1000 input, 500 output):\n";
+    double input_cost = pricing->calculate("claude-sonnet-5-5", 1000, "input");
+    double output_cost = pricing->calculate("claude-sonnet-5-5", 500, "output");
+    std::cout << "Claude Sonnet 5.5 (1000 input, 500 output):\n";
     std::cout << "  Input cost: $" << std::fixed << std::setprecision(6) << input_cost << "\n";
     std::cout << "  Output cost: $" << output_cost << "\n";
     std::cout << "  Total: $" << (input_cost + output_cost) << "\n";
@@ -126,12 +126,12 @@ void example_model_pricing() {
     std::cout << "=== Conversation Cost Estimation ===\n\n";
 
     double conversation_cost = pricing->estimate_conversation_cost(
-        "claude-sonnet-4",
+        "claude-sonnet-5-5",
         10,    // 10 turns
         800,   // average 800 input tokens per turn
         400    // average 400 output tokens per turn
     );
-    std::cout << "10-turn conversation with Claude Sonnet 4:\n";
+    std::cout << "10-turn conversation with Claude Sonnet 5.5:\n";
     std::cout << "  Average input: 800 tokens/turn\n";
     std::cout << "  Average output: 400 tokens/turn\n";
     std::cout << "  Total estimated cost: $" << conversation_cost << "\n";
@@ -141,11 +141,10 @@ void example_model_pricing() {
     std::cout << "=== Model Cost Comparison ===\n\n";
 
     std::vector<std::string> comparison_models = {
-        "claude-haiku-3",
-        "claude-sonnet-4",
-        "claude-opus-4",
-        "gpt-3.5-turbo",
-        "gpt-4o"
+        "claude-haiku-5-5",
+        "claude-sonnet-5-5",
+        "claude-opus-5-5",
+        "gpt-6-luna"
     };
 
     auto comparison = pricing->compare_models_detailed(comparison_models, 1000, 500);
@@ -201,11 +200,11 @@ void example_session_filtering() {
     auto tracker = std::make_shared<CostTracker>(pricing);
 
     // Record costs for multiple sessions
-    tracker->record_cost("user-alice", "chatbot", "claude-sonnet-4", 800, 400);
-    tracker->record_cost("user-alice", "chatbot", "claude-sonnet-4", 900, 450);
-    tracker->record_cost("user-bob", "chatbot", "claude-haiku-3", 1000, 300);
-    tracker->record_cost("user-bob", "chatbot", "claude-haiku-3", 1200, 350);
-    tracker->record_cost("user-charlie", "chatbot", "claude-opus-4", 500, 800);
+    tracker->record_cost("user-alice", "chatbot", "claude-sonnet-5-5", 800, 400);
+    tracker->record_cost("user-alice", "chatbot", "claude-sonnet-5-5", 900, 450);
+    tracker->record_cost("user-bob", "chatbot", "claude-haiku-5-5", 1000, 300);
+    tracker->record_cost("user-bob", "chatbot", "claude-haiku-5-5", 1200, 350);
+    tracker->record_cost("user-charlie", "chatbot", "claude-opus-5-5", 500, 800);
 
     std::cout << "Recorded costs for 3 users (Alice, Bob, Charlie)\n\n";
 

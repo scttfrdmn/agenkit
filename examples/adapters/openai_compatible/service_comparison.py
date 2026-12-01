@@ -214,7 +214,7 @@ async def migration_example() -> None:
 
     llm = OpenAILLM(
         api_key="sk-...",
-        model="gpt-4"
+        model="gpt-6-luna"
     )
     """)
 

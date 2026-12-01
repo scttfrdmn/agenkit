@@ -257,11 +257,11 @@ impl SecureProductionSession {
             || message_text.contains("analyze")
             || message_text.contains("complex")
         {
-            "gpt-4".to_string()
+            "claude-opus-5-5".to_string()
         } else if message_text.len() > 100 {
-            "gpt-4-turbo".to_string()
+            "claude-sonnet-5-5".to_string()
         } else {
-            "gpt-3.5-turbo".to_string()
+            "claude-haiku-5-5".to_string()
         }
     }
 

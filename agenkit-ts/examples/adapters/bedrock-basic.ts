@@ -29,7 +29,7 @@ async function main() {
   // Create Bedrock adapter
   const adapter = new BedrockAdapter({
     region: process.env.AWS_REGION || 'us-east-1',
-    modelId: 'anthropic.claude-3-5-sonnet-20241022-v2:0',
+    modelId: 'us.anthropic.claude-sonnet-5-5',
     temperature: 0.7,
     maxTokens: 1024,
   });
@@ -118,13 +118,13 @@ async function main() {
 
   // Example 4: Different Bedrock models
   console.log('-'.repeat(60));
-  console.log('Example 4: Using Claude 3 Haiku (faster, cheaper)');
+  console.log('Example 4: Using Claude Haiku 5.5 (faster, cheaper)');
   console.log('-'.repeat(60));
   console.log();
 
   const haikuAdapter = new BedrockAdapter({
     region: process.env.AWS_REGION || 'us-east-1',
-    modelId: 'anthropic.claude-3-haiku-20240307-v1:0',
+    modelId: 'us.anthropic.claude-haiku-5-5',
     temperature: 0.7,
     maxTokens: 200,
   });
@@ -141,8 +141,9 @@ async function main() {
   console.log(`Claude Haiku: ${response4.content}`);
   console.log();
   console.log('Available Bedrock models:');
-  console.log('  anthropic.claude-3-5-sonnet-20241022-v2:0 - Most capable');
-  console.log('  anthropic.claude-3-haiku-20240307-v1:0 - Fast and cost-effective');
+  console.log('  us.anthropic.claude-opus-5-5 - Most capable');
+  console.log('  us.anthropic.claude-sonnet-5-5 - Balanced');
+  console.log('  us.anthropic.claude-haiku-5-5 - Fast and cost-effective');
   console.log('  meta.llama3-70b-instruct-v1:0 - Llama 3 70B');
   console.log('  mistral.mistral-large-2402-v1:0 - Mistral Large');
   console.log('  amazon.titan-text-premier-v1:0 - Amazon Titan');

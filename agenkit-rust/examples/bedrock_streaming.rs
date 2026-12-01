@@ -19,7 +19,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Configure Bedrock (uses AWS credential chain by default)
     let config = BedrockConfig {
         region: std::env::var("AWS_REGION").unwrap_or_else(|_| "us-east-1".to_string()),
-        model: "anthropic.claude-3-5-sonnet-20241022-v2:0".to_string(),
+        model: "us.anthropic.claude-sonnet-5-5".to_string(),
         temperature: Some(0.7),
         max_tokens: Some(1024),
         ..Default::default()
@@ -28,7 +28,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let adapter = BedrockAdapter::new(config).await?;
 
     println!("=== Amazon Bedrock Streaming Example ===\n");
-    println!("Using Claude 3.5 Sonnet on Bedrock...\n");
+    println!("Using Claude Sonnet 5.5 on Bedrock...\n");
     println!("Response (streaming):");
     println!("{}", "-".repeat(60));
 

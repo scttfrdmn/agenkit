@@ -33,7 +33,7 @@ async def research_write_edit_pipeline():
         print("❌ OPENAI_API_KEY not set")
         return
 
-    llm = OpenAILLM(api_key=api_key, model="gpt-4o-mini")
+    llm = OpenAILLM(api_key=api_key, model="gpt-6-luna")
 
     # Step 1: Research - Gather key points
     research_chain = LLMChain(
@@ -110,7 +110,7 @@ async def data_analysis_pipeline():
         print("❌ OPENAI_API_KEY not set")
         return
 
-    llm = OpenAILLM(api_key=api_key, model="gpt-4o-mini")
+    llm = OpenAILLM(api_key=api_key, model="gpt-6-luna")
 
     # Sample raw data
     raw_data = """
@@ -194,7 +194,7 @@ async def translation_pipeline():
         print("❌ OPENAI_API_KEY not set")
         return
 
-    llm = OpenAILLM(api_key=api_key, model="gpt-4o-mini")
+    llm = OpenAILLM(api_key=api_key, model="gpt-6-luna")
 
     # Original text
     text = "The quick brown fox jumps over the lazy dog."

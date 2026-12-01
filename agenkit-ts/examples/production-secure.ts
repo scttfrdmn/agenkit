@@ -166,11 +166,11 @@ class SecureSession {
 
   private selectModel(text: string): string {
     if (text.length > 500 || text.toLowerCase().includes('analyze')) {
-      return 'claude-opus-4';
+      return 'claude-opus-5-5';
     } else if (text.length > 100) {
-      return 'claude-sonnet-4';
+      return 'claude-sonnet-5-5';
     } else {
-      return 'claude-haiku-4';
+      return 'claude-haiku-5-5';
     }
   }
 

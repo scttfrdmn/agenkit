@@ -15,7 +15,7 @@
  *
  *   # Or with specific providers
  *   export OPENAI_API_KEY=your-key
- *   litellm --model gpt-3.5-turbo --port 4000
+ *   litellm --model gpt-6-luna --port 4000
  *
  *   # Build and run
  *   cmake -B build -S .
@@ -46,11 +46,11 @@ int main() {
     print_separator("AgentKit C++ - LiteLLM Basic Example");
 
     std::cout << "LiteLLM is a universal LLM gateway supporting 100+ providers:\n";
-    std::cout << "  • OpenAI (gpt-4, gpt-3.5-turbo)\n";
-    std::cout << "  • Anthropic (claude-3-5-sonnet-20241022)\n";
-    std::cout << "  • AWS Bedrock (bedrock/anthropic.claude-v2)\n";
-    std::cout << "  • Google Gemini (gemini/gemini-pro)\n";
-    std::cout << "  • Azure OpenAI (azure/gpt-4)\n";
+    std::cout << "  • OpenAI (gpt-6-luna)\n";
+    std::cout << "  • Anthropic (claude-sonnet-5-5)\n";
+    std::cout << "  • AWS Bedrock (bedrock/us.anthropic.claude-sonnet-5-5)\n";
+    std::cout << "  • Google Gemini (gemini/gemini-3.6-flash)\n";
+    std::cout << "  • Azure OpenAI (azure/gpt-6-luna)\n";
     std::cout << "  • Cohere (command-r-plus)\n";
     std::cout << "  • Local models (ollama/llama2, ollama/mistral)\n";
     std::cout << "  • And 100+ more!\n\n";
@@ -63,7 +63,7 @@ int main() {
     try {
         LiteLLMConfig config;
         config.base_url = "http://localhost:4000";
-        config.model = "gpt-3.5-turbo";
+        config.model = "gpt-6-luna";
         config.temperature = 0.7;
         config.max_tokens = 1024;
 
@@ -118,9 +118,9 @@ int main() {
 
         // Each model can be routed to different providers by LiteLLM
         std::vector<std::string> models = {
-            "gpt-3.5-turbo",           // OpenAI
-            "claude-3-haiku-20240307", // Anthropic
-            "gemini/gemini-pro"        // Google Gemini
+            "gpt-6-luna",              // OpenAI
+            "claude-haiku-5-5",        // Anthropic
+            "gemini/gemini-3.6-flash"  // Google Gemini
         };
 
         for (const auto& model : models) {
@@ -157,7 +157,7 @@ int main() {
         for (double temp : {0.3, 0.7, 1.2}) {
             LiteLLMConfig config;
             config.base_url = "http://localhost:4000";
-            config.model = "gpt-3.5-turbo";
+            config.model = "gpt-6-luna";
             config.temperature = temp;
             config.max_tokens = 50;
 
@@ -178,20 +178,20 @@ int main() {
         std::cerr << "Exception: " << e.what() << "\n";
     }
 
-    // Example 4: Using model constants
-    print_separator("Example 4: Model Constants");
+    // Example 4: Model IDs
+    print_separator("Example 4: Model IDs");
 
     try {
-        std::cout << "Available model constants:\n\n";
+        std::cout << "LiteLLM routes by model ID:\n\n";
 
         LiteLLMConfig config;
         config.base_url = "http://localhost:4000";
-        config.model = LiteLLMModels::GPT_4O_MINI;
+        config.model = "gpt-6-luna";
         config.max_tokens = 50;
 
         LiteLLMAgent agent(config);
 
-        std::cout << "Using: " << LiteLLMModels::GPT_4O_MINI << "\n";
+        std::cout << "Using: " << config.model << "\n";
         std::cout << "User: Hello, how are you?\n\n";
 
         auto msg = Message::with_text("user", "Hello, how are you?");
@@ -202,12 +202,11 @@ int main() {
             std::cout << "Response: " << result.unwrap().content_as_str() << "\n\n";
         }
 
-        std::cout << "Other available constants:\n";
-        std::cout << "  OpenAI: " << LiteLLMModels::GPT_4 << ", "
-                  << LiteLLMModels::GPT_4_TURBO << "\n";
-        std::cout << "  Anthropic: " << LiteLLMModels::CLAUDE_3_5_SONNET << "\n";
-        std::cout << "  Bedrock: " << LiteLLMModels::BEDROCK_CLAUDE_V2 << "\n";
-        std::cout << "  Gemini: " << LiteLLMModels::GEMINI_PRO << "\n";
+        std::cout << "Other model IDs:\n";
+        std::cout << "  OpenAI: gpt-6-luna\n";
+        std::cout << "  Anthropic: claude-sonnet-5-5\n";
+        std::cout << "  Bedrock: bedrock/us.anthropic.claude-sonnet-5-5\n";
+        std::cout << "  Gemini: gemini/gemini-3.6-flash\n";
         std::cout << "  Ollama: " << LiteLLMModels::OLLAMA_LLAMA2 << "\n";
     } catch (const std::exception& e) {
         std::cerr << "Exception: " << e.what() << "\n";
@@ -220,7 +219,7 @@ int main() {
         // Test with unreachable server
         LiteLLMConfig config;
         config.base_url = "http://localhost:9999";  // Wrong port
-        config.model = "gpt-3.5-turbo";
+        config.model = "gpt-6-luna";
         config.timeout = std::chrono::milliseconds{2000};
 
         LiteLLMAgent agent(config);

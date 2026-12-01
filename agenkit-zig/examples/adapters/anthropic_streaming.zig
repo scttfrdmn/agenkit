@@ -21,7 +21,7 @@ pub fn main() !void {
     var llm_impl = try AnthropicLLM.init(
         allocator,
         "", // Will read from ANTHROPIC_API_KEY env var
-        "claude-3-5-sonnet-20241022",
+        "claude-sonnet-5-5",
     );
     defer llm_impl.deinit();
 

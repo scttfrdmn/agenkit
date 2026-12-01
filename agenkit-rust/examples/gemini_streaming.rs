@@ -22,7 +22,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Configure Gemini
     let config = GeminiConfig {
         api_key,
-        model: "gemini-2.0-flash-exp".to_string(),
+        model: "gemini-3.6-flash".to_string(),
         temperature: Some(0.7),
         max_tokens: Some(1024),
         ..Default::default()

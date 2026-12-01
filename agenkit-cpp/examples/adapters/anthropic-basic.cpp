@@ -57,7 +57,7 @@ int main() {
     try {
         ClaudeConfig config;
         config.api_key = api_key;
-        config.model = "claude-3-5-sonnet-20241022";
+        config.model = "claude-sonnet-5-5";
         config.max_tokens = 1024;
         // No temperature: the Anthropic API no longer accepts sampling
         // parameters, so ClaudeAgent never sends them (#1071).
@@ -114,9 +114,9 @@ int main() {
         };
 
         std::vector<ModelTest> models = {
-            {"Opus", "claude-3-opus-20240229", "Most capable, best for complex tasks"},
-            {"Sonnet", "claude-3-5-sonnet-20241022", "Balanced performance and speed"},
-            {"Haiku", "claude-3-haiku-20240307", "Fastest, best for simple tasks"}
+            {"Opus", "claude-opus-5-5", "Most capable, best for complex tasks"},
+            {"Sonnet", "claude-sonnet-5-5", "Balanced performance and speed"},
+            {"Haiku", "claude-haiku-5-5", "Fastest, best for simple tasks"}
         };
 
         for (const auto& model : models) {
@@ -151,7 +151,7 @@ int main() {
     try {
         ClaudeConfig config;
         config.api_key = api_key;
-        config.model = "claude-3-5-sonnet-20241022";
+        config.model = "claude-sonnet-5-5";
         config.max_tokens = 1024;
 
         ClaudeAgent claude(config);
@@ -207,7 +207,7 @@ int main() {
 
             ClaudeConfig config;
             config.api_key = api_key;
-            config.model = "claude-3-5-sonnet-20241022";
+            config.model = "claude-sonnet-5-5";
             config.max_tokens = limit;
 
             ClaudeAgent claude(config);
@@ -235,7 +235,7 @@ int main() {
 
         ClaudeConfig config;
         config.api_key = "invalid-key-12345";
-        config.model = "claude-3-5-sonnet-20241022";
+        config.model = "claude-sonnet-5-5";
         config.max_tokens = 100;
 
         ClaudeAgent claude(config);
@@ -267,10 +267,9 @@ int main() {
     std::cout << "  • Constitutional AI for safety\n\n";
 
     std::cout << "Available Models:\n\n";
-    std::cout << "  • claude-3-opus-20240229\n";
-    std::cout << "  • claude-3-5-sonnet-20241022 (recommended)\n";
-    std::cout << "  • claude-3-haiku-20240307\n";
-    std::cout << "  • claude-sonnet-4-20250514 (latest)\n\n";
+    std::cout << "  • claude-opus-5-5\n";
+    std::cout << "  • claude-sonnet-5-5 (recommended)\n";
+    std::cout << "  • claude-haiku-5-5\n\n";
 
     std::cout << "Documentation:\n";
     std::cout << "  https://docs.anthropic.com/claude/reference/messages_post\n\n";

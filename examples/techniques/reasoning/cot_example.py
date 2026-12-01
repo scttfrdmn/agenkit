@@ -157,7 +157,7 @@ async def real_llm_example():
 
             async def complete(self, prompt: str) -> str:
                 response = await self.client.chat.completions.create(
-                    model="gpt-4",
+                    model="gpt-6-luna",
                     messages=[{"role": "user", "content": prompt}],
                     temperature=0.7,
                 )

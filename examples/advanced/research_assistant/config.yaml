@@ -57,10 +57,10 @@ output:
 # LLM settings (optional - override with environment variables)
 llm:
   # Model to use for research agents
-  research_model: gpt-4o-mini
+  research_model: gpt-6-luna
 
   # Model to use for synthesis/report generation
-  synthesis_model: gpt-4o
+  synthesis_model: gpt-6-luna
 
   # Temperature for generation
   temperature: 0.7

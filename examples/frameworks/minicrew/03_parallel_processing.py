@@ -31,7 +31,7 @@ async def parallel_research_example():
         print("❌ OPENAI_API_KEY not set")
         return
 
-    llm = OpenAILLM(api_key=api_key, model="gpt-4o-mini")
+    llm = OpenAILLM(api_key=api_key, model="gpt-6-luna")
 
     # Create specialist researchers
     print("\n👥 Creating research team...")
@@ -126,7 +126,7 @@ async def compare_sequential_vs_parallel():
         print("❌ OPENAI_API_KEY not set")
         return
 
-    llm = OpenAILLM(api_key=api_key, model="gpt-4o-mini")
+    llm = OpenAILLM(api_key=api_key, model="gpt-6-luna")
 
     # Create team
     analyst1 = CrewMember(
@@ -194,7 +194,7 @@ async def aggregation_example():
         print("❌ OPENAI_API_KEY not set")
         return
 
-    llm = OpenAILLM(api_key=api_key, model="gpt-4o-mini")
+    llm = OpenAILLM(api_key=api_key, model="gpt-6-luna")
 
     # Create content generators
     headline_writer = CrewMember(
@@ -266,7 +266,7 @@ async def dependency_aware_parallel():
         print("❌ OPENAI_API_KEY not set")
         return
 
-    llm = OpenAILLM(api_key=api_key, model="gpt-4o-mini")
+    llm = OpenAILLM(api_key=api_key, model="gpt-6-luna")
 
     # Create team
     researcher1 = CrewMember(

@@ -55,7 +55,7 @@ interface Tool {
 
 ```typescript
 new AnthropicClient({
-    model?: string;       // default: "claude-sonnet-4-6"
+    model?: string;       // default: "claude-sonnet-5-5"
     apiKey: string;       // or ANTHROPIC_API_KEY env var
     maxTokens?: number;   // default: 4096
     temperature?: number; // default: 1.0
@@ -68,7 +68,7 @@ Implements `Agent`. Response metadata fields: `input_tokens`, `output_tokens`, `
 
 ```typescript
 new OpenAIClient({
-    model?: string;       // default: "gpt-4o"
+    model?: string;       // default: "gpt-6-luna"
     apiKey: string;       // or OPENAI_API_KEY env var
     maxTokens?: number;   // default: 4096
     temperature?: number; // default: 0.7

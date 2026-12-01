@@ -29,7 +29,7 @@ pub fn main() !void {
     _ = try tracker.recordCost(
         "session-alice",
         "assistant",
-        "gpt-4o-mini", // Cheap model for simple queries
+        "gpt-6-luna", // Cheap model for simple queries
         500, // input tokens
         200, // output tokens
         0, // thinking tokens
@@ -41,7 +41,7 @@ pub fn main() !void {
     _ = try tracker.recordCost(
         "session-bob",
         "analyst",
-        "claude-opus-4", // Expensive model for complex reasoning
+        "claude-opus-5-5", // Expensive model for complex reasoning
         2000, // input tokens
         1500, // output tokens
         5000, // thinking tokens (extended thinking)
@@ -53,7 +53,7 @@ pub fn main() !void {
     _ = try tracker.recordCost(
         "session-alice",
         "assistant",
-        "gpt-4o-mini",
+        "gpt-6-luna",
         300,
         150,
         0,

@@ -22,7 +22,7 @@ pub fn main() !void {
     var llm_impl = try GeminiLLM.init(
         allocator,
         "", // Will read from GEMINI_API_KEY env var
-        "gemini-2.0-flash-exp",
+        "gemini-3.6-flash",
     );
     defer llm_impl.deinit();
 

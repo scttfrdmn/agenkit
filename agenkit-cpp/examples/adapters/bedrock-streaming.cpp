@@ -35,7 +35,7 @@ int main() {
         config.region = region_env;
     }
 
-    config.model = "anthropic.claude-3-5-sonnet-20241022-v2:0";
+    config.model = "us.anthropic.claude-sonnet-5-5";
     config.temperature = 1.0;
     config.max_tokens = 1024;
 
@@ -43,7 +43,7 @@ int main() {
         BedrockAgent bedrock(config);
 
         std::cout << "=== Amazon Bedrock Streaming Example ===\n\n";
-        std::cout << "Using Claude 3.5 Sonnet on Bedrock...\n\n";
+        std::cout << "Using Claude Sonnet 5.5 on Bedrock...\n\n";
         std::cout << "Response (streaming):\n";
         std::cout << std::string(60, '-') << "\n";
 

@@ -62,7 +62,7 @@ pub enum AgentError {
 
 ```rust
 pub struct AnthropicConfig {
-    pub model: String,          // default: "claude-sonnet-4-6"
+    pub model: String,          // default: "claude-sonnet-5-5"
     pub api_key: String,        // or ANTHROPIC_API_KEY env var
     pub max_tokens: u32,        // default: 4096
     // Deprecated and ignored (never sent; the API rejects them, #1071):
@@ -81,7 +81,7 @@ impl AnthropicClient {
 
 ```rust
 pub struct OpenAIConfig {
-    pub model: String,          // default: "gpt-4o"
+    pub model: String,          // default: "gpt-6-luna"
     pub api_key: String,        // or OPENAI_API_KEY env var
     pub max_tokens: u32,        // default: 4096
     pub temperature: f64,       // default: 0.7

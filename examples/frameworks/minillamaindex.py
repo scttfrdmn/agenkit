@@ -408,7 +408,7 @@ async def example_rag_agent() -> None:
     print("Example 1: RAG Agent (VectorStoreIndex + QueryEngineTool)")
     print("=" * 60)
 
-    llm = OpenAILLM(model="gpt-4o-mini", api_key="test-key")
+    llm = OpenAILLM(model="gpt-6-luna", api_key="test-key")
 
     # Build a small document corpus
     docs = [
@@ -470,7 +470,7 @@ async def example_react_agent() -> None:
     print("Example 2: ReActAgent Loop (reason + act + observe)")
     print("=" * 60)
 
-    llm = OpenAILLM(model="gpt-4o-mini", api_key="test-key")
+    llm = OpenAILLM(model="gpt-6-luna", api_key="test-key")
 
     @function_tool(name="calculator", description="Evaluate a math expression, e.g. '2 + 2 * 3'")
     def calculator(input: str) -> str:
@@ -514,7 +514,7 @@ async def example_agent_workflow() -> None:
     print("Example 3: AgentWorkflow (multi-agent event-driven hand-off)")
     print("=" * 60)
 
-    llm = OpenAILLM(model="gpt-4o-mini", api_key="test-key")
+    llm = OpenAILLM(model="gpt-6-luna", api_key="test-key")
 
     @function_tool(name="search", description="Search for information on a topic")
     def search(input: str) -> str:

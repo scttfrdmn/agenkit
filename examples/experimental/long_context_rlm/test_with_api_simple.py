@@ -80,11 +80,11 @@ Your task: Write Python code to extract this information and provide FINAL(answe
 """
 
     print(f"\n📄 Context: {len(context)} characters")
-    print(f"\n🤖 Using: claude-3-haiku-20240307")
+    print(f"\n🤖 Using: claude-haiku-5-5")
 
     # Create agents
-    root_llm = AnthropicLLM(api_key=api_key, model="claude-3-haiku-20240307")
-    sub_llm = AnthropicLLM(api_key=api_key, model="claude-3-haiku-20240307")
+    root_llm = AnthropicLLM(api_key=api_key, model="claude-haiku-5-5")
+    sub_llm = AnthropicLLM(api_key=api_key, model="claude-haiku-5-5")
 
     root_agent = LLMAgent(root_llm, "root")
     sub_agent = LLMAgent(sub_llm, "sub")

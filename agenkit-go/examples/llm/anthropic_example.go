@@ -21,7 +21,7 @@ func main() {
 	}
 
 	// Create Anthropic LLM adapter
-	llmAdapter := llm.NewAnthropicLLM(apiKey, "claude-3-5-sonnet-20241022")
+	llmAdapter := llm.NewAnthropicLLM(apiKey, "claude-sonnet-5-5")
 
 	fmt.Printf("Using model: %s\n\n", llmAdapter.Model())
 

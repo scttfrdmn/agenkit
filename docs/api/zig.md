@@ -98,7 +98,7 @@ pub const Tool = struct {
 const anthropic = agenkit.adapter.anthropic;
 
 pub const Config = struct {
-    model:       []const u8 = "claude-sonnet-4-6",
+    model:       []const u8 = "claude-sonnet-5-5",
     api_key:     []const u8,          // or ANTHROPIC_API_KEY env var
     max_tokens:  u32        = 4096,
     // No temperature/top_p: not sent to Anthropic (rejected by API
@@ -120,7 +120,7 @@ pub const Client = struct {
 const openai = agenkit.adapter.openai;
 
 pub const Config = struct {
-    model:       []const u8 = "gpt-4o",
+    model:       []const u8 = "gpt-6-luna",
     api_key:     []const u8,          // or OPENAI_API_KEY env var
     max_tokens:  u32        = 4096,
     temperature: f32        = 0.7,

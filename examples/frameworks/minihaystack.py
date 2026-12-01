@@ -212,7 +212,7 @@ async def example_simple_pipeline() -> None:
     print("=" * 60)
 
     # Create LLM (using test key for demo)
-    llm = OpenAILLM(model="gpt-4o-mini", api_key="test-key")
+    llm = OpenAILLM(model="gpt-6-luna", api_key="test-key")
 
     # Create pipeline components
     prompt_builder = PromptBuilder(template="Translate to French: {{input}}")
@@ -239,7 +239,7 @@ async def example_rag_pipeline() -> None:
     print("Example 2: RAG Pipeline")
     print("=" * 60)
 
-    llm = OpenAILLM(model="gpt-4o-mini", api_key="test-key")
+    llm = OpenAILLM(model="gpt-6-luna", api_key="test-key")
 
     # Create document store
     document_store = InMemoryDocumentStore()

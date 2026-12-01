@@ -30,13 +30,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("Amazon Bedrock Adapter Example");
     println!("==============================\n");
 
-    // Example 1: Basic usage with default configuration (Claude 3.5 Sonnet)
-    println!("Example 1: Basic usage (Claude 3.5 Sonnet)");
+    // Example 1: Basic usage with default configuration (Claude Sonnet 5.5)
+    println!("Example 1: Basic usage (Claude Sonnet 5.5)");
     println!("-------------------------------------------");
 
     let config = BedrockConfig {
         region: std::env::var("AWS_REGION").unwrap_or_else(|_| "us-east-1".to_string()),
-        model: "anthropic.claude-3-5-sonnet-20241022-v2:0".to_string(),
+        model: "us.anthropic.claude-sonnet-5-5".to_string(),
         ..Default::default()
     };
 
@@ -78,13 +78,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     println!("\n");
 
-    // Example 2: Using different model (Claude 3 Haiku - faster, cheaper)
-    println!("Example 2: Claude 3 Haiku (faster model)");
+    // Example 2: Using different model (Claude Haiku 5.5 - faster, cheaper)
+    println!("Example 2: Claude Haiku 5.5 (faster model)");
     println!("-----------------------------------------");
 
     let config = BedrockConfig {
         region: std::env::var("AWS_REGION").unwrap_or_else(|_| "us-east-1".to_string()),
-        model: "anthropic.claude-3-haiku-20240307-v1:0".to_string(),
+        model: "us.anthropic.claude-haiku-5-5".to_string(),
         temperature: Some(0.9),
         max_tokens: Some(2048),
         ..Default::default()
@@ -112,7 +112,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let config = BedrockConfig {
         region: "us-east-1".to_string(),
-        model: "anthropic.claude-3-5-sonnet-20241022-v2:0".to_string(),
+        model: "us.anthropic.claude-sonnet-5-5".to_string(),
         access_key_id: std::env::var("AWS_ACCESS_KEY_ID").ok(),
         secret_access_key: std::env::var("AWS_SECRET_ACCESS_KEY").ok(),
         session_token: std::env::var("AWS_SESSION_TOKEN").ok(),
@@ -136,7 +136,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let config = BedrockConfig {
         region: std::env::var("AWS_REGION").unwrap_or_else(|_| "us-east-1".to_string()),
-        model: "anthropic.claude-3-5-sonnet-20241022-v2:0".to_string(),
+        model: "us.anthropic.claude-sonnet-5-5".to_string(),
         ..Default::default()
     };
 
@@ -169,9 +169,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("Example 5: Available Bedrock models");
     println!("------------------------------------");
     println!("\nClaude models (Anthropic):");
-    println!("  - anthropic.claude-3-5-sonnet-20241022-v2:0 (most capable)");
-    println!("  - anthropic.claude-3-opus-20240229-v1:0 (large context)");
-    println!("  - anthropic.claude-3-haiku-20240307-v1:0 (fast & affordable)");
+    println!("  - us.anthropic.claude-opus-5-5 (most capable)");
+    println!("  - us.anthropic.claude-sonnet-5-5 (balanced)");
+    println!("  - us.anthropic.claude-haiku-5-5 (fast & affordable)");
     println!("\nLlama models (Meta):");
     println!("  - meta.llama3-70b-instruct-v1:0");
     println!("  - meta.llama3-8b-instruct-v1:0");

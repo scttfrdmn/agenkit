@@ -33,7 +33,7 @@ from agenkit.patterns import (
 class LLMAgent(Agent):
     """Base agent using OpenAI LLM."""
 
-    def __init__(self, name: str, system_prompt: str, model: str = "gpt-4o-mini"):
+    def __init__(self, name: str, system_prompt: str, model: str = "gpt-6-luna"):
         self._name = name
         self._system_prompt = system_prompt
         self._llm = None
@@ -315,8 +315,8 @@ async def main():
     await composed_patterns()
 
     print("\n✅ All examples complete!")
-    print("\nNote: These examples use gpt-4o-mini for cost-effectiveness.")
-    print("For production, consider using gpt-4o or fine-tuned models.")
+    print("\nNote: These examples use gpt-6-luna for cost-effectiveness.")
+    print("For production, consider fine-tuned models.")
 
 
 if __name__ == "__main__":

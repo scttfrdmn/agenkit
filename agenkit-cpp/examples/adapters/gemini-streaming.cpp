@@ -34,7 +34,7 @@ int main() {
     // Configure Gemini
     GeminiConfig config;
     config.api_key = api_key_env;
-    config.model = "gemini-2.0-flash-exp";
+    config.model = "gemini-3.6-flash";
     config.temperature = 1.0;
     config.max_tokens = 1024;
 

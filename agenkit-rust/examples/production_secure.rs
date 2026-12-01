@@ -165,11 +165,11 @@ impl SecureSession {
 
     fn select_model(&self, text: &str) -> String {
         if text.len() > 500 || text.contains("analyze") {
-            "gpt-4".to_string()
+            "claude-opus-5-5".to_string()
         } else if text.len() > 100 {
-            "gpt-4-turbo".to_string()
+            "claude-sonnet-5-5".to_string()
         } else {
-            "gpt-3.5-turbo".to_string()
+            "claude-haiku-5-5".to_string()
         }
     }
 

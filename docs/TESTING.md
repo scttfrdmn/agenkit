@@ -366,7 +366,7 @@ uv pip install -e ".[test]"  # Test dependencies
 **Solution**:
 1. Verify API key is set: `echo $OPENAI_API_KEY`
 2. Check API quota/billing at provider's dashboard
-3. Use different model (e.g., `gpt-4o-mini` instead of `gpt-4`)
+3. Use a cheaper model (e.g., `claude-haiku-5-5` instead of `claude-opus-5-5`)
 4. Skip LLM tests: `pytest tests/ -m "not llm_api"`
 
 ### Tests Hanging or Timing Out

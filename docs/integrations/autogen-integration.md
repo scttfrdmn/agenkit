@@ -46,7 +46,7 @@ class AgenkitAutoGenAgent(ConversableAgent):
 from agenkit.patterns import ReActAgent
 from agenkit.adapters import OpenAIAdapter
 
-llm = OpenAIAdapter(api_key="key", model="gpt-4")
+llm = OpenAIAdapter(api_key="key", model="gpt-6-luna")
 react_agent = ReActAgent(llm=llm)
 
 # Wrap as AutoGen agent
@@ -108,7 +108,7 @@ from agenkit.patterns import SequentialAgent
 
 autogen_assistant = AssistantAgent(
     name="assistant",
-    llm_config={"model": "gpt-4"}
+    llm_config={"model": "gpt-6-luna"}
 )
 
 pipeline = SequentialAgent([
@@ -170,9 +170,9 @@ class HybridConversationalOrchestrator(Agent):
 
 # Example
 agents = [
-    AssistantAgent(name="researcher", llm_config={"model": "gpt-4"}),
-    AssistantAgent(name="critic", llm_config={"model": "gpt-4"}),
-    AssistantAgent(name="writer", llm_config={"model": "gpt-4"})
+    AssistantAgent(name="researcher", llm_config={"model": "gpt-6-luna"}),
+    AssistantAgent(name="critic", llm_config={"model": "gpt-6-luna"}),
+    AssistantAgent(name="writer", llm_config={"model": "gpt-6-luna"})
 ]
 
 orchestrator = OrchestrationAgent(llm=llm_adapter)

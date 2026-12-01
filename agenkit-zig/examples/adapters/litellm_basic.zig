@@ -28,15 +28,15 @@ pub fn main() !void {
 
     // Initialize LiteLLM adapter
     // Works with any model supported by LiteLLM:
-    // - OpenAI: gpt-4, gpt-3.5-turbo
-    // - Anthropic: claude-3-opus-20240229, claude-3-sonnet-20240229
+    // - OpenAI: gpt-6-luna
+    // - Anthropic: claude-opus-5-5, claude-sonnet-5-5, claude-haiku-5-5
     // - Cohere: command-r-plus
-    // - Azure: azure/gpt-4
+    // - Azure: azure/gpt-6-luna
     // - And 100+ more!
     var llm_impl = LiteLLMLLM.init(
         allocator,
         "", // Empty for local proxy, or set LITELLM_API_KEY
-        "gpt-3.5-turbo", // Any LiteLLM-supported model
+        "gpt-6-luna", // Any LiteLLM-supported model
         "http://localhost:4000",
     ) catch |err| {
         std.debug.print("Error: Failed to initialize LiteLLM adapter: {}\n", .{err});
@@ -103,13 +103,13 @@ fn simpleCompletion(allocator: std.mem.Allocator, llm: llm_mod.LLM) !void {
 fn modelRouting(allocator: std.mem.Allocator) !void {
     std.debug.print("Demonstrates routing to different LLM providers...\n\n", .{});
 
-    // Example: Try GPT-3.5 for fast responses
-    std.debug.print("Using GPT-3.5-turbo (fast, cost-effective):\n", .{});
+    // Example: Try GPT-6 Luna for fast responses
+    std.debug.print("Using GPT-6 Luna (fast, cost-effective):\n", .{});
 
     var fast_llm_impl = LiteLLMLLM.init(
         allocator,
         "",
-        "gpt-3.5-turbo",
+        "gpt-6-luna",
         "http://localhost:4000",
     ) catch |err| {
         std.debug.print("Error: {}\n", .{err});
@@ -137,7 +137,7 @@ fn modelRouting(allocator: std.mem.Allocator) !void {
     std.debug.print("Response: {s}\n", .{response.content.text});
 
     // In production, you could route to different models based on:
-    // - Task complexity (simple → gpt-3.5, complex → gpt-4)
+    // - Task complexity (simple → claude-haiku-5-5, complex → claude-opus-5-5)
     // - Cost constraints (cheap → mixtral, premium → claude-opus)
     // - Latency requirements (fast → local models, accuracy → cloud)
     // - Privacy needs (sensitive → local, general → cloud)
@@ -157,7 +157,7 @@ fn costAwareRouting(allocator: std.mem.Allocator) !void {
     var cheap_llm_impl = LiteLLMLLM.init(
         allocator,
         "",
-        "gpt-3.5-turbo", // $0.0005/1K tokens
+        "gpt-6-luna", // $0.10 input / $0.50 output per 1M tokens
         "http://localhost:4000",
     ) catch |err| {
         std.debug.print("Error: {}\n", .{err});
@@ -182,10 +182,10 @@ fn costAwareRouting(allocator: std.mem.Allocator) !void {
     };
     defer response1.deinit();
 
-    std.debug.print("Response (gpt-3.5-turbo): {s}\n\n", .{response1.content.text});
+    std.debug.print("Response (gpt-6-luna): {s}\n\n", .{response1.content.text});
 
     std.debug.print("Complex Query (would use premium model): {s}\n", .{complex_query});
-    std.debug.print("(In production, this would route to gpt-4 or claude-opus)\n", .{});
+    std.debug.print("(In production, this would route to claude-opus-5-5)\n", .{});
 
     // Cost optimization strategies with LiteLLM:
     // 1. Query classification (simple → cheap, complex → expensive)

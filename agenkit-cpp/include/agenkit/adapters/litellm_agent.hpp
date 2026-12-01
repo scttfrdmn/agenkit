@@ -30,8 +30,9 @@ struct LiteLLMConfig {
     /// LiteLLM proxy base URL (default: http://localhost:4000)
     std::string base_url{"http://localhost:4000"};
 
-    /// Model identifier in LiteLLM format (e.g., 'gpt-4', 'claude-3-5-sonnet-20241022')
-    std::string model{"gpt-3.5-turbo"};
+    /// Model identifier in LiteLLM format (e.g., 'gpt-4o', 'claude-sonnet-5-5',
+    /// 'ollama/llama2'; default: gpt-4o)
+    std::string model{"gpt-4o"};
 
     /// API key for LiteLLM proxy authentication (optional)
     std::optional<std::string> api_key;
@@ -64,20 +65,21 @@ struct LiteLLMConfig {
  * - Error handling with typed errors
  *
  * Supported providers through LiteLLM:
- * - OpenAI (gpt-4, gpt-3.5-turbo)
- * - Anthropic (claude-3-5-sonnet-20241022)
- * - AWS Bedrock (bedrock/anthropic.claude-v2)
- * - Google Gemini (gemini/gemini-pro)
+ * - OpenAI (gpt-4o)
+ * - Anthropic (claude-sonnet-5-5)
+ * - AWS Bedrock (bedrock/us.anthropic.claude-sonnet-5-5)
+ * - Google Gemini (gemini/gemini-3.6-flash)
  * - Azure OpenAI (azure/gpt-4)
  * - Cohere (command-r-plus)
- * - Local models (ollama/llama2, ollama/mistral)
+ * - Local models (ollama/llama2, ollama/mistral), which BudgetLimiter
+ *   prices at $0
  * - And 100+ more!
  *
  * @par Example
  * @code
  * LiteLLMConfig config;
  * config.base_url = "http://localhost:4000";
- * config.model = "gpt-4";
+ * config.model = LiteLLMModels::GPT_4O;
  * config.api_key = "sk-litellm-...";
  * config.temperature = 0.7;
  *
@@ -193,24 +195,40 @@ private:
  */
 namespace LiteLLMModels {
     // OpenAI models
+    constexpr const char* GPT_6_LUNA = "gpt-6-luna";
     constexpr const char* GPT_4 = "gpt-4";
+    [[deprecated("gpt-4-turbo was shut down on 2026-10-23; use LiteLLMModels::GPT_4O")]]
     constexpr const char* GPT_4_TURBO = "gpt-4-turbo";
-    constexpr const char* GPT_4O = "gpt-4o";
+    constexpr const char* GPT_4O = "gpt-4o";  // LiteLLMConfig's default
     constexpr const char* GPT_4O_MINI = "gpt-4o-mini";
+    [[deprecated("gpt-3.5-turbo was shut down on 2026-10-23; use LiteLLMModels::GPT_4O")]]
     constexpr const char* GPT_3_5_TURBO = "gpt-3.5-turbo";
 
     // Anthropic models
+    constexpr const char* CLAUDE_OPUS_5_5 = "claude-opus-5-5";
+    constexpr const char* CLAUDE_SONNET_5_5 = "claude-sonnet-5-5";
+    constexpr const char* CLAUDE_HAIKU_5_5 = "claude-haiku-5-5";
+    [[deprecated("claude-3-5-sonnet-20241022 is retired; use LiteLLMModels::CLAUDE_SONNET_5_5")]]
     constexpr const char* CLAUDE_3_5_SONNET = "claude-3-5-sonnet-20241022";
+    [[deprecated("claude-3-opus-20240229 is retired; use LiteLLMModels::CLAUDE_OPUS_5_5")]]
     constexpr const char* CLAUDE_3_OPUS = "claude-3-opus-20240229";
+    [[deprecated("claude-3-sonnet-20240229 is retired; use LiteLLMModels::CLAUDE_SONNET_5_5")]]
     constexpr const char* CLAUDE_3_SONNET = "claude-3-sonnet-20240229";
+    [[deprecated("claude-3-haiku-20240307 is retired; use LiteLLMModels::CLAUDE_HAIKU_5_5")]]
     constexpr const char* CLAUDE_3_HAIKU = "claude-3-haiku-20240307";
 
     // Bedrock models (prefix with bedrock/)
+    constexpr const char* BEDROCK_CLAUDE_SONNET_5_5 = "bedrock/us.anthropic.claude-sonnet-5-5";
+    [[deprecated("Claude 2 is retired; use LiteLLMModels::BEDROCK_CLAUDE_SONNET_5_5")]]
     constexpr const char* BEDROCK_CLAUDE_V2 = "bedrock/anthropic.claude-v2";
+    [[deprecated("Claude Sonnet 3 is retired; use LiteLLMModels::BEDROCK_CLAUDE_SONNET_5_5")]]
     constexpr const char* BEDROCK_CLAUDE_3_SONNET = "bedrock/anthropic.claude-3-sonnet-20240229-v1:0";
 
     // Gemini models (prefix with gemini/)
+    constexpr const char* GEMINI_3_6_FLASH = "gemini/gemini-3.6-flash";
+    [[deprecated("gemini-pro is no longer served; use LiteLLMModels::GEMINI_3_6_FLASH")]]
     constexpr const char* GEMINI_PRO = "gemini/gemini-pro";
+    [[deprecated("gemini-2.0-flash-exp is no longer served; use LiteLLMModels::GEMINI_3_6_FLASH")]]
     constexpr const char* GEMINI_2_0_FLASH = "gemini/gemini-2.0-flash-exp";
 
     // Ollama models (prefix with ollama/)

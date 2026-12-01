@@ -146,18 +146,27 @@ TEST(GeminiAgentTest, ConfigSetterUpdatesConfiguration) {
 
 // Test 9: Model constants are defined correctly
 TEST(GeminiAgentTest, ModelConstantsAreDefined) {
+    EXPECT_STREQ(GeminiModels::GEMINI_3_6_FLASH, "gemini-3.6-flash");
+    EXPECT_EQ(GeminiConfig{}.model, GeminiModels::GEMINI_3_6_FLASH);
+}
+
+// Retired IDs stay as deprecated aliases so existing code still compiles (#1149).
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+TEST(GeminiAgentTest, DeprecatedModelConstantsKeepTheirValues) {
     EXPECT_STREQ(GeminiModels::GEMINI_2_0_FLASH_EXP, "gemini-2.0-flash-exp");
     EXPECT_STREQ(GeminiModels::GEMINI_1_5_PRO, "gemini-1.5-pro");
     EXPECT_STREQ(GeminiModels::GEMINI_1_5_FLASH, "gemini-1.5-flash");
     EXPECT_STREQ(GeminiModels::GEMINI_PRO, "gemini-pro");
 }
+#pragma GCC diagnostic pop
 
 // Test 10: Default configuration values
 TEST(GeminiAgentTest, DefaultConfigurationValues) {
     GeminiConfig config;
 
     EXPECT_FALSE(config.api_key.has_value());
-    EXPECT_EQ(config.model, "gemini-2.0-flash-exp");
+    EXPECT_EQ(config.model, "gemini-3.6-flash");
     EXPECT_FALSE(config.temperature.has_value());
     EXPECT_FALSE(config.max_tokens.has_value());
     EXPECT_FALSE(config.top_p.has_value());

@@ -4,6 +4,7 @@
  */
 
 #include "agenkit/adapters/litellm_agent.hpp"
+#include "agenkit/adapters/usage.hpp"
 #include "agenkit/adapters/validation.hpp"
 #include <httplib.h>
 #include <nlohmann/json.hpp>
@@ -224,6 +225,14 @@ core::Message LiteLLMAgent::json_to_message(const json& response) {
     }
 
     auto msg = core::Message::with_text(role, text);
+
+    // The system is LiteLLM's routing prefix ("ollama" for "ollama/llama2"),
+    // as in the Python adapter, so BudgetLimiter sees a local model as free
+    // even when the proxy reports the model without its prefix (#1148).
+    const auto slash = config_.model.find('/');
+    msg.with_metadata(METADATA_KEY_GEN_AI_SYSTEM,
+                      slash != std::string::npos && slash > 0 ? config_.model.substr(0, slash)
+                                                              : std::string("litellm"));
 
     // Add metadata from response
     if (response.contains("id")) {

@@ -146,11 +146,9 @@ TEST(BedrockAgentTest, ConfigSetterUpdatesConfiguration) {
 // Test 7: Model constants are defined correctly
 TEST(BedrockAgentTest, ModelConstantsAreDefined) {
     // Anthropic Claude models
-    EXPECT_STREQ(BedrockModels::CLAUDE_3_5_SONNET_V2, "anthropic.claude-3-5-sonnet-20241022-v2:0");
-    EXPECT_STREQ(BedrockModels::CLAUDE_3_5_SONNET, "anthropic.claude-3-5-sonnet-20240620-v1:0");
-    EXPECT_STREQ(BedrockModels::CLAUDE_3_OPUS, "anthropic.claude-3-opus-20240229-v1:0");
-    EXPECT_STREQ(BedrockModels::CLAUDE_3_SONNET, "anthropic.claude-3-sonnet-20240229-v1:0");
-    EXPECT_STREQ(BedrockModels::CLAUDE_3_HAIKU, "anthropic.claude-3-haiku-20240307-v1:0");
+    EXPECT_STREQ(BedrockModels::CLAUDE_OPUS_5_5, "us.anthropic.claude-opus-5-5");
+    EXPECT_STREQ(BedrockModels::CLAUDE_SONNET_5_5, "us.anthropic.claude-sonnet-5-5");
+    EXPECT_STREQ(BedrockModels::CLAUDE_HAIKU_5_5, "us.anthropic.claude-haiku-5-5");
 
     // Meta Llama models
     EXPECT_STREQ(BedrockModels::LLAMA_3_2_90B, "meta.llama3-2-90b-instruct-v1:0");
@@ -169,12 +167,24 @@ TEST(BedrockAgentTest, ModelConstantsAreDefined) {
     EXPECT_STREQ(BedrockModels::TITAN_TEXT_LITE, "amazon.titan-text-lite-v1");
 }
 
+// Retired IDs stay as deprecated aliases so existing code still compiles (#1149).
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+TEST(BedrockAgentTest, DeprecatedModelConstantsKeepTheirValues) {
+    EXPECT_STREQ(BedrockModels::CLAUDE_3_5_SONNET_V2, "anthropic.claude-3-5-sonnet-20241022-v2:0");
+    EXPECT_STREQ(BedrockModels::CLAUDE_3_5_SONNET, "anthropic.claude-3-5-sonnet-20240620-v1:0");
+    EXPECT_STREQ(BedrockModels::CLAUDE_3_OPUS, "anthropic.claude-3-opus-20240229-v1:0");
+    EXPECT_STREQ(BedrockModels::CLAUDE_3_SONNET, "anthropic.claude-3-sonnet-20240229-v1:0");
+    EXPECT_STREQ(BedrockModels::CLAUDE_3_HAIKU, "anthropic.claude-3-haiku-20240307-v1:0");
+}
+#pragma GCC diagnostic pop
+
 // Test 8: Default configuration values
 TEST(BedrockAgentTest, DefaultConfigurationValues) {
     BedrockConfig config;
 
     EXPECT_EQ(config.region, "us-east-1");
-    EXPECT_EQ(config.model, "anthropic.claude-3-5-sonnet-20241022-v2:0");
+    EXPECT_EQ(config.model, "us.anthropic.claude-sonnet-5-5");
     EXPECT_FALSE(config.access_key_id.has_value());
     EXPECT_FALSE(config.secret_access_key.has_value());
     EXPECT_FALSE(config.session_token.has_value());
@@ -232,7 +242,7 @@ TEST(BedrockAgentTest, MultipleRegionsSupport) {
     for (const auto& region : regions) {
         BedrockConfig config;
         config.region = region;
-        config.model = BedrockModels::CLAUDE_3_HAIKU;
+        config.model = BedrockModels::CLAUDE_HAIKU_5_5;
 
         EXPECT_EQ(config.region, region);
     }
@@ -242,7 +252,7 @@ TEST(BedrockAgentTest, MultipleRegionsSupport) {
 TEST(BedrockAgentTest, SessionTokenConfiguration) {
     BedrockConfig config;
     config.region = "us-east-1";
-    config.model = BedrockModels::CLAUDE_3_5_SONNET_V2;
+    config.model = BedrockModels::CLAUDE_SONNET_5_5;
     config.access_key_id = "test-key";
     config.secret_access_key = "test-secret";
     config.session_token = "test-session-token";
@@ -257,7 +267,7 @@ TEST(BedrockAgentTest, ProcessReturnsErrorWithoutAWSSDK) {
     // Test that constructor throws without AWS SDK
     BedrockConfig config;
     config.region = "us-east-1";
-    config.model = BedrockModels::CLAUDE_3_5_SONNET_V2;
+    config.model = BedrockModels::CLAUDE_SONNET_5_5;
 
     EXPECT_THROW({
         BedrockAgent agent(config);
@@ -303,7 +313,7 @@ TEST(BedrockAgentTest, AllModelFamiliesHaveConstants) {
     // Verify we have models from each family
 
     // Anthropic
-    EXPECT_TRUE(std::string(BedrockModels::CLAUDE_3_5_SONNET_V2).find("anthropic") != std::string::npos);
+    EXPECT_TRUE(std::string(BedrockModels::CLAUDE_SONNET_5_5).find("anthropic") != std::string::npos);
 
     // Meta
     EXPECT_TRUE(std::string(BedrockModels::LLAMA_3_2_90B).find("meta") != std::string::npos);

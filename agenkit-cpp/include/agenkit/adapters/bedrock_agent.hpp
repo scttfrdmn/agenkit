@@ -48,8 +48,8 @@ struct BedrockConfig {
     /// AWS region (default: us-east-1)
     std::string region{"us-east-1"};
 
-    /// Bedrock model identifier (e.g., 'anthropic.claude-3-5-sonnet-20241022-v2:0')
-    std::string model{"anthropic.claude-3-5-sonnet-20241022-v2:0"};
+    /// Bedrock model or inference-profile ID (default: us.anthropic.claude-sonnet-5-5)
+    std::string model{"us.anthropic.claude-sonnet-5-5"};
 
     /// AWS access key ID (optional - uses default credential chain if not provided)
     std::optional<std::string> access_key_id;
@@ -92,8 +92,8 @@ struct BedrockConfig {
  * - System message support
  *
  * Popular model IDs:
- * - anthropic.claude-3-5-sonnet-20241022-v2:0 - Claude 3.5 Sonnet
- * - anthropic.claude-3-haiku-20240307-v1:0 - Claude 3 Haiku
+ * - us.anthropic.claude-sonnet-5-5 - Claude Sonnet 5.5 (US inference profile)
+ * - us.anthropic.claude-haiku-5-5 - Claude Haiku 5.5 (US inference profile)
  * - meta.llama3-2-90b-instruct-v1:0 - Llama 3.2 90B
  * - mistral.mistral-large-2407-v1:0 - Mistral Large
  * - amazon.titan-text-premier-v1:0 - Amazon Titan Premier
@@ -102,7 +102,7 @@ struct BedrockConfig {
  * @code
  * BedrockConfig config;
  * config.region = "us-east-1";
- * config.model = "anthropic.claude-3-5-sonnet-20241022-v2:0";
+ * config.model = BedrockModels::CLAUDE_SONNET_5_5;
  * config.temperature = 0.7;
  * config.max_tokens = 4096;
  *
@@ -235,11 +235,21 @@ private:
  * @brief Available Bedrock models
  */
 namespace BedrockModels {
-    // Anthropic Claude models
+    // Anthropic Claude models (US cross-region inference profiles)
+    constexpr const char* CLAUDE_OPUS_5_5 = "us.anthropic.claude-opus-5-5";
+    constexpr const char* CLAUDE_SONNET_5_5 = "us.anthropic.claude-sonnet-5-5";
+    constexpr const char* CLAUDE_HAIKU_5_5 = "us.anthropic.claude-haiku-5-5";
+
+    // Retired Anthropic Claude models
+    [[deprecated("Claude Sonnet 3.5 v2 is retired; use BedrockModels::CLAUDE_SONNET_5_5")]]
     constexpr const char* CLAUDE_3_5_SONNET_V2 = "anthropic.claude-3-5-sonnet-20241022-v2:0";
+    [[deprecated("Claude Sonnet 3.5 is retired; use BedrockModels::CLAUDE_SONNET_5_5")]]
     constexpr const char* CLAUDE_3_5_SONNET = "anthropic.claude-3-5-sonnet-20240620-v1:0";
+    [[deprecated("Claude Opus 3 is retired; use BedrockModels::CLAUDE_OPUS_5_5")]]
     constexpr const char* CLAUDE_3_OPUS = "anthropic.claude-3-opus-20240229-v1:0";
+    [[deprecated("Claude Sonnet 3 is retired; use BedrockModels::CLAUDE_SONNET_5_5")]]
     constexpr const char* CLAUDE_3_SONNET = "anthropic.claude-3-sonnet-20240229-v1:0";
+    [[deprecated("Claude Haiku 3 is retired; use BedrockModels::CLAUDE_HAIKU_5_5")]]
     constexpr const char* CLAUDE_3_HAIKU = "anthropic.claude-3-haiku-20240307-v1:0";
 
     // Meta Llama models

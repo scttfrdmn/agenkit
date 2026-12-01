@@ -74,6 +74,7 @@
 /// - gpt-3.5-turbo: $0.50 in / $1.50 out
 /// - o3: $10.00 in / $40.00 out
 /// - o3-mini: $1.10 in / $4.40 out
+/// - gpt-6-luna: $0.10 in / $0.50 out / $0.01 cache read
 ///
 /// **Anthropic (list prices, 2026-11-30; in / out / 5m cache write / cache read):**
 /// - claude-opus-5-5: $4.00 / $20.00 / $5.00 / $0.20
@@ -92,6 +93,14 @@
 /// **Google (November 2025):**
 /// - gemini-2.0-flash-exp: Free
 /// - gemini-pro: $0.50 in / $1.50 out
+/// - gemini-3.6-flash: $1.50 in / $7.50 out / $0.15 cache read (Google's
+///   rate from 2027-01-01, so a cap never under-counts)
+///
+/// **Free systems:** BudgetLimiter records a response from a local model at
+/// $0 and never raises UnknownModelError for it: its gen_ai_system metadata
+/// is in FREE_SYSTEMS ("ollama", "ollama_chat"), or its model starts with one
+/// of FREE_MODEL_PREFIXES ("ollama/", "ollama_chat/"). Rates set for the
+/// model with ModelPricing::set_rates() still take precedence.
 ///
 /// # Cost Analysis
 ///

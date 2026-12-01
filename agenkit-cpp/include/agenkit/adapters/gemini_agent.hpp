@@ -29,8 +29,8 @@ struct GeminiConfig {
     /// Google API key (optional - reads from GEMINI_API_KEY or GOOGLE_API_KEY if not set)
     std::optional<std::string> api_key;
 
-    /// Model to use (default: gemini-2.0-flash-exp)
-    std::string model{"gemini-2.0-flash-exp"};
+    /// Model to use (default: gemini-3.6-flash)
+    std::string model{"gemini-3.6-flash"};
 
     /// Temperature for sampling (0.0 - 2.0)
     std::optional<double> temperature;
@@ -68,16 +68,14 @@ struct GeminiConfig {
  * - Error handling with typed errors
  * - Automatic API key loading from environment variables
  *
- * Supported models:
- * - gemini-2.0-flash-exp (fastest, experimental)
- * - gemini-1.5-pro (most capable)
- * - gemini-1.5-flash (fast and efficient)
+ * Supported models: any Gemini generateContent model, e.g.
+ * gemini-3.6-flash (the default)
  *
  * @par Example
  * @code
  * GeminiConfig config;
  * config.api_key = std::getenv("GEMINI_API_KEY");
- * config.model = "gemini-2.0-flash-exp";
+ * config.model = GeminiModels::GEMINI_3_6_FLASH;
  * config.temperature = 0.7;
  * config.max_tokens = 1024;
  *
@@ -227,16 +225,24 @@ private:
  * @brief Available Gemini models
  */
 namespace GeminiModels {
-    /// Gemini 2.0 Flash - Experimental, fastest
+    /// Gemini 3.6 Flash - Google's replacement for gemini-2.0-flash, and
+    /// GeminiConfig's default
+    constexpr const char* GEMINI_3_6_FLASH = "gemini-3.6-flash";
+
+    /// Gemini 2.0 Flash Experimental (no longer served)
+    [[deprecated("gemini-2.0-flash-exp is no longer served; use GeminiModels::GEMINI_3_6_FLASH")]]
     constexpr const char* GEMINI_2_0_FLASH_EXP = "gemini-2.0-flash-exp";
 
-    /// Gemini 1.5 Pro - Most capable, balanced
+    /// Gemini 1.5 Pro (no longer served)
+    [[deprecated("gemini-1.5-pro is no longer served; use GeminiModels::GEMINI_3_6_FLASH")]]
     constexpr const char* GEMINI_1_5_PRO = "gemini-1.5-pro";
 
-    /// Gemini 1.5 Flash - Fast and efficient
+    /// Gemini 1.5 Flash (no longer served)
+    [[deprecated("gemini-1.5-flash is no longer served; use GeminiModels::GEMINI_3_6_FLASH")]]
     constexpr const char* GEMINI_1_5_FLASH = "gemini-1.5-flash";
 
-    /// Gemini Pro (legacy)
+    /// Gemini Pro (no longer served)
+    [[deprecated("gemini-pro is no longer served; use GeminiModels::GEMINI_3_6_FLASH")]]
     constexpr const char* GEMINI_PRO = "gemini-pro";
 }
 

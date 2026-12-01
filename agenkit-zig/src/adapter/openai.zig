@@ -5,7 +5,7 @@
 ///
 /// Example:
 /// ```zig
-/// var llm_impl = try OpenAILLM.init(allocator, api_key, "gpt-6-luna");
+/// var llm_impl = try OpenAILLM.init(allocator, api_key, "gpt-4o");
 /// defer llm_impl.deinit();
 /// const llm = llm_impl.asLLM();
 ///
@@ -154,16 +154,19 @@ pub const OpenAILLM = struct {
     base_url: []const u8,
 
     /// The model used when `init` is given an empty model name (#1149).
-    /// OpenAI's listed replacement for gpt-4o; gpt-4-turbo, the former
-    /// default, was shut down on 2026-10-23.
-    pub const default_model = "gpt-6-luna";
+    /// gpt-4-turbo, the former default, was shut down on 2026-10-23. gpt-4o
+    /// is served until 2027-01-14. Its listed replacement, gpt-6-luna, is a
+    /// reasoning model, and nothing yet confirms it accepts the max_tokens and
+    /// temperature this adapter sends when they are set. The default moves to
+    /// it in v0.92.8, along with reasoning-safe request parameters.
+    pub const default_model = "gpt-4o";
 
     /// Initialize OpenAI adapter
     ///
     /// Parameters:
     ///   - allocator: Memory allocator
     ///   - api_key: OpenAI API key (or use OPENAI_API_KEY env var)
-    ///   - model: Model identifier (e.g., "gpt-6-luna"); empty selects
+    ///   - model: Model identifier (e.g., "gpt-4o"); empty selects
     ///     `default_model`
     ///
     /// Returns:

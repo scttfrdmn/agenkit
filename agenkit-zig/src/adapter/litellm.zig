@@ -13,7 +13,7 @@
 /// var llm_impl = try LiteLLMLLM.init(
 ///     allocator,
 ///     api_key,
-///     "gpt-6-luna", // Or any LiteLLM route: claude-sonnet-5-5, ollama/llama2, etc.
+///     "gpt-4o", // Or any LiteLLM route: claude-sonnet-5-5, ollama/llama2, etc.
 ///     "http://localhost:4000" // Your LiteLLM proxy URL
 /// );
 /// defer llm_impl.deinit();
@@ -124,10 +124,11 @@ pub const LiteLLMLLM = struct {
     base_url: []const u8,
 
     /// The model used when `init` is given an empty model name (#1149).
-    /// gpt-3.5-turbo, the former default, was shut down on 2026-10-23.
-    /// Ollama routes ("ollama/llama2", "ollama_chat/...") are free under the
-    /// budget limiter (#1148).
-    pub const default_model = "gpt-6-luna";
+    /// gpt-3.5-turbo, the former default, was shut down on 2026-10-23. This
+    /// matches `OpenAILLM.default_model`, which moves to gpt-6-luna in
+    /// v0.92.8. Ollama routes ("ollama/llama2", "ollama_chat/...") are free
+    /// under the budget limiter (#1148).
+    pub const default_model = "gpt-4o";
 
     /// The `gen_ai_system` of a model ID that names no "<provider>/" route.
     pub const default_gen_ai_system = "litellm";
@@ -496,7 +497,7 @@ test "LiteLLMLLM genAiSystem is the route's provider prefix" {
         .{ "bedrock/anthropic.claude-v2", "bedrock" },
         .{ "gpt-6-luna", "litellm" },
         .{ "/odd", "litellm" },
-        .{ "", "litellm" }, // the default model, gpt-6-luna
+        .{ "", "litellm" }, // the default model, gpt-4o
     };
     for (cases) |case| {
         var llm_impl = try LiteLLMLLM.init(allocator, "k", case[0], "");

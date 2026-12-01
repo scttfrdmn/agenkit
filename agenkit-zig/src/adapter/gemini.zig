@@ -20,6 +20,7 @@ const std = @import("std");
 const ioc = @import("../io_compat.zig");
 const agkenv = @import("../env_compat.zig");
 const llm = @import("llm.zig");
+const usage_mod = @import("usage.zig");
 const Message = @import("../message.zig").Message;
 const Role = @import("../message.zig").Role;
 const Allocator = std.mem.Allocator;
@@ -398,8 +399,6 @@ pub const GeminiLLM = struct {
 
     /// Parse Gemini API response
     fn parseResponse(self: *GeminiLLM, allocator: Allocator, response_body: []const u8) !*Message {
-        _ = self;
-
         const parsed = try std.json.parseFromSlice(
             std.json.Value,
             allocator,
@@ -431,15 +430,50 @@ pub const GeminiLLM = struct {
             try msg.setMetadata("finish_reason", finish_reason);
         }
 
+        // `parsed` is freed on return, so usage is copied (keeping Gemini's
+        // camelCase keys, which usageFromMessage reads). Storing the parsed
+        // object left it pointing at freed memory (#1131). The model is this
+        // adapter's (borrowed) model ID, so BudgetLimiter can price the call.
         if (root.get("usageMetadata")) |usage| {
-            try msg.setMetadata("usage", usage);
+            if (try usage_mod.cloneUsageValue(allocator, usage)) |owned| {
+                try msg.setMetadata("usage", owned);
+            }
         }
+
+        try msg.setMetadata("model", .{ .string = self.model_name });
 
         return msg;
     }
 };
 
 // Tests
+test "GeminiLLM parseResponse keeps usage readable and sets model" {
+    // Before #1131 usage pointed into the freed parse arena, and no model
+    // was set.
+    const allocator = std.testing.allocator;
+
+    var llm_impl = try GeminiLLM.init(allocator, "test-api-key", "gemini-pro");
+    defer llm_impl.deinit();
+
+    const body = try allocator.dupe(u8,
+        \\{"candidates":[{"content":{"parts":[{"text":"hi"}],"role":"model"},"finishReason":"STOP"}],
+        \\"usageMetadata":{"promptTokenCount":1000000,"candidatesTokenCount":20,"totalTokenCount":1000020},
+        \\"modelVersion":"gemini-pro"}
+    );
+    const msg = try llm_impl.parseResponse(allocator, body);
+    allocator.free(body);
+    defer {
+        msg.deinit();
+        allocator.destroy(msg);
+    }
+
+    const usage = usage_mod.usageFromMessage(msg).?;
+    try std.testing.expectEqual(@as(i64, 1_000_000), usage.prompt_tokens);
+    try std.testing.expectEqual(@as(i64, 20), usage.completion_tokens);
+    try std.testing.expectEqual(@as(i64, 1_000_020), usage.total_tokens);
+    try std.testing.expectEqualStrings("gemini-pro", msg.getMetadata("model").?.string);
+}
+
 test "GeminiLLM initialization" {
     const allocator = std.testing.allocator;
 

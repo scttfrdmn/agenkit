@@ -5,6 +5,8 @@
 /// - Global budgets: Limit total spending across all sessions
 /// - Pre-request validation: Check budget before making LLM calls
 /// - Soft/hard limits: Warn on soft limits, reject on hard limits
+/// - Cost recording: After each call, record the response's real token usage
+///   (read through `adapter/usage.zig`), including prompt-cache reads and writes
 ///
 /// This is useful for:
 /// - Cost control and spend management
@@ -26,24 +28,69 @@
 /// var limiter = try BudgetLimiterDecorator.init(allocator, base_agent, &tracker, config);
 /// defer limiter.deinit();
 ///
-/// const result = try limiter.agent().process(message);
+/// // Typed errors: error.GlobalBudgetExceeded, error.SessionBudgetExceeded,
+/// // error.UnknownModel (see Diagnostics for the model ID).
+/// var diagnostics: Diagnostics = .{};
+/// const result = try limiter.processChecked(message, &diagnostics);
+///
+/// // Or through the Agent interface, where budget failures surface as
+/// // AgentError.Cancelled and `limiter.lastFailure()` says why.
+/// const result2 = try limiter.agent().process(message);
 /// ```
 const std = @import("std");
 const agksync = @import("../../sync_compat.zig");
-const Agent = @import("../../agent.zig").Agent;
-const AgentError = @import("../../agent.zig").AgentError;
-const StreamCallbacks = @import("../../agent.zig").StreamCallbacks;
-const Result = @import("../../agent.zig").Result;
+const agent_mod = @import("../../agent.zig");
+const Agent = agent_mod.Agent;
+const AgentError = agent_mod.AgentError;
+const StreamCallbacks = agent_mod.StreamCallbacks;
+const Result = agent_mod.Result;
 const Message = @import("../../message.zig").Message;
 const IntrospectionResult = @import("../../introspection.zig").IntrospectionResult;
-const createDefaultIntrospectionResult = @import("../../introspection.zig").createDefaultIntrospectionResult;
+const usage_mod = @import("../../adapter/usage.zig");
+const models = @import("models.zig");
 const CostTracker = @import("tracker.zig").CostTracker;
 const Allocator = std.mem.Allocator;
+
+pub const UnknownModelPolicy = models.UnknownModelPolicy;
+
+const log = std.log.scoped(.budget);
 
 /// Budget limiter error
 pub const BudgetError = error{
     SessionBudgetExceeded,
     GlobalBudgetExceeded,
+    /// A response came from a model with no known price under
+    /// `UnknownModelPolicy.err`. Its usage was recorded at the highest known
+    /// rates first, so the budget stays conservative; price the model with
+    /// `tracker.pricing().setRates(...)` to clear the error.
+    UnknownModel,
+};
+
+/// Errors returned by `BudgetLimiterDecorator.processChecked`.
+pub const ProcessError = BudgetError || AgentError;
+
+/// Details of a budget failure. Zig errors carry no payload, so the model ID
+/// of an `error.UnknownModel` is reported here.
+pub const Diagnostics = struct {
+    /// Longest model ID kept; longer IDs are truncated.
+    pub const max_model_len = 256;
+
+    err: ?BudgetError = null,
+    model_buf: [max_model_len]u8 = undefined,
+    model_len: usize = 0,
+
+    /// The model ID with no known price, when `err` is `error.UnknownModel`.
+    pub fn unknownModel(self: *const Diagnostics) ?[]const u8 {
+        const e = self.err orelse return null;
+        if (e != error.UnknownModel) return null;
+        return self.model_buf[0..self.model_len];
+    }
+
+    fn set(self: *Diagnostics, err: BudgetError, model: []const u8) void {
+        self.err = err;
+        self.model_len = @min(model.len, max_model_len);
+        @memcpy(self.model_buf[0..self.model_len], model[0..self.model_len]);
+    }
 };
 
 /// Configuration for budget limiter behavior
@@ -61,10 +108,20 @@ pub const BudgetLimiterConfig = struct {
     soft_limit_ratio: f64 = 0.8,
 
     /// Whether to allow requests that would exceed the budget
-    /// If false, rejects requests that would push over limit
+    /// If false, rejects requests that would push over limit (a hard cap)
     /// If true, allows requests but logs warnings
     /// Default: false (reject over-budget requests)
     allow_overage: bool = false,
+
+    /// Model used to price a response that carries no `model` metadata key.
+    /// Default: null (such responses are priced as model "unknown")
+    model: ?[]const u8 = null,
+
+    /// How to price a response from a model with no known price.
+    /// Default: null, meaning `.err` when `allow_overage` is false (a hard cap
+    /// must not silently price a model at near zero) and `.default_price`
+    /// otherwise.
+    unknown_model_policy: ?UnknownModelPolicy = null,
 
     /// Validate configuration
     pub fn validate(self: BudgetLimiterConfig) !void {
@@ -81,6 +138,12 @@ pub const BudgetLimiterConfig = struct {
         if (self.soft_limit_ratio < 0.0 or self.soft_limit_ratio > 1.0) {
             return error.InvalidConfig;
         }
+    }
+
+    /// The policy in effect: `unknown_model_policy`, or its default.
+    pub fn resolvedUnknownModelPolicy(self: BudgetLimiterConfig) UnknownModelPolicy {
+        return self.unknown_model_policy orelse
+            if (self.allow_overage) .default_price else .err;
     }
 };
 
@@ -119,13 +182,50 @@ pub const BudgetLimiterMetrics = struct {
     }
 };
 
+/// The session ID from message metadata, or "default".
+fn sessionIdOf(message: *const Message) []const u8 {
+    const value = message.getMetadata("session_id") orelse return "default";
+    return switch (value) {
+        .string => |s| s,
+        else => "default",
+    };
+}
+
+/// The response's `model` metadata, if it is a non-empty string.
+fn modelOf(response: *const Message) ?[]const u8 {
+    const value = response.getMetadata("model") orelse return null;
+    return switch (value) {
+        .string => |s| if (s.len > 0) s else null,
+        else => null,
+    };
+}
+
+fn isBudgetError(err: ProcessError) bool {
+    return switch (err) {
+        error.SessionBudgetExceeded, error.GlobalBudgetExceeded, error.UnknownModel => true,
+        else => false,
+    };
+}
+
+/// Map a limiter error onto the Agent interface's closed error set. Budget
+/// failures become `AgentError.Cancelled`, as the rate limiter and circuit
+/// breaker report their rejections.
+fn toAgentError(err: ProcessError) AgentError {
+    return switch (err) {
+        error.SessionBudgetExceeded, error.GlobalBudgetExceeded, error.UnknownModel => AgentError.Cancelled,
+        else => |e| e,
+    };
+}
+
 /// Budget limiter decorator - wraps an agent with budget enforcement
 pub const BudgetLimiterDecorator = struct {
     allocator: Allocator,
     inner_agent: Agent,
     cost_tracker: *CostTracker,
     config: BudgetLimiterConfig,
+    unknown_model_policy: UnknownModelPolicy,
     metrics_data: BudgetLimiterMetrics,
+    last_failure: Diagnostics,
     mutex: agksync.Mutex,
 
     pub fn init(
@@ -143,7 +243,9 @@ pub const BudgetLimiterDecorator = struct {
             .inner_agent = inner_agent,
             .cost_tracker = cost_tracker,
             .config = config,
+            .unknown_model_policy = config.resolvedUnknownModelPolicy(),
             .metrics_data = BudgetLimiterMetrics{},
+            .last_failure = .{},
             .mutex = agksync.Mutex{},
         };
         return self;
@@ -170,8 +272,69 @@ pub const BudgetLimiterDecorator = struct {
         return self.metrics_data.snapshot();
     }
 
+    /// The most recent budget failure (thread-safe). Calls through `agent()`
+    /// report budget failures as `AgentError.Cancelled`; this says which one,
+    /// and for `error.UnknownModel`, which model. `err` is null if no call has
+    /// failed on budget yet.
+    pub fn lastFailure(self: *BudgetLimiterDecorator) Diagnostics {
+        self.mutex.lock();
+        defer self.mutex.unlock();
+        return self.last_failure;
+    }
+
+    fn setLastFailure(self: *BudgetLimiterDecorator, failure: Diagnostics) void {
+        self.mutex.lock();
+        defer self.mutex.unlock();
+        self.last_failure = failure;
+    }
+
+    /// Process a message with budget enforcement, returning typed errors.
+    ///
+    /// Checks the budgets, forwards the message, then records the cost of the
+    /// response's usage metadata. Fails with:
+    ///   - error.GlobalBudgetExceeded / error.SessionBudgetExceeded before the
+    ///     call, when a hard limit is already reached
+    ///   - error.UnknownModel after the call, under `UnknownModelPolicy.err`,
+    ///     when the response's model has no known price. Its usage has been
+    ///     recorded at the highest known rates and the response is freed.
+    ///   - any AgentError from the wrapped agent
+    ///
+    /// On a budget error, `diagnostics` (if given) is filled in.
+    pub fn processChecked(self: *BudgetLimiterDecorator, message: Message, diagnostics: ?*Diagnostics) ProcessError!Result {
+        var failure: Diagnostics = .{};
+        return self.processInner(message, &failure) catch |err| {
+            if (isBudgetError(err)) {
+                self.setLastFailure(failure);
+                if (diagnostics) |d| d.* = failure;
+            }
+            return err;
+        };
+    }
+
+    fn processInner(self: *BudgetLimiterDecorator, message: Message, failure: *Diagnostics) ProcessError!Result {
+        const session_id = sessionIdOf(&message);
+
+        // Check budget before processing
+        try self.checkBudget(session_id, failure);
+
+        // Process the message
+        var result = try self.inner_agent.process(message);
+
+        // Record cost after processing
+        switch (result) {
+            .ok => |*response| {
+                self.recordResponseCost(session_id, response, failure) catch |err| {
+                    response.deinit();
+                    return err;
+                };
+            },
+            .err => {},
+        }
+        return result;
+    }
+
     /// Check if request would exceed budget
-    fn checkBudget(self: *BudgetLimiterDecorator, session_id: []const u8) !void {
+    fn checkBudget(self: *BudgetLimiterDecorator, session_id: []const u8, failure: *Diagnostics) ProcessError!void {
         self.mutex.lock();
         defer self.mutex.unlock();
 
@@ -179,15 +342,19 @@ pub const BudgetLimiterDecorator = struct {
 
         // Check global budget
         if (self.config.global_limit) |limit| {
-            const global_cost = try self.cost_tracker.getTotalCost(null, null);
+            const global_cost = self.cost_tracker.getTotalCost(null, null) catch |err| {
+                log.warn("Failed to read global cost: {s}", .{@errorName(err)});
+                return AgentError.ProcessingFailed;
+            };
             self.metrics_data.global_spend = global_cost;
 
             // Check hard limit
             if (global_cost >= limit) {
                 self.metrics_data.rejected_requests += 1;
-                std.log.err("Global budget exceeded: ${d:.2} >= ${d:.2}", .{ global_cost, limit });
+                log.warn("Global budget exceeded: ${d:.2} >= ${d:.2}", .{ global_cost, limit });
                 if (!self.config.allow_overage) {
-                    return BudgetError.GlobalBudgetExceeded;
+                    failure.set(error.GlobalBudgetExceeded, "");
+                    return error.GlobalBudgetExceeded;
                 }
             }
 
@@ -195,7 +362,7 @@ pub const BudgetLimiterDecorator = struct {
             const soft_limit = limit * self.config.soft_limit_ratio;
             if (global_cost >= soft_limit and global_cost < limit) {
                 self.metrics_data.soft_limit_warnings += 1;
-                std.log.warn("Global budget approaching limit: ${d:.2} / ${d:.2} ({d:.1}%)", .{
+                log.warn("Global budget approaching limit: ${d:.2} / ${d:.2} ({d:.1}%)", .{
                     global_cost,
                     limit,
                     (global_cost / limit) * 100.0,
@@ -205,18 +372,22 @@ pub const BudgetLimiterDecorator = struct {
 
         // Check per-session budget
         if (self.config.per_session_limit) |limit| {
-            const session_cost = try self.cost_tracker.getSessionCost(session_id, null, null);
+            const session_cost = self.cost_tracker.getSessionCost(session_id, null, null) catch |err| {
+                log.warn("Failed to read session cost: {s}", .{@errorName(err)});
+                return AgentError.ProcessingFailed;
+            };
 
             // Check hard limit
             if (session_cost >= limit) {
                 self.metrics_data.rejected_requests += 1;
-                std.log.err("Session budget exceeded: ${d:.2} >= ${d:.2} (session: {s})", .{
+                log.warn("Session budget exceeded: ${d:.2} >= ${d:.2} (session: {s})", .{
                     session_cost,
                     limit,
                     session_id,
                 });
                 if (!self.config.allow_overage) {
-                    return BudgetError.SessionBudgetExceeded;
+                    failure.set(error.SessionBudgetExceeded, "");
+                    return error.SessionBudgetExceeded;
                 }
             }
 
@@ -224,7 +395,7 @@ pub const BudgetLimiterDecorator = struct {
             const soft_limit = limit * self.config.soft_limit_ratio;
             if (session_cost >= soft_limit and session_cost < limit) {
                 self.metrics_data.soft_limit_warnings += 1;
-                std.log.warn("Session budget approaching limit: ${d:.2} / ${d:.2} ({d:.1}%) (session: {s})", .{
+                log.warn("Session budget approaching limit: ${d:.2} / ${d:.2} ({d:.1}%) (session: {s})", .{
                     session_cost,
                     limit,
                     (session_cost / limit) * 100.0,
@@ -237,80 +408,110 @@ pub const BudgetLimiterDecorator = struct {
         self.metrics_data.allowed_requests += 1;
     }
 
+    /// Record the cost of a response's token usage.
+    ///
+    /// Usage is read through `usageFromMessage`, which accepts every adapter's
+    /// key convention and any JSON number type. Before #1131 the limiter only
+    /// checked budgets and never recorded anything, so hard caps never fired.
+    /// The model ID comes from the response's `model` metadata, then
+    /// `config.model`, then "unknown".
+    ///
+    /// Returns error.UnknownModel, after recording, under
+    /// `UnknownModelPolicy.err` when the model has no known price, and sets
+    /// `failure`. Other recording failures are logged and the call proceeds,
+    /// as in the Go and Python references.
+    fn recordResponseCost(
+        self: *BudgetLimiterDecorator,
+        session_id: []const u8,
+        response: *const Message,
+        failure: *Diagnostics,
+    ) error{UnknownModel}!void {
+        const usage = usage_mod.usageFromMessage(response) orelse {
+            log.debug("No usage metadata in response, skipping cost recording", .{});
+            return;
+        };
+
+        const model = modelOf(response) orelse self.config.model orelse "unknown";
+        const policy = self.unknown_model_policy;
+
+        const pricing = self.cost_tracker.pricing();
+        const known = pricing.rates(model);
+        const model_rates = known orelse switch (policy) {
+            .err, .max_known_price => pricing.maxRates(),
+            .default_price => pricing.defaultRates(),
+        };
+        if (known == null and policy != .err) {
+            log.warn("Unknown model '{s}', recording cost with {s} pricing", .{ model, policy.toString() });
+        }
+
+        const cost = self.cost_tracker.recordUsageAt(
+            session_id,
+            self.inner_agent.name(),
+            model,
+            usage,
+            model_rates,
+            if (known == null) policy else null,
+        ) catch |err| {
+            log.warn("Failed to record cost: {s}", .{@errorName(err)});
+            return;
+        };
+        cost.destroy();
+
+        if (known == null and policy == .err) {
+            failure.set(error.UnknownModel, model);
+            return error.UnknownModel;
+        }
+    }
+
     // VTable implementations
     fn nameImpl(ptr: *anyopaque) []const u8 {
         const self: *BudgetLimiterDecorator = @ptrCast(@alignCast(ptr));
         return self.inner_agent.name();
     }
 
-    fn capabilitiesImpl(ptr: *anyopaque) []const []const u8 {
+    fn capabilitiesImpl(ptr: *anyopaque, allocator: Allocator) Allocator.Error![]const []const u8 {
         const self: *BudgetLimiterDecorator = @ptrCast(@alignCast(ptr));
-        return self.inner_agent.capabilities();
+        return self.inner_agent.capabilities(allocator);
     }
 
-    fn processImpl(ptr: *anyopaque, message: Message) anyerror!Result {
+    fn processImpl(ptr: *anyopaque, message: Message) AgentError!Result {
         const self: *BudgetLimiterDecorator = @ptrCast(@alignCast(ptr));
-
-        // Extract session_id from message metadata
-        const session_id = if (message.metadata) |meta|
-            switch (meta) {
-                .object => |obj| blk: {
-                    if (obj.get("session_id")) |val| {
-                        switch (val) {
-                            .string => |s| break :blk s,
-                            else => break :blk "default",
-                        }
-                    } else {
-                        break :blk "default";
-                    }
-                },
-                else => "default",
-            }
-        else
-            "default";
-
-        // Check budget before processing
-        try self.checkBudget(session_id);
-
-        // Process the message
-        return self.inner_agent.process(message);
+        return self.processChecked(message, null) catch |err| toAgentError(err);
     }
 
+    /// Streams through the wrapped agent, recording the cost of every streamed
+    /// message that carries usage metadata. A budget rejection before the
+    /// stream returns `AgentError.Cancelled`. Under `UnknownModelPolicy.err`,
+    /// a streamed message from an unpriced model is recorded at the highest
+    /// known rates and still delivered, and the stream then ends with
+    /// `on_error(AgentError.Cancelled)` instead of `on_complete`.
+    ///
+    /// Messages are recorded as the wrapped agent delivers them, which every
+    /// agenkit agent does before `processStream` returns.
     fn processStreamImpl(
         ptr: *anyopaque,
         message: Message,
         callbacks: StreamCallbacks,
-    ) anyerror!Result {
+    ) AgentError!void {
         const self: *BudgetLimiterDecorator = @ptrCast(@alignCast(ptr));
-
-        // Extract session_id from message metadata
-        const session_id = if (message.metadata) |meta|
-            switch (meta) {
-                .object => |obj| blk: {
-                    if (obj.get("session_id")) |val| {
-                        switch (val) {
-                            .string => |s| break :blk s,
-                            else => break :blk "default",
-                        }
-                    } else {
-                        break :blk "default";
-                    }
-                },
-                else => "default",
-            }
-        else
-            "default";
+        const session_id = sessionIdOf(&message);
 
         // Check budget before processing
-        try self.checkBudget(session_id);
+        var failure: Diagnostics = .{};
+        self.checkBudget(session_id, &failure) catch |err| {
+            if (isBudgetError(err)) self.setLastFailure(failure);
+            return toAgentError(err);
+        };
 
-        // Process the message with streaming
-        return self.inner_agent.processStream(message, callbacks);
+        // Process the message with streaming, recording usage as it arrives
+        var recorder = StreamRecorder{ .limiter = self, .session_id = session_id, .inner = callbacks };
+        defer if (recorder.failure.err != null) self.setLastFailure(recorder.failure);
+        return self.inner_agent.processStream(message, recorder.callbacks());
     }
 
-    fn introspectImpl(ptr: *anyopaque) anyerror!IntrospectionResult {
+    fn introspectImpl(ptr: *anyopaque, allocator: Allocator) Allocator.Error!IntrospectionResult {
         const self: *BudgetLimiterDecorator = @ptrCast(@alignCast(ptr));
-        return self.inner_agent.introspect();
+        return self.inner_agent.introspect(allocator);
     }
 
     fn deinitImpl(ptr: *anyopaque) void {
@@ -323,10 +524,47 @@ pub const BudgetLimiterDecorator = struct {
     }
 };
 
+/// Stream callbacks that record usage, then forward to the caller's callbacks.
+const StreamRecorder = struct {
+    limiter: *BudgetLimiterDecorator,
+    session_id: []const u8,
+    inner: StreamCallbacks,
+    failure: Diagnostics = .{},
+
+    fn callbacks(self: *StreamRecorder) StreamCallbacks {
+        return .{
+            .ptr = self,
+            .on_message_fn = onMessage,
+            .on_error_fn = onError,
+            .on_complete_fn = onComplete,
+        };
+    }
+
+    fn onMessage(ptr: *anyopaque, msg: Message) void {
+        const self: *StreamRecorder = @ptrCast(@alignCast(ptr));
+        // error.UnknownModel has set self.failure; it is reported on completion.
+        self.limiter.recordResponseCost(self.session_id, &msg, &self.failure) catch {};
+        self.inner.onMessage(msg);
+    }
+
+    fn onError(ptr: *anyopaque, err: AgentError) void {
+        const self: *StreamRecorder = @ptrCast(@alignCast(ptr));
+        self.inner.onError(err);
+    }
+
+    fn onComplete(ptr: *anyopaque) void {
+        const self: *StreamRecorder = @ptrCast(@alignCast(ptr));
+        if (self.failure.err != null) {
+            self.inner.onError(AgentError.Cancelled);
+            return;
+        }
+        self.inner.onComplete();
+    }
+};
+
 // Tests
 const testing = std.testing;
-const ModelPricing = @import("models.zig").ModelPricing;
-const Cost = @import("models.zig").Cost;
+const createDefaultIntrospectionResult = @import("../../introspection.zig").createDefaultIntrospectionResult;
 
 test "BudgetLimiterConfig validation" {
     const valid_config = BudgetLimiterConfig{
@@ -353,6 +591,15 @@ test "BudgetLimiterConfig validation" {
         .soft_limit_ratio = 1.5,
     };
     try testing.expectError(error.InvalidConfig, invalid_ratio.validate());
+}
+
+test "BudgetLimiterConfig default unknown model policy" {
+    // A hard cap must not silently price an unknown model at near zero.
+    try testing.expectEqual(UnknownModelPolicy.err, (BudgetLimiterConfig{}).resolvedUnknownModelPolicy());
+    try testing.expectEqual(UnknownModelPolicy.default_price, (BudgetLimiterConfig{ .allow_overage = true }).resolvedUnknownModelPolicy());
+    try testing.expectEqual(UnknownModelPolicy.max_known_price, (BudgetLimiterConfig{
+        .unknown_model_policy = .max_known_price,
+    }).resolvedUnknownModelPolicy());
 }
 
 test "BudgetLimiterMetrics snapshot" {
@@ -384,4 +631,455 @@ test "BudgetLimiterMetrics rejectionRate" {
     // No requests
     var empty_metrics = BudgetLimiterMetrics{};
     try testing.expectEqual(@as(?f64, null), empty_metrics.rejectionRate());
+}
+
+/// The usage an LLM adapter stores on its response message.
+const UsageShape = union(enum) {
+    /// The provider's raw usage JSON, stored the way the adapters store it:
+    /// parsed, then copied with `cloneUsageValue`.
+    provider_json: []const u8,
+    /// Values already decoded, e.g. floats after a remote JSON round-trip.
+    values: []const struct { []const u8, std.json.Value },
+    none,
+};
+
+/// A test agent that answers every message with a fixed model and usage, the
+/// shape an LLM adapter puts in response metadata.
+const UsageAgent = struct {
+    allocator: Allocator,
+    model: ?[]const u8,
+    usage: UsageShape,
+    calls: usize = 0,
+
+    fn agent(self: *UsageAgent) Agent {
+        return .{
+            .ptr = self,
+            .vtable = &.{
+                .name = name,
+                .capabilities = capabilities,
+                .process = process,
+                .process_stream = processStream,
+                .introspect = introspect,
+                .deinit = deinitAgent,
+            },
+        };
+    }
+
+    fn response(self: *UsageAgent) !Message {
+        var msg = try Message.withText(self.allocator, .assistant, "ok");
+        errdefer msg.deinit();
+        if (self.model) |m| try msg.setMetadata("model", .{ .string = m });
+        switch (self.usage) {
+            .provider_json => |body| {
+                const parsed = try std.json.parseFromSlice(std.json.Value, self.allocator, body, .{});
+                defer parsed.deinit();
+                const owned = (try usage_mod.cloneUsageValue(self.allocator, parsed.value)).?;
+                try msg.setMetadata("usage", owned);
+            },
+            .values => |pairs| {
+                var obj = std.json.ObjectMap.empty;
+                for (pairs) |pair| try obj.put(self.allocator, pair[0], pair[1]);
+                try msg.setMetadata("usage", .{ .object = obj });
+            },
+            .none => {},
+        }
+        return msg;
+    }
+
+    fn name(_: *anyopaque) []const u8 {
+        return "usage-agent";
+    }
+
+    fn capabilities(_: *anyopaque, allocator: Allocator) Allocator.Error![]const []const u8 {
+        return allocator.alloc([]const u8, 0);
+    }
+
+    fn process(ptr: *anyopaque, _: Message) AgentError!Result {
+        const self: *UsageAgent = @ptrCast(@alignCast(ptr));
+        self.calls += 1;
+        const msg = self.response() catch return AgentError.ProcessingFailed;
+        return .{ .ok = msg };
+    }
+
+    /// Streams a text chunk, then a final chunk carrying the usage.
+    fn processStream(ptr: *anyopaque, _: Message, callbacks: StreamCallbacks) AgentError!void {
+        const self: *UsageAgent = @ptrCast(@alignCast(ptr));
+        self.calls += 1;
+        var chunk = Message.withText(self.allocator, .assistant, "partial") catch return AgentError.ProcessingFailed;
+        callbacks.onMessage(chunk);
+        chunk.deinit();
+        var last = self.response() catch return AgentError.ProcessingFailed;
+        callbacks.onMessage(last);
+        last.deinit();
+        callbacks.onComplete();
+    }
+
+    fn introspect(ptr: *anyopaque, allocator: Allocator) Allocator.Error!IntrospectionResult {
+        _ = ptr;
+        return createDefaultIntrospectionResult(allocator, "usage-agent", &.{});
+    }
+
+    fn deinitAgent(_: *anyopaque) void {}
+};
+
+/// A tracker, a UsageAgent and a limiter around it; `deinit` frees all three.
+const Harness = struct {
+    tracker: CostTracker,
+    inner: UsageAgent,
+    limiter: *BudgetLimiterDecorator,
+
+    fn init(self: *Harness, model: ?[]const u8, usage: UsageShape, config: BudgetLimiterConfig) !void {
+        self.tracker = try CostTracker.init(testing.allocator, null);
+        errdefer self.tracker.deinit();
+        self.inner = .{ .allocator = testing.allocator, .model = model, .usage = usage };
+        self.limiter = try BudgetLimiterDecorator.init(testing.allocator, self.inner.agent(), &self.tracker, config);
+    }
+
+    fn deinit(self: *Harness) void {
+        self.limiter.deinit();
+        self.tracker.deinit();
+    }
+
+    /// One call through the typed entry point; frees the response.
+    fn call(self: *Harness, diagnostics: ?*Diagnostics) ProcessError!void {
+        var request = Message.withText(testing.allocator, .user, "hi") catch return AgentError.ProcessingFailed;
+        defer request.deinit();
+        var result = try self.limiter.processChecked(request, diagnostics);
+        switch (result) {
+            .ok => |*msg| msg.deinit(),
+            .err => |e| return e,
+        }
+    }
+
+    fn globalCost(self: *Harness) !f64 {
+        return self.tracker.getTotalCost(null, null);
+    }
+};
+
+fn expectCost(expected: f64, actual: f64) !void {
+    testing.expectApproxEqAbs(expected, actual, 1e-9) catch |err| {
+        std.debug.print("recorded ${d:.4}, want ${d:.4}\n", .{ actual, expected });
+        return err;
+    };
+}
+
+// Every Zig adapter's real usage shape: key names and value types as each
+// adapter stores them on its response (see the adapter's parseResponse), and
+// the `model` it sets. Before #1131 the limiter recorded nothing for any of
+// them.
+test "BudgetLimiter records cost for every adapter usage shape" {
+    const cases = [_]struct { adapter: []const u8, model: []const u8, usage: UsageShape, want: f64 }{
+        .{
+            // bedrock.zig: InvokeModel returns the Anthropic Messages body;
+            // model is the configured model ID (an inference profile here).
+            .adapter = "bedrock",
+            .model = "us.anthropic.claude-sonnet-5",
+            .usage = .{ .provider_json =
+            \\{"input_tokens":1000000,"output_tokens":1000000,
+            \\"cache_read_input_tokens":1000000,"cache_creation_input_tokens":1000000}
+            },
+            .want = 2.00 + 10.00 + 0.20 + 2.50,
+        },
+        .{
+            // anthropic.zig: input_tokens/output_tokens.
+            .adapter = "anthropic",
+            .model = "claude-sonnet-5",
+            .usage = .{ .provider_json =
+            \\{"input_tokens":1000000,"output_tokens":1000000,
+            \\"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"service_tier":"standard"}
+            },
+            .want = 12.00,
+        },
+        .{
+            // gemini.zig: usageMetadata, camelCase.
+            .adapter = "gemini",
+            .model = "gemini-pro",
+            .usage = .{ .provider_json =
+            \\{"promptTokenCount":1000000,"candidatesTokenCount":1000000,"totalTokenCount":2000000}
+            },
+            .want = 2.00,
+        },
+        .{
+            // openai.zig: prompt_tokens/completion_tokens/total_tokens.
+            .adapter = "openai",
+            .model = "gpt-4o",
+            .usage = .{ .provider_json =
+            \\{"prompt_tokens":1000000,"completion_tokens":1000000,"total_tokens":2000000,
+            \\"prompt_tokens_details":{"cached_tokens":0}}
+            },
+            .want = 12.50,
+        },
+        .{
+            // An OpenAI-compatible API reporting the dated model it served:
+            // priced as gpt-4o, not an unknown model.
+            .adapter = "openai (dated served model)",
+            .model = "gpt-4o-2024-08-06",
+            .usage = .{ .provider_json =
+            \\{"prompt_tokens":1000000,"completion_tokens":1000000,"total_tokens":2000000}
+            },
+            .want = 12.50,
+        },
+        .{
+            // litellm.zig: OpenAI-compatible usage.
+            .adapter = "litellm",
+            .model = "gpt-3.5-turbo",
+            .usage = .{ .provider_json =
+            \\{"prompt_tokens":1000000,"completion_tokens":1000000,"total_tokens":2000000}
+            },
+            .want = 2.00,
+        },
+        .{
+            // A remote agent's metadata after a JSON round-trip: floats.
+            .adapter = "remote (floats)",
+            .model = "us.anthropic.claude-sonnet-5",
+            .usage = .{ .values = &.{
+                .{ "prompt_tokens", .{ .float = 1e6 } },
+                .{ "completion_tokens", .{ .float = 1e6 } },
+            } },
+            .want = 12.00,
+        },
+    };
+
+    for (cases) |case| {
+        var h: Harness = undefined;
+        try h.init(case.model, case.usage, .{ .global_limit = 1000.0 });
+        defer h.deinit();
+
+        h.call(null) catch |err| {
+            std.debug.print("adapter {s}: {s}\n", .{ case.adapter, @errorName(err) });
+            return err;
+        };
+        expectCost(case.want, try h.globalCost()) catch |err| {
+            std.debug.print("adapter {s}\n", .{case.adapter});
+            return err;
+        };
+    }
+}
+
+// The reproduction from #1131: Bedrock usage on an inference-profile model ID
+// under a $0.50 hard global budget. Before the fix nothing was recorded and no
+// call ever failed.
+test "BudgetLimiter #1131 reproduction: hard global cap fires" {
+    var h: Harness = undefined;
+    try h.init("us.anthropic.claude-sonnet-5", .{ .provider_json =
+        \\{"input_tokens":1000000,"output_tokens":1000000}
+    }, .{ .global_limit = 0.50 });
+    defer h.deinit();
+
+    try h.call(null);
+    try expectCost(12.00, try h.globalCost());
+
+    var diagnostics: Diagnostics = .{};
+    try testing.expectError(error.GlobalBudgetExceeded, h.call(&diagnostics));
+    try testing.expectEqual(@as(?BudgetError, error.GlobalBudgetExceeded), diagnostics.err);
+    try testing.expectEqual(@as(usize, 1), h.inner.calls);
+
+    // Through the Agent interface the rejection is AgentError.Cancelled, and
+    // lastFailure() says why.
+    var request = try Message.withText(testing.allocator, .user, "3");
+    defer request.deinit();
+    try testing.expectError(AgentError.Cancelled, h.limiter.agent().process(request));
+    try testing.expectEqual(@as(?BudgetError, error.GlobalBudgetExceeded), h.limiter.lastFailure().err);
+    try testing.expectEqual(@as(usize, 1), h.inner.calls);
+}
+
+test "BudgetLimiter #1131 reproduction: hard session cap fires" {
+    var h: Harness = undefined;
+    try h.init("claude-sonnet-5", .{ .provider_json =
+        \\{"input_tokens":1000000,"output_tokens":1000000}
+    }, .{ .per_session_limit = 0.50 });
+    defer h.deinit();
+
+    try h.call(null);
+    try expectCost(12.00, try h.tracker.getSessionCost("default", null, null));
+    try testing.expectError(error.SessionBudgetExceeded, h.call(null));
+}
+
+test "BudgetLimiter unknown model under a hard cap fails and records conservatively" {
+    var h: Harness = undefined;
+    try h.init("meta.llama3-1-70b-instruct-v1:0", .{ .provider_json =
+        \\{"prompt_tokens":1000000,"completion_tokens":0}
+    }, .{ .global_limit = 100.0 });
+    defer h.deinit();
+
+    // testing.allocator also checks that the dropped response was freed.
+    var diagnostics: Diagnostics = .{};
+    try testing.expectError(error.UnknownModel, h.call(&diagnostics));
+    try testing.expectEqualStrings("meta.llama3-1-70b-instruct-v1:0", diagnostics.unknownModel().?);
+
+    // Recorded at the highest known input rate ($15/M), not the $0.01/M default.
+    try expectCost(15.00, try h.globalCost());
+
+    const costs = try h.tracker.storage.query(null, null, null, null);
+    defer testing.allocator.free(costs);
+    try testing.expectEqual(@as(?UnknownModelPolicy, .err), costs[0].unknown_model_policy);
+
+    // Through the Agent interface: Cancelled, with the model in lastFailure().
+    var request = try Message.withText(testing.allocator, .user, "hi");
+    defer request.deinit();
+    try testing.expectError(AgentError.Cancelled, h.limiter.agent().process(request));
+    const last = h.limiter.lastFailure();
+    try testing.expectEqualStrings("meta.llama3-1-70b-instruct-v1:0", last.unknownModel().?);
+}
+
+test "BudgetLimiter unknown model policies" {
+    const cases = [_]struct { name: []const u8, config: BudgetLimiterConfig, want: f64 }{
+        .{
+            .name = "hard cap, explicit default_price",
+            .config = .{ .global_limit = 100.0, .unknown_model_policy = .default_price },
+            .want = 0.01,
+        },
+        .{
+            .name = "allow_overage defaults to default_price (the pre-#1131 price)",
+            .config = .{ .global_limit = 100.0, .allow_overage = true },
+            .want = 0.01,
+        },
+        .{
+            .name = "max_known_price",
+            .config = .{ .global_limit = 100.0, .allow_overage = true, .unknown_model_policy = .max_known_price },
+            .want = 15.00,
+        },
+        .{
+            .name = "hard cap, explicit max_known_price",
+            .config = .{ .global_limit = 100.0, .unknown_model_policy = .max_known_price },
+            .want = 15.00,
+        },
+    };
+
+    for (cases) |case| {
+        var h: Harness = undefined;
+        try h.init("local-model", .{ .provider_json =
+            \\{"prompt_tokens":1000000}
+        }, case.config);
+        defer h.deinit();
+
+        h.call(null) catch |err| {
+            std.debug.print("{s}: {s}\n", .{ case.name, @errorName(err) });
+            return err;
+        };
+        expectCost(case.want, try h.globalCost()) catch |err| {
+            std.debug.print("{s}\n", .{case.name});
+            return err;
+        };
+    }
+}
+
+test "BudgetLimiter pricing a model clears the unknown model error" {
+    var h: Harness = undefined;
+    try h.init("local-model", .{ .provider_json =
+        \\{"prompt_tokens":1000000}
+    }, .{ .global_limit = 100.0 });
+    defer h.deinit();
+
+    try h.tracker.pricing().setRates("local-model", .{}); // a free local model
+    try h.call(null);
+    try expectCost(0.0, try h.globalCost());
+}
+
+test "BudgetLimiter model falls back to config.model, then unknown" {
+    {
+        var h: Harness = undefined;
+        try h.init(null, .{ .provider_json =
+            \\{"input_tokens":1000000,"output_tokens":1000000}
+        }, .{ .global_limit = 100.0, .model = "claude-sonnet-5" });
+        defer h.deinit();
+
+        try h.call(null);
+        try expectCost(12.00, try h.globalCost());
+    }
+    {
+        var h: Harness = undefined;
+        try h.init(null, .{ .provider_json =
+            \\{"input_tokens":1000000,"output_tokens":1000000}
+        }, .{ .global_limit = 100.0 });
+        defer h.deinit();
+
+        var diagnostics: Diagnostics = .{};
+        try testing.expectError(error.UnknownModel, h.call(&diagnostics));
+        try testing.expectEqualStrings("unknown", diagnostics.unknownModel().?);
+    }
+}
+
+test "BudgetLimiter without usage metadata records nothing" {
+    // Unchanged from before #1131: nothing to price, even for an unknown model.
+    var h: Harness = undefined;
+    try h.init("local-model", .none, .{ .global_limit = 0.50 });
+    defer h.deinit();
+
+    try h.call(null);
+    try h.call(null);
+    try expectCost(0.0, try h.globalCost());
+}
+
+/// Collects what a stream delivered.
+const StreamSink = struct {
+    messages: usize = 0,
+    completed: bool = false,
+    err: ?AgentError = null,
+
+    fn callbacks(self: *StreamSink) StreamCallbacks {
+        return .{
+            .ptr = self,
+            .on_message_fn = struct {
+                fn f(ptr: *anyopaque, _: Message) void {
+                    const s: *StreamSink = @ptrCast(@alignCast(ptr));
+                    s.messages += 1;
+                }
+            }.f,
+            .on_error_fn = struct {
+                fn f(ptr: *anyopaque, err: AgentError) void {
+                    const s: *StreamSink = @ptrCast(@alignCast(ptr));
+                    s.err = err;
+                }
+            }.f,
+            .on_complete_fn = struct {
+                fn f(ptr: *anyopaque) void {
+                    const s: *StreamSink = @ptrCast(@alignCast(ptr));
+                    s.completed = true;
+                }
+            }.f,
+        };
+    }
+};
+
+test "BudgetLimiter records streamed usage" {
+    var h: Harness = undefined;
+    try h.init("us.anthropic.claude-sonnet-5", .{ .provider_json =
+        \\{"input_tokens":1000000,"output_tokens":1000000}
+    }, .{ .global_limit = 0.50 });
+    defer h.deinit();
+
+    var request = try Message.withText(testing.allocator, .user, "hi");
+    defer request.deinit();
+
+    var sink: StreamSink = .{};
+    try h.limiter.agent().processStream(request, sink.callbacks());
+    try testing.expectEqual(@as(usize, 2), sink.messages);
+    try testing.expect(sink.completed);
+    try expectCost(12.00, try h.globalCost());
+
+    // The cap now fires for the next stream.
+    var second: StreamSink = .{};
+    try testing.expectError(AgentError.Cancelled, h.limiter.agent().processStream(request, second.callbacks()));
+    try testing.expectEqual(@as(usize, 0), second.messages);
+    try testing.expectEqual(@as(?BudgetError, error.GlobalBudgetExceeded), h.limiter.lastFailure().err);
+}
+
+test "BudgetLimiter stream from an unknown model ends in an error" {
+    var h: Harness = undefined;
+    try h.init("meta.llama3-1-70b-instruct-v1:0", .{ .provider_json =
+        \\{"prompt_tokens":1000000}
+    }, .{ .global_limit = 100.0 });
+    defer h.deinit();
+
+    var request = try Message.withText(testing.allocator, .user, "hi");
+    defer request.deinit();
+
+    var sink: StreamSink = .{};
+    try h.limiter.agent().processStream(request, sink.callbacks());
+    try testing.expectEqual(@as(usize, 2), sink.messages);
+    try testing.expect(!sink.completed);
+    try testing.expectEqual(@as(?AgentError, AgentError.Cancelled), sink.err);
+    try testing.expectEqualStrings("meta.llama3-1-70b-instruct-v1:0", h.limiter.lastFailure().unknownModel().?);
+    try expectCost(15.00, try h.globalCost());
 }

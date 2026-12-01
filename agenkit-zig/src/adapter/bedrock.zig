@@ -31,6 +31,7 @@ const ioc = @import("../io_compat.zig");
 const agkenv = @import("../env_compat.zig");
 const agktime = @import("../time_compat.zig");
 const llm = @import("llm.zig");
+const usage_mod = @import("usage.zig");
 const Message = @import("../message.zig").Message;
 const Role = @import("../message.zig").Role;
 const Allocator = std.mem.Allocator;
@@ -509,8 +510,6 @@ pub const BedrockLLM = struct {
 
     /// Parse Bedrock API response
     fn parseResponse(self: *BedrockLLM, allocator: Allocator, response_body: []const u8) !*Message {
-        _ = self;
-
         const parsed = try std.json.parseFromSlice(
             std.json.Value,
             allocator,
@@ -535,15 +534,53 @@ pub const BedrockLLM = struct {
             try msg.setMetadata("stop_reason", stop_reason);
         }
 
+        // `parsed` is freed on return, so usage is copied (InvokeModel returns
+        // the Anthropic usage keys, which usageFromMessage reads). Storing the
+        // parsed object left it pointing at freed memory (#1131). The model is
+        // the configured model ID (the InvokeModel body has none), so
+        // BudgetLimiter can price the call.
         if (root.get("usage")) |usage| {
-            try msg.setMetadata("usage", usage);
+            if (try usage_mod.cloneUsageValue(allocator, usage)) |owned| {
+                try msg.setMetadata("usage", owned);
+            }
         }
+
+        try msg.setMetadata("model", .{ .string = self.model_id });
 
         return msg;
     }
 };
 
 // Tests
+test "BedrockLLM parseResponse keeps usage readable and sets model" {
+    // Before #1131 usage pointed into the freed parse arena (reading it
+    // crashed), and no model was set, so the budget limiter could not price it.
+    const allocator = std.testing.allocator;
+
+    var llm_impl = try BedrockLLM.init(allocator, "a", "b", "us.anthropic.claude-sonnet-5", "us-east-1");
+    defer llm_impl.deinit();
+
+    const body = try allocator.dupe(u8,
+        \\{"id":"msg_bdrk_1","type":"message","role":"assistant",
+        \\"content":[{"type":"text","text":"hi"}],"stop_reason":"end_turn",
+        \\"usage":{"input_tokens":1000000,"output_tokens":20,
+        \\"cache_creation_input_tokens":40,"cache_read_input_tokens":300}}
+    );
+    const msg = try llm_impl.parseResponse(allocator, body);
+    allocator.free(body);
+    defer {
+        msg.deinit();
+        allocator.destroy(msg);
+    }
+
+    const usage = usage_mod.usageFromMessage(msg).?;
+    try std.testing.expectEqual(@as(i64, 1_000_000), usage.prompt_tokens);
+    try std.testing.expectEqual(@as(i64, 20), usage.completion_tokens);
+    try std.testing.expectEqual(@as(i64, 300), usage.cache_read_tokens);
+    try std.testing.expectEqual(@as(i64, 40), usage.cache_creation_tokens);
+    try std.testing.expectEqualStrings("us.anthropic.claude-sonnet-5", msg.getMetadata("model").?.string);
+}
+
 test "BedrockLLM initialization" {
     const allocator = std.testing.allocator;
 

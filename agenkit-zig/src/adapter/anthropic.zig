@@ -21,6 +21,7 @@ const std = @import("std");
 const ioc = @import("../io_compat.zig");
 const agkenv = @import("../env_compat.zig");
 const llm = @import("llm.zig");
+const usage_mod = @import("usage.zig");
 const Message = @import("../message.zig").Message;
 const Role = @import("../message.zig").Role;
 const Allocator = std.mem.Allocator;
@@ -581,8 +582,6 @@ pub const AnthropicLLM = struct {
 
     /// Parse Anthropic API response
     fn parseResponse(self: *AnthropicLLM, allocator: Allocator, response_body: []const u8) !*Message {
-        _ = self;
-
         const parsed = try std.json.parseFromSlice(
             std.json.Value,
             allocator,
@@ -609,19 +608,51 @@ pub const AnthropicLLM = struct {
             try msg.setMetadata("stop_reason", stop_reason);
         }
 
+        // `parsed` is freed on return, so anything kept must be owned: usage
+        // is copied, and model is this adapter's (borrowed) model ID. Storing
+        // the parsed values left both pointing at freed memory (#1131).
         if (root.get("usage")) |usage| {
-            try msg.setMetadata("usage", usage);
+            if (try usage_mod.cloneUsageValue(allocator, usage)) |owned| {
+                try msg.setMetadata("usage", owned);
+            }
         }
 
-        if (root.get("model")) |model_val| {
-            try msg.setMetadata("model", model_val);
-        }
+        try msg.setMetadata("model", .{ .string = self.model_name });
 
         return msg;
     }
 };
 
 // Tests
+test "AnthropicLLM parseResponse keeps usage and model readable" {
+    // Before #1131 these pointed into the freed parse arena: reading them
+    // crashed, and msg.deinit() freed arena memory with the wrong allocator.
+    const allocator = std.testing.allocator;
+
+    var llm_impl = try AnthropicLLM.init(allocator, "test-key", "claude-sonnet-5");
+    defer llm_impl.deinit();
+
+    const body = try allocator.dupe(u8,
+        \\{"id":"msg_1","type":"message","role":"assistant","model":"claude-sonnet-5",
+        \\"content":[{"type":"text","text":"hi"}],"stop_reason":"end_turn",
+        \\"usage":{"input_tokens":1000000,"output_tokens":20,
+        \\"cache_creation_input_tokens":40,"cache_read_input_tokens":300}}
+    );
+    const msg = try llm_impl.parseResponse(allocator, body);
+    allocator.free(body);
+    defer {
+        msg.deinit();
+        allocator.destroy(msg);
+    }
+
+    const usage = usage_mod.usageFromMessage(msg).?;
+    try std.testing.expectEqual(@as(i64, 1_000_000), usage.prompt_tokens);
+    try std.testing.expectEqual(@as(i64, 20), usage.completion_tokens);
+    try std.testing.expectEqual(@as(i64, 300), usage.cache_read_tokens);
+    try std.testing.expectEqual(@as(i64, 40), usage.cache_creation_tokens);
+    try std.testing.expectEqualStrings("claude-sonnet-5", msg.getMetadata("model").?.string);
+}
+
 test "AnthropicLLM initialization" {
     const allocator = std.testing.allocator;
 

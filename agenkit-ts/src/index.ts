@@ -494,7 +494,25 @@ export {
 export { Memory, InMemoryMemory } from './memory';
 
 // Budget Management
-export { ModelPricing, Cost, costToDict, Storage, InMemoryStorage, CostTracker } from './budget';
+export {
+  ModelPricing,
+  ModelRates,
+  UsageCost,
+  costOfUsage,
+  normalizeModelId,
+  Cost,
+  costToDict,
+  Storage,
+  MemoryStorage,
+  InMemoryStorage,
+  CostTracker,
+  BudgetConfig,
+  BudgetExceededError,
+  BudgetWarning,
+  BudgetLimiter,
+  UnknownModelError,
+  UnknownModelPolicy,
+} from './budget';
 
 // Infrastructure
 export {

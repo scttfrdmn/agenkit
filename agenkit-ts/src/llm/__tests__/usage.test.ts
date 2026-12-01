@@ -91,10 +91,43 @@ describe('usageFromMessage', () => {
 
   it('ignores non-numeric values', () => {
     const [u, ok] = usageFromMessage(
-      msg({ usage: { prompt_tokens: 'x', completion_tokens: 5 } }),
+      msg({ usage: { prompt_tokens: 'x', completion_tokens: 5, total_tokens: '' } }),
     );
     expect(ok).toBe(true);
     expect(u.promptTokens).toBe(0);
     expect(u.completionTokens).toBe(5);
+    expect(u.totalTokens).toBe(5);
+  });
+
+  it('accepts numeric strings and bigints, truncating fractions (#1131)', () => {
+    const [u, ok] = usageFromMessage(
+      msg({
+        usage: {
+          prompt_tokens: '1000000',
+          completion_tokens: BigInt(250),
+          cache_read_tokens: 12.9,
+          cache_creation_tokens: ' 7 ',
+        },
+      }),
+    );
+    expect(ok).toBe(true);
+    expect(u).toEqual({
+      promptTokens: 1_000_000,
+      completionTokens: 250,
+      totalTokens: 1_000_250,
+      cacheReadTokens: 12,
+      cacheCreationTokens: 7,
+    });
+  });
+
+  it('reports usage that has only cache counts', () => {
+    const [u, ok] = usageFromMessage(msg({ usage: { cache_read_input_tokens: 40 } }));
+    expect(ok).toBe(true);
+    expect(u.cacheReadTokens).toBe(40);
+  });
+
+  it('reads cache_write_tokens as cache creation', () => {
+    const [u] = usageFromMessage(msg({ usage: { input_tokens: 1, cache_write_tokens: 9 } }));
+    expect(u.cacheCreationTokens).toBe(9);
   });
 });

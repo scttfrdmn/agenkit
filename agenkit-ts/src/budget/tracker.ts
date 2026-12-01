@@ -4,7 +4,8 @@
  * Tracks costs per session, per agent, and globally for budget management.
  */
 
-import { ModelPricing } from './models';
+import { Usage } from '../llm/usage';
+import { ModelPricing, ModelRates, costOfUsage } from './models';
 
 /**
  * Single cost record.
@@ -37,7 +38,7 @@ export interface Cost {
   /** Cost for thinking tokens ($) */
   thinkingCost: number;
 
-  /** Total cost ($) */
+  /** Total cost ($), including cache costs */
   totalCost: number;
 
   /** When cost was recorded */
@@ -45,6 +46,18 @@ export interface Cost {
 
   /** Additional metadata */
   metadata: Record<string, unknown>;
+
+  /** Prompt tokens served from a provider prompt cache (absent on older records) */
+  cacheReadTokens?: number;
+
+  /** Prompt tokens written to a provider prompt cache (absent on older records) */
+  cacheCreationTokens?: number;
+
+  /** Cost for cache read tokens ($) */
+  cacheReadCost?: number;
+
+  /** Cost for cache write tokens ($) */
+  cacheCreationCost?: number;
 }
 
 /**
@@ -160,20 +173,102 @@ export class CostTracker {
   }
 
   /**
+   * This tracker's model pricing, so callers can price models that are not in
+   * the default table, or set the price they actually pay for an exact ID.
+   *
+   * Example:
+   *   tracker.pricing.setRates('us.anthropic.claude-sonnet-5', { input: 2.2, output: 11.0 });
+   */
+  get pricing(): ModelPricing {
+    return this.modelPricing;
+  }
+
+  /**
+   * Record the cost of one response's token usage, including prompt-cache
+   * reads and writes.
+   *
+   * `usage` is the normalized usage from `usageFromMessage`. The model is
+   * priced through {@link ModelPricing.rates} (exact ID, then normalized);
+   * an unknown model uses the "default" rates with a warning, as
+   * {@link CostTracker.recordCost} does. Pass `rates` to price the usage at
+   * explicit rates instead of looking the model up (`BudgetLimiter` does this
+   * to apply its `unknownModelPolicy`).
+   *
+   * `BudgetLimiter` calls this for every response it forwards, so don't also
+   * call it for responses that went through a limiter.
+   *
+   * Example:
+   *   const [usage, ok] = usageFromMessage(response);
+   *   if (ok) {
+   *     const cost = await tracker.recordUsage({
+   *       sessionId: 'session-1',
+   *       agentName: 'assistant',
+   *       model: 'us.anthropic.claude-sonnet-5',
+   *       usage,
+   *     });
+   *   }
+   */
+  async recordUsage(params: {
+    sessionId: string;
+    agentName: string;
+    model: string;
+    usage: Usage;
+    rates?: ModelRates;
+    metadata?: Record<string, unknown>;
+  }): Promise<Cost> {
+    const { sessionId, agentName, model, usage, metadata = {} } = params;
+
+    let rates = params.rates ?? this.modelPricing.rates(model);
+    if (!rates) {
+      console.warn(`Unknown model '${model}', using default pricing`);
+      rates = this.modelPricing.defaultRates();
+    }
+
+    const c = costOfUsage(rates, usage);
+    const cost: Cost = {
+      sessionId,
+      agentName,
+      model,
+      inputTokens: usage.promptTokens,
+      outputTokens: usage.completionTokens,
+      thinkingTokens: 0,
+      inputCost: c.input,
+      outputCost: c.output,
+      thinkingCost: 0.0,
+      totalCost: c.total,
+      timestamp: new Date(),
+      metadata,
+      cacheReadTokens: usage.cacheReadTokens,
+      cacheCreationTokens: usage.cacheCreationTokens,
+      cacheReadCost: c.cacheRead,
+      cacheCreationCost: c.cacheWrite,
+    };
+
+    await this.storage.store(cost);
+
+    return cost;
+  }
+
+  /**
    * Record a cost event.
+   *
+   * Prices input and output tokens only; use {@link CostTracker.recordUsage}
+   * to price prompt-cache reads and writes too. `BudgetLimiter` records every
+   * response it forwards by itself, so calling this as well for those
+   * responses counts them twice.
    *
    * Example:
    *   const tracker = new CostTracker();
    *   const cost = await tracker.recordCost({
    *     sessionId: 'session-1',
    *     agentName: 'assistant',
-   *     model: 'claude-sonnet-4',
+   *     model: 'claude-sonnet-5',
    *     inputTokens: 1000,
    *     outputTokens: 500,
    *     thinkingTokens: 5000,
    *   });
    *   console.log(`$${cost.totalCost.toFixed(4)}`);
-   *   // $0.0180
+   *   // $0.0570
    */
   async recordCost(params: {
     sessionId: string;
@@ -211,6 +306,10 @@ export class CostTracker {
       totalCost,
       timestamp: new Date(),
       metadata,
+      cacheReadTokens: 0,
+      cacheCreationTokens: 0,
+      cacheReadCost: 0.0,
+      cacheCreationCost: 0.0,
     };
 
     // Store

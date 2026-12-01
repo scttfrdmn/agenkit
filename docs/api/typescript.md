@@ -272,16 +272,45 @@ Wraps an agent with automatic checkpoint save/restore.
 
 **Module:** `agenkit-ts/src/budget`
 
-```typescript
-new BudgetLimiter({
-    maxInputTokens?: number;
-    maxOutputTokens?: number;
-    maxTotalTokens?: number;
-})
+### `BudgetLimiter`
 
-wrap(agent: Agent): Agent
-remaining(): TokenBudget
+```typescript
+interface BudgetConfig {
+    sessionLimit?: number;      // dollars; undefined = unlimited
+    agentLimit?: number;
+    globalLimit?: number;
+    onBudgetExceeded?: 'error' | 'warning' | 'switch_model'; // default 'error'
+    warningThreshold?: number;  // 0-1, default 0.8 ('warning' action)
+    switchToModel?: string;     // required for 'switch_model'
+    // 'error', 'default_price' or 'max_known_price'; undefined means 'error'
+    // when onBudgetExceeded is 'error', else 'default_price'.
+    unknownModelPolicy?: UnknownModelPolicy;
+}
+
+new BudgetLimiter(agent: Agent, tracker: CostTracker, config: BudgetConfig) // implements Agent
+process(message: Message): Promise<Message>
+getRemainingBudget(sessionId?: string, agentName?: string): Promise<Record<string, number | null>>
 ```
+
+The limiter checks budgets before each call and records the response's cost afterwards. Usage is read with `usageFromMessage`, so every adapter's usage shape is priced, including prompt-cache reads and writes; the model is `response.metadata.model`. A response without usage records nothing. A response from a model with no known price is handled by `unknownModelPolicy`. Under a hard cap the default is `'error'`: the usage is recorded at the highest known rates and the call throws `UnknownModelError`.
+
+Before #1131 the limiter recorded nothing, so callers had to call `tracker.recordCost()` themselves. Remove such calls for responses that go through a limiter, or each response is counted twice.
+
+### `CostTracker` and `ModelPricing`
+
+```typescript
+new CostTracker(storage?: Storage) // default MemoryStorage
+recordUsage({ sessionId, agentName, model, usage, rates?, metadata? }): Promise<Cost>
+recordCost({ sessionId, agentName, model, inputTokens, outputTokens, thinkingTokens?, metadata? }): Promise<Cost>
+get pricing(): ModelPricing
+getSessionCost / getAgentCost / getGlobalCost(...): Promise<number>
+
+normalizeModelId(id: string): string // us.anthropic.claude-sonnet-5 -> claude-sonnet-5
+pricing.rates(model: string): ModelRates | undefined
+pricing.setRates(model: string, rates: ModelRates): void
+```
+
+Claude prices are Anthropic's first-party list prices. Bedrock inference-profile, dated and Vertex `@` IDs resolve to their base model, and an exact ID set with `setRates` takes precedence. Use `setRates` with the exact Bedrock ID or application inference profile ARN you call when you pay a different price; regional Bedrock endpoints cost about 10% more than global ones.
 
 ---
 
@@ -293,5 +322,6 @@ remaining(): TokenBudget
 | `AdapterError` | LLM API call fails |
 | `TimeoutError` | Agent exceeds timeout |
 | `CircuitOpenError` | Circuit breaker is open |
-| `BudgetExceededError` | Token budget exceeded |
+| `BudgetExceededError` | Cost budget exceeded |
+| `UnknownModelError` | `BudgetLimiter` saw a model with no known price under `unknownModelPolicy: 'error'` |
 | `CheckpointError` | Save / load fails |

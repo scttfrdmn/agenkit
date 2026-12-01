@@ -73,30 +73,41 @@ public class AnthropicAdapter : ILlmClient, IDisposable
             .GetProperty("text")
             .GetString() ?? "";
 
-        var message = Message.NewMessage("assistant", text);
+        // The model that served the request, so budget layers can price it.
+        var servedModel = doc.RootElement.TryGetProperty("model", out var modelEl) && modelEl.ValueKind == JsonValueKind.String
+            ? modelEl.GetString()
+            : null;
+        var message = Message.NewMessage("assistant", text)
+            .WithMetadata("model", string.IsNullOrEmpty(servedModel) ? _model : servedModel);
 
         // Surface token usage so metering layers can read it via
         // TokenUsage.FromMessage. Anthropic uses the input/output_tokens convention.
         if (doc.RootElement.TryGetProperty("usage", out var usage) &&
             usage.ValueKind == JsonValueKind.Object)
         {
-            long inputTokens = usage.TryGetProperty("input_tokens", out var it) ? it.GetInt64() : 0;
-            long outputTokens = usage.TryGetProperty("output_tokens", out var ot) ? ot.GetInt64() : 0;
+            var inputTokens = ReadCount(usage, "input_tokens") ?? 0;
+            var outputTokens = ReadCount(usage, "output_tokens") ?? 0;
             var usageMeta = new Dictionary<string, object>
             {
                 ["input_tokens"] = inputTokens,
                 ["output_tokens"] = outputTokens,
                 ["total_tokens"] = inputTokens + outputTokens
             };
-            if (usage.TryGetProperty("cache_read_input_tokens", out var cr))
-                usageMeta["cache_read_tokens"] = cr.GetInt64();
-            if (usage.TryGetProperty("cache_creation_input_tokens", out var cc))
-                usageMeta["cache_creation_tokens"] = cc.GetInt64();
+            if (ReadCount(usage, "cache_read_input_tokens") is { } cacheRead)
+                usageMeta["cache_read_tokens"] = cacheRead;
+            if (ReadCount(usage, "cache_creation_input_tokens") is { } cacheCreation)
+                usageMeta["cache_creation_tokens"] = cacheCreation;
             message = message.WithMetadata("usage", usageMeta);
         }
 
         return message;
     }
+
+    /// <summary>Reads an integer count, or null when it is absent, null or not a number.</summary>
+    private static long? ReadCount(JsonElement usage, string key) =>
+        usage.TryGetProperty(key, out var el) && el.ValueKind == JsonValueKind.Number && el.TryGetInt64(out var n)
+            ? n
+            : null;
 
     /// <inheritdoc />
     public void Dispose()

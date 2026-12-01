@@ -9,16 +9,86 @@ import functools
 import logging
 from collections.abc import Callable
 
-from ..interfaces import Agent, Message
+from ..interfaces import Agent, Message, usage_from_message
 from .tracker import CostTracker
 
 logger = logging.getLogger(__name__)
+
+# How to price a response from a model with no known price.
+UNKNOWN_MODEL_ERROR = "error"
+"""Record at the highest known rates, then raise UnknownModelError. Default under a hard cap."""
+UNKNOWN_MODEL_DEFAULT_PRICE = "default_price"
+"""Record at the "default" rates and log a warning (the only behaviour before 0.92.5)."""
+UNKNOWN_MODEL_MAX_KNOWN_PRICE = "max_known_price"
+"""Record at the highest known rates and log a warning."""
+
+_POLICIES = (UNKNOWN_MODEL_ERROR, UNKNOWN_MODEL_DEFAULT_PRICE, UNKNOWN_MODEL_MAX_KNOWN_PRICE)
 
 
 class BudgetExceededError(Exception):
     """Raised when budget is exceeded."""
 
     pass
+
+
+class UnknownModelError(Exception):
+    """
+    A response came from a model with no known price under ``unknown_model_policy="error"``.
+
+    The call's usage has already been recorded at the highest known rates
+    (``ModelPricing.max_rates()``), so the budget stays conservative. Price the
+    model with ``tracker.model_pricing.set_rates(...)`` to clear the error.
+    """
+
+    def __init__(self, model: str):
+        self.model = model
+        super().__init__(
+            f"budget: no price for model {model!r}; set one with "
+            "tracker.model_pricing.set_rates() or choose another unknown_model_policy "
+            "(its usage was recorded at the highest known rates)"
+        )
+
+
+async def _record_response_cost(
+    tracker: CostTracker, policy: str, session_id: str, agent_name: str, response: Message
+) -> None:
+    """
+    Record the cost of a response's token usage.
+
+    Usage is read through :func:`agenkit.interfaces.usage_from_message`, which
+    accepts both key conventions (``prompt_tokens``/``completion_tokens`` and
+    ``input_tokens``/``output_tokens``). Before 0.92.5 only
+    ``prompt_tokens``/``completion_tokens`` were read, so native Anthropic
+    responses recorded $0 (#1131). Prompt-cache reads and writes are priced
+    too.
+
+    Raises:
+        UnknownModelError: after recording, when ``policy`` is ``"error"`` and
+            the model has no known price.
+    """
+    usage, ok = usage_from_message(response)
+    if not ok:
+        logger.debug("No usage metadata in response, skipping cost recording")
+        return
+
+    model = response.metadata.get("model") or "unknown"
+    metadata = {"message_id": response.metadata.get("message_id"), "model": model}
+
+    pricing = tracker.model_pricing
+    rates = pricing.rates(model)
+    known = rates is not None
+    if rates is None:
+        metadata["unknown_model_policy"] = policy
+        if policy == UNKNOWN_MODEL_DEFAULT_PRICE:
+            rates = pricing.default_rates()
+        else:
+            rates = pricing.max_rates()
+        if policy != UNKNOWN_MODEL_ERROR:
+            logger.warning(f"Unknown model '{model}', recording cost with {policy} pricing")
+
+    await tracker._record_usage_at(session_id, agent_name, model, usage, rates, metadata)
+    if not known and policy == UNKNOWN_MODEL_ERROR:
+        raise UnknownModelError(model)
 
 
 class BudgetLimiter:
@@ -53,6 +123,7 @@ class BudgetLimiter:
         action: str = "error",  # "error", "warning", "switch_model"
         model_switcher: Callable[[str], str] | None = None,  # For switch_model action
         agent_name: str | None = None,  # Override agent name for tracking
+        unknown_model_policy: str | None = None,  # "error", "default_price", "max_known_price"
     ):
         """
         Initialize budget limiter.
@@ -65,6 +136,12 @@ class BudgetLimiter:
             action: Action when budget exceeded ("error", "warning", "switch_model")
             model_switcher: Function to switch models (str -> str) for switch_model action
             agent_name: Override agent name for tracking (defaults to agent.name if available)
+            unknown_model_policy: How to price a response from a model with no
+                known price: "error" (record at the highest known rates, then
+                raise UnknownModelError), "default_price" or "max_known_price".
+                None means "error" when action is "error" (a hard cap must not
+                silently price a model at near zero) and "default_price"
+                otherwise.
         """
         self.tracker = tracker
         self.session_budget = session_budget
@@ -79,6 +156,17 @@ class BudgetLimiter:
 
         if action == "switch_model" and model_switcher is None:
             raise ValueError("model_switcher required when action='switch_model'")
+
+        if unknown_model_policy is None:
+            unknown_model_policy = (
+                UNKNOWN_MODEL_ERROR if action == "error" else UNKNOWN_MODEL_DEFAULT_PRICE
+            )
+        if unknown_model_policy not in _POLICIES:
+            raise ValueError(
+                "unknown_model_policy must be 'error', 'default_price' or "
+                f"'max_known_price', got: {unknown_model_policy}"
+            )
+        self.unknown_model_policy = unknown_model_policy
 
     def __call__(self, agent: Agent) -> Agent:
         """
@@ -161,24 +249,9 @@ class BudgetLimiter:
             logger.info(f"Budget threshold reached: {message}")
 
     async def _record_cost(self, session_id: str, agent_name: str, response: Message) -> None:
-        """Record cost from response metadata."""
-
-        # Check if response has usage metadata
-        if "usage" not in response.metadata:
-            logger.debug("No usage metadata in response, skipping cost recording")
-            return
-
-        usage = response.metadata["usage"]
-        model = response.metadata.get("model", "unknown")
-
-        # Record cost
-        await self.tracker.record_cost(
-            session_id=session_id,
-            agent_name=agent_name,
-            model=model,
-            input_tokens=usage.get("prompt_tokens", 0),
-            output_tokens=usage.get("completion_tokens", 0),
-            metadata={"message_id": response.metadata.get("message_id"), "model": model},
+        """Record cost from response metadata (see _record_response_cost)."""
+        await _record_response_cost(
+            self.tracker, self.unknown_model_policy, session_id, agent_name, response
         )
 
     async def get_remaining_budget(
@@ -243,8 +316,20 @@ class BudgetWarning:
         global_budget: float | None = None,
         warning_thresholds: list[float] | None = None,  # [0.5, 0.75, 0.9]
         agent_name: str | None = None,
+        unknown_model_policy: str = UNKNOWN_MODEL_DEFAULT_PRICE,
     ):
-        """Initialize budget warning middleware."""
+        """
+        Initialize budget warning middleware.
+
+        ``unknown_model_policy`` is "default_price" or "max_known_price";
+        "error" is not accepted because BudgetWarning never fails a call.
+        """
+        if unknown_model_policy not in (UNKNOWN_MODEL_DEFAULT_PRICE, UNKNOWN_MODEL_MAX_KNOWN_PRICE):
+            raise ValueError(
+                "BudgetWarning unknown_model_policy must be 'default_price' or "
+                f"'max_known_price', got: {unknown_model_policy}"
+            )
+        self.unknown_model_policy = unknown_model_policy
         self.tracker = tracker
         self.session_budget = session_budget
         self.agent_budget = agent_budget
@@ -273,16 +358,9 @@ class BudgetWarning:
             response = await original_process(message)
 
             # Record cost
-            if "usage" in response.metadata:
-                usage = response.metadata["usage"]
-                model = response.metadata.get("model", "unknown")
-                await self.tracker.record_cost(
-                    session_id=session_id,
-                    agent_name=agent_name,
-                    model=model,
-                    input_tokens=usage.get("prompt_tokens", 0),
-                    output_tokens=usage.get("completion_tokens", 0),
-                )
+            await _record_response_cost(
+                self.tracker, self.unknown_model_policy, session_id, agent_name, response
+            )
 
             return response
 

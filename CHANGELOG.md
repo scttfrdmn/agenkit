@@ -7,6 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Python: `BudgetLimiter` and `BudgetWarning` recorded $0 for native
+  Anthropic responses** (#1131). They read only
+  `prompt_tokens`/`completion_tokens`, but `AnthropicLLM` reports
+  `input_tokens`/`output_tokens`, so a hard budget never fired. Usage is now
+  read through `usage_from_message`, which accepts both conventions, and
+  prompt-cache reads and writes are priced (`Cost` gains cache fields;
+  `CostTracker.record_usage` is new).
+- **Python: current Claude and Bedrock model IDs were unpriced.** The
+  adapters' defaults, `claude-sonnet-5` and `us.anthropic.claude-sonnet-5`,
+  fell back to $0.01 per million tokens. The price table now matches Go's
+  v0.92.4 table: Anthropic list prices as of 2026-11-30, per-model cache
+  rates, and the Haiku 5.5 tier above 100K prompt tokens.
+  `normalize_model_id` resolves Bedrock, ARN, dated and Vertex IDs.
+  `ModelPricing.set_rates` sets per-instance rates, and an exact ID takes
+  precedence.
+
+### Added
+
+- **Python: `BudgetLimiter(unknown_model_policy=...)`** (#1131), mirroring
+  Go: `"error"`, `"default_price"` or `"max_known_price"`. **Behaviour
+  change:** `action` defaults to `"error"`, and in that case the policy
+  defaults to `"error"` as well. A response from a model with no known
+  price is then recorded at the highest known rates and raises
+  `UnknownModelError`. Price local or custom models with
+  `tracker.model_pricing.set_rates(...)`, or pass
+  `unknown_model_policy="default_price"` for the old behaviour.
+
 ## [v0.92.4] - 2026-11-30
 
 Patch release: Go budget enforcement fix. `BudgetLimiter` recorded $0 for

@@ -350,6 +350,11 @@ def _to_int(value: Any) -> int:
         return value
     if isinstance(value, float):
         return int(value)
+    if isinstance(value, str):
+        try:
+            return int(float(value))
+        except ValueError:
+            return 0
     return 0
 
 

@@ -10,7 +10,7 @@ describe('OpenAIAdapter', () => {
   describe('initialization', () => {
     it('should create with default config', () => {
       const adapter = new OpenAIAdapter({ apiKey: 'test-key' });
-      expect(adapter.name).toBe('openai-gpt-4-turbo');
+      expect(adapter.name).toBe('openai-gpt-6-luna');
     });
 
     it('should create with custom model', () => {
@@ -34,9 +34,9 @@ describe('OpenAIAdapter', () => {
     it('should return agent name with model', () => {
       const adapter = new OpenAIAdapter({
         apiKey: 'test-key',
-        model: 'gpt-4-turbo',
+        model: 'gpt-6-luna',
       });
-      expect(adapter.name).toBe('openai-gpt-4-turbo');
+      expect(adapter.name).toBe('openai-gpt-6-luna');
     });
   });
 
@@ -46,7 +46,7 @@ describe('OpenAIAdapter', () => {
         apiKey: 'test-key',
         temperature: 0.5,
       });
-      expect(adapter.name).toBe('openai-gpt-4-turbo');
+      expect(adapter.name).toBe('openai-gpt-6-luna');
     });
 
     it('should use custom maxTokens', () => {
@@ -54,7 +54,7 @@ describe('OpenAIAdapter', () => {
         apiKey: 'test-key',
         maxTokens: 2048,
       });
-      expect(adapter.name).toBe('openai-gpt-4-turbo');
+      expect(adapter.name).toBe('openai-gpt-6-luna');
     });
 
     it('should use environment variable for API key', () => {
@@ -62,7 +62,7 @@ describe('OpenAIAdapter', () => {
       process.env.OPENAI_API_KEY = 'env-test-key';
 
       const adapter = new OpenAIAdapter();
-      expect(adapter.name).toBe('openai-gpt-4-turbo');
+      expect(adapter.name).toBe('openai-gpt-6-luna');
 
       if (oldKey) {
         process.env.OPENAI_API_KEY = oldKey;
@@ -99,7 +99,7 @@ describe('OpenAIAdapter', () => {
   describe.skipIf(!process.env.OPENAI_API_KEY)('integration tests', () => {
     it('should process a message with real API', async () => {
       const adapter = new OpenAIAdapter({
-        model: 'gpt-4-turbo',
+        model: 'gpt-6-luna',
         temperature: 0.7,
         maxTokens: 100,
       });
@@ -121,7 +121,7 @@ describe('OpenAIAdapter', () => {
 
     it('should stream responses with real API', async () => {
       const adapter = new OpenAIAdapter({
-        model: 'gpt-4-turbo',
+        model: 'gpt-6-luna',
         temperature: 0.7,
         maxTokens: 50,
       });
@@ -145,7 +145,7 @@ describe('OpenAIAdapter', () => {
 
     it('should handle multi-turn conversation', async () => {
       const adapter = new OpenAIAdapter({
-        model: 'gpt-4-turbo',
+        model: 'gpt-6-luna',
         temperature: 0.7,
         maxTokens: 100,
       });

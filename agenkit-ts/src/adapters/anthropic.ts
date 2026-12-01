@@ -1,7 +1,7 @@
 /**
  * Anthropic Claude LLM adapter.
  *
- * Provides integration with Anthropic's Claude models (Claude 3.5 Sonnet, Opus, Haiku, etc.).
+ * Provides integration with Anthropic's Claude models (Claude Sonnet, Opus, Haiku, etc.).
  * Supports both completion and streaming modes.
  *
  * @example
@@ -10,7 +10,7 @@
  *
  * const adapter = new AnthropicAdapter({
  *   apiKey: process.env.ANTHROPIC_API_KEY,
- *   model: 'claude-sonnet-5',
+ *   model: 'claude-sonnet-5-5',
  *   maxTokens: 1024,
  * });
  *
@@ -34,7 +34,7 @@ export interface AnthropicConfig {
   /** Anthropic API key. If not provided, uses ANTHROPIC_API_KEY environment variable */
   apiKey?: string;
 
-  /** Model to use (e.g., 'claude-sonnet-5', 'claude-opus-5') */
+  /** Model to use (default 'claude-sonnet-5-5'; e.g. 'claude-opus-5-5', 'claude-haiku-5-5') */
   model?: string;
 
   /**
@@ -60,7 +60,7 @@ export interface AnthropicConfig {
  * Anthropic adapter implementing the Agent interface.
  *
  * Features:
- * - Support for Claude 3.5 Sonnet, Claude 3 Opus, Claude 3 Haiku, and other Claude models
+ * - Support for Claude Sonnet 5.5, Opus 5.5, Haiku 5.5, and other Claude models
  * - Streaming and non-streaming completion
  * - Full metadata tracking (tokens, stop reason, model)
  * - Configurable model, max_tokens and timeout
@@ -88,7 +88,7 @@ export class AnthropicAdapter implements Agent {
     }
 
     this.config = {
-      model: config.model || 'claude-sonnet-5',
+      model: config.model || 'claude-sonnet-5-5',
       maxTokens: config.maxTokens ?? 1024,
       timeout: config.timeout ?? 60000,
     };

@@ -1,7 +1,7 @@
 /**
  * OpenAI LLM adapter for GPT models.
  *
- * Provides integration with OpenAI's GPT-4, GPT-4o, GPT-3.5, and other models.
+ * Provides integration with OpenAI's GPT models.
  * Supports both completion and streaming modes.
  *
  * @example
@@ -10,7 +10,7 @@
  *
  * const adapter = new OpenAIAdapter({
  *   apiKey: process.env.OPENAI_API_KEY,
- *   model: 'gpt-4-turbo',
+ *   model: 'gpt-6-luna',
  *   temperature: 0.7,
  * });
  *
@@ -34,7 +34,7 @@ export interface OpenAIConfig {
   /** OpenAI API key. If not provided, uses OPENAI_API_KEY environment variable */
   apiKey?: string;
 
-  /** Model to use (e.g., 'gpt-4-turbo', 'gpt-4o', 'gpt-3.5-turbo') */
+  /** Model to use (default 'gpt-6-luna') */
   model?: string;
 
   /** Temperature for sampling (0.0 - 2.0) */
@@ -63,7 +63,7 @@ export interface OpenAIConfig {
  * OpenAI adapter implementing the Agent interface.
  *
  * Features:
- * - Support for GPT-4, GPT-4o, GPT-3.5, and other OpenAI models
+ * - Support for gpt-6-luna and other OpenAI chat models
  * - Streaming and non-streaming completion
  * - Full metadata tracking (tokens, finish reason, model)
  * - Configurable parameters (temperature, max_tokens, etc.)
@@ -83,7 +83,7 @@ export class OpenAIAdapter implements Agent {
    */
   constructor(config: OpenAIConfig = {}) {
     this.config = {
-      model: config.model || 'gpt-4-turbo',
+      model: config.model || 'gpt-6-luna',
       temperature: config.temperature ?? 0.7,
       maxTokens: config.maxTokens ?? 1024,
       topP: config.topP ?? 1.0,

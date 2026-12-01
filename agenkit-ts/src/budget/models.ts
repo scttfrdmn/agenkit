@@ -129,6 +129,37 @@ function claude(input: number, output: number, cacheWrite: number, cacheRead: nu
 const DEFAULT_KEY = 'default';
 
 /**
+ * GenAI systems whose responses cost nothing: local inference servers (#1148).
+ *
+ * A response is free when its `gen_ai_system` metadata
+ * (`METADATA_KEY_GEN_AI_SYSTEM`) is one of these, compared case-insensitively,
+ * or when its model ID starts with one of {@link FREE_MODEL_PREFIXES}. #1152
+ * will generate this list from specs/pricing.json.
+ */
+export const FREE_SYSTEMS: ReadonlySet<string> = new Set(['ollama']);
+
+/** LiteLLM model-ID route prefixes for free systems, as in `ollama/llama2`. */
+export const FREE_MODEL_PREFIXES: readonly string[] = ['ollama/', 'ollama_chat/'];
+
+/**
+ * Whether a response from `system` reporting `model` is free (#1148): the
+ * system is in {@link FREE_SYSTEMS}, or the model ID has a LiteLLM route prefix
+ * in {@link FREE_MODEL_PREFIXES}. Both comparisons ignore case.
+ *
+ * Example:
+ *   isFree('llama2', 'ollama');      // true
+ *   isFree('ollama/llama2');         // true
+ *   isFree('gpt-6-luna', 'openai');  // false
+ */
+export function isFree(model: string, system?: string): boolean {
+  if (system !== undefined && FREE_SYSTEMS.has(system.toLowerCase())) {
+    return true;
+  }
+  const id = model.toLowerCase();
+  return FREE_MODEL_PREFIXES.some((prefix) => id.startsWith(prefix));
+}
+
+/**
  * Pricing data for LLM models.
  *
  * All prices are per 1 million tokens. Model IDs are matched exactly first,
@@ -150,6 +181,7 @@ export class ModelPricing {
   // Shared price table (per 1M tokens). updatePricing() writes here.
   private static readonly PRICING = new Map<string, ModelRates>([
     // OpenAI
+    ['gpt-6-luna', { input: 0.1, output: 0.5, cacheRead: 0.01 }],
     ['gpt-4o', { input: 2.5, output: 10.0 }],
     ['gpt-4-turbo', { input: 10.0, output: 30.0 }],
     ['gpt-3.5-turbo', { input: 0.5, output: 1.5 }],
@@ -191,6 +223,8 @@ export class ModelPricing {
     ['claude-haiku-3', { input: 0.25, output: 1.25 }],
 
     // Google
+    // Google's rates from 2027-01-01 (0.75/3.75 until then): a hard cap never under-counts.
+    ['gemini-3.6-flash', { input: 1.5, output: 7.5, cacheRead: 0.15 }],
     ['gemini-2.0-flash-exp', { input: 0.0, output: 0.0 }], // Free tier
     ['gemini-pro', { input: 0.5, output: 1.5 }],
 

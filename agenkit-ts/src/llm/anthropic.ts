@@ -14,8 +14,8 @@ export interface AnthropicConfig {
   /** Anthropic API key */
   apiKey: string;
 
-  /** Model to use (default: "claude-sonnet-5") */
-  /** @default "claude-sonnet-5" */
+  /** Model to use (default: "claude-sonnet-5-5") */
+  /** @default "claude-sonnet-5-5" */
   model?: string;
 
   /** Agent name (default: "claude") */
@@ -46,7 +46,7 @@ export interface AnthropicConfig {
  * Usage:
  *   const agent = new AnthropicAgent({
  *     apiKey: process.env.ANTHROPIC_API_KEY!,
- *     model: 'claude-sonnet-5',
+ *     model: 'claude-sonnet-5-5',
  *   });
  *
  *   const response = await agent.process({
@@ -66,7 +66,7 @@ export class AnthropicAgent implements Agent {
   constructor(config: AnthropicConfig) {
     this.name = config.name || 'claude';
     this.client = new Anthropic({ apiKey: config.apiKey });
-    this.model = config.model || 'claude-sonnet-5';
+    this.model = config.model || 'claude-sonnet-5-5';
 
     if (config.temperature !== undefined) {
       console.warn(

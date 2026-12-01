@@ -29,8 +29,20 @@
  * 4. Use with AgentKit!
  */
 
-import { Agent, Message, createMessage, validateMessage } from '../core/interfaces';
+import {
+  Agent,
+  METADATA_KEY_GEN_AI_SYSTEM,
+  Message,
+  createMessage,
+  validateMessage,
+} from '../core/interfaces';
 import type { CallOptions } from '../core/call-options';
+
+/**
+ * `gen_ai_system` value stamped on every response. `BudgetLimiter` prices
+ * responses from this system at $0 (#1148).
+ */
+const GEN_AI_SYSTEM = 'ollama';
 
 /**
  * Configuration for Ollama adapter.
@@ -110,7 +122,8 @@ interface OllamaChatResponse {
  * Features:
  * - Support for Llama 2, Mistral, CodeLlama, and other Ollama models
  * - Local inference (no API key required)
- * - Zero cost for development and testing
+ * - Zero cost for development and testing: responses carry
+ *   `gen_ai_system: 'ollama'`, which `BudgetLimiter` prices at $0
  * - Privacy-preserving (data never leaves your machine)
  * - Configurable parameters (temperature, max_tokens, etc.)
  * - Automatic message format conversion
@@ -214,6 +227,7 @@ export class OllamaAdapter implements Agent {
       // Build metadata
       const metadata: Record<string, any> = {
         model: data.model,
+        [METADATA_KEY_GEN_AI_SYSTEM]: GEN_AI_SYSTEM,
         created_at: data.created_at,
       };
 
@@ -295,6 +309,7 @@ export class OllamaAdapter implements Agent {
       // Build metadata
       const metadata: Record<string, any> = {
         model: data.model,
+        [METADATA_KEY_GEN_AI_SYSTEM]: GEN_AI_SYSTEM,
         created_at: data.created_at,
       };
 
@@ -402,6 +417,7 @@ export class OllamaAdapter implements Agent {
                 content: data.message.content,
                 metadata: {
                   model: data.model,
+                  [METADATA_KEY_GEN_AI_SYSTEM]: GEN_AI_SYSTEM,
                   done: data.done,
                 },
               });
@@ -502,6 +518,7 @@ export class OllamaAdapter implements Agent {
                 content: data.message.content,
                 metadata: {
                   model: data.model,
+                  [METADATA_KEY_GEN_AI_SYSTEM]: GEN_AI_SYSTEM,
                   done: data.done,
                 },
               });

@@ -11,7 +11,7 @@
  *
  * const adapter = new LiteLLMAdapter({
  *   baseUrl: 'http://localhost:4000',
- *   model: 'gpt-4',
+ *   model: 'gpt-6-luna',
  *   apiKey: 'sk-litellm-...',
  * });
  *
@@ -23,11 +23,11 @@
  * ```
  *
  * Supported providers through LiteLLM:
- * - OpenAI (gpt-4, gpt-3.5-turbo)
- * - Anthropic (claude-3-5-sonnet-20241022)
- * - AWS Bedrock (bedrock/anthropic.claude-v2)
- * - Google Gemini (gemini/gemini-pro)
- * - Azure OpenAI (azure/gpt-4)
+ * - OpenAI (gpt-6-luna)
+ * - Anthropic (claude-sonnet-5-5)
+ * - AWS Bedrock (bedrock/us.anthropic.claude-sonnet-5-5)
+ * - Google Gemini (gemini/gemini-3.6-flash)
+ * - Azure OpenAI (azure/<deployment>)
  * - Cohere (command-r-plus)
  * - Local models (ollama/llama2, ollama/mistral)
  * - And 100+ more!
@@ -43,7 +43,11 @@ export interface LiteLLMConfig {
   /** LiteLLM proxy base URL (default: 'http://localhost:4000') */
   baseUrl?: string;
 
-  /** Model identifier in LiteLLM format (e.g., 'gpt-4', 'claude-3-5-sonnet-20241022', 'bedrock/anthropic.claude-v2') */
+  /**
+   * Model identifier in LiteLLM format (default 'gpt-6-luna'; e.g. 'claude-sonnet-5-5',
+   * 'ollama/llama2'). `BudgetLimiter` prices a response whose model ID starts with `ollama/`
+   * or `ollama_chat/` at $0.
+   */
   model?: string;
 
   /** API key for LiteLLM proxy authentication (optional) */
@@ -167,7 +171,7 @@ export class LiteLLMAdapter implements Agent {
   constructor(config: LiteLLMConfig = {}) {
     this.config = {
       baseUrl: config.baseUrl || 'http://localhost:4000',
-      model: config.model || 'gpt-3.5-turbo',
+      model: config.model || 'gpt-6-luna',
       apiKey: config.apiKey,
       temperature: config.temperature ?? 0.7,
       maxTokens: config.maxTokens ?? 1024,

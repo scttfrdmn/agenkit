@@ -131,12 +131,12 @@ type LLM interface {
 	// Model returns the model identifier for this LLM instance.
 	//
 	// Returns:
-	//   Model name/identifier (e.g., "claude-3-5-sonnet-20241022", "gpt-4-turbo")
+	//   Model name/identifier (e.g., "claude-sonnet-5-5", "gpt-4o")
 	//
 	// Example:
 	//
-	//	llm := NewAnthropicLLM("sk-ant-...", "claude-3-5-sonnet-20241022")
-	//	fmt.Println(llm.Model()) // "claude-3-5-sonnet-20241022"
+	//	llm := NewAnthropicLLM("sk-ant-...", "claude-sonnet-5-5")
+	//	fmt.Println(llm.Model()) // "claude-sonnet-5-5"
 	Model() string
 
 	// Unwrap returns the underlying provider client for advanced features.

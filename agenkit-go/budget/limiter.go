@@ -463,6 +463,15 @@ func (l *BudgetLimiter) handleBudgetExceeded(message, sessionID, agentName strin
 // (int32) and native Anthropic (input_tokens) responses all recorded $0
 // (#1114). Prompt-cache reads and writes are priced too.
 //
+// The response is priced by the first of these that applies (#1148):
+//  1. rates set explicitly with SetRates or UpdatePricing
+//  2. the free rule: the gen_ai_system metadata is in freeSystems
+//     ("ollama", "ollama_chat"), or the model has a LiteLLM "ollama/" or
+//     "ollama_chat/" prefix. The response is recorded at $0 with its tokens,
+//     whatever the policy.
+//  3. the default price table
+//  4. policy, for a model with no price
+//
 // It returns *UnknownModelError, after recording, when policy is "error" and
 // the model has no known price.
 func recordResponseCost(ctx context.Context, tracker *CostTracker, policy, sessionID, agentName string, response *agenkit.Message) error {
@@ -483,7 +492,17 @@ func recordResponseCost(ctx context.Context, tracker *CostTracker, policy, sessi
 	}
 
 	pricing := tracker.Pricing()
-	rates, known := pricing.Rates(model)
+	rates, known := pricing.explicitRates(model)
+	if !known {
+		system, _ := response.Metadata[agenkit.MetadataKeyGenAISystem].(string)
+		requestModel, _ := response.Metadata[agenkit.MetadataKeyRequestModel].(string)
+		if isFree(system, model, requestModel) {
+			metadata["free"] = true
+			_, err := tracker.recordUsageAt(ctx, sessionID, agentName, model, usage, ModelRates{}, metadata)
+			return err
+		}
+		rates, known = pricing.Rates(model)
+	}
 	if !known {
 		metadata["unknown_model_policy"] = policy
 		switch policy {

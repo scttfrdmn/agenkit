@@ -321,6 +321,8 @@ func (o *OllamaLLM) Stream(ctx context.Context, messages []*agenkit.Message, opt
 
 			msg := agenkit.NewMessage(chunk.Message.Role, chunk.Message.Content)
 			msg.Metadata["model"] = chunk.Model
+			// Marks the chunk as local inference, so a budget prices it at $0 (#1148).
+			msg.Metadata[agenkit.MetadataKeyGenAISystem] = "ollama"
 			msg.Metadata["streaming"] = true
 			if chunk.Done {
 				msg.Metadata["done"] = true

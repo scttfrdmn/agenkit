@@ -19,7 +19,7 @@ import (
 //
 // Example:
 //
-//	llm := NewGeminiLLM("your-api-key", "gemini-2.0-flash-exp")
+//	llm := NewGeminiLLM("your-api-key", "gemini-3.6-flash")
 //	messages := []*agenkit.Message{
 //	    agenkit.NewMessage("user", "Hello!"),
 //	}
@@ -58,11 +58,11 @@ type GeminiLLM struct {
 //
 // Parameters:
 //   - apiKey: Google API key. If empty, will use GEMINI_API_KEY or GOOGLE_API_KEY env var
-//   - model: Model identifier (e.g., "gemini-2.0-flash-exp", "gemini-1.5-pro")
+//   - model: Model identifier (e.g., "gemini-3.6-flash")
 //
 // Example:
 //
-//	llm := NewGeminiLLM("your-api-key", "gemini-2.0-flash-exp")
+//	llm := NewGeminiLLM("your-api-key", "gemini-3.6-flash")
 func NewGeminiLLM(apiKey, model string) (*GeminiLLM, error) {
 	// Use environment variable if API key not provided
 	if apiKey == "" {
@@ -77,7 +77,7 @@ func NewGeminiLLM(apiKey, model string) (*GeminiLLM, error) {
 
 	// Default model
 	if model == "" {
-		model = "gemini-2.0-flash-exp"
+		model = "gemini-3.6-flash"
 	}
 
 	// Create client
@@ -385,13 +385,13 @@ func (g *GeminiLLM) Close() error {
 //
 // Example:
 //
-//	llm, err := NewGeminiLLM("your-api-key", "gemini-2.0-flash-exp")
+//	llm, err := NewGeminiLLM("your-api-key", "gemini-3.6-flash")
 //	if err != nil {
 //	    log.Fatal(err)
 //	}
 //	client := llm.Unwrap().(*genai.Client)
 //	// Use Gemini-specific features
-//	model := client.GenerativeModel("gemini-1.5-pro")
+//	model := client.GenerativeModel("gemini-3.6-flash")
 //	resp, err := model.GenerateContent(...)
 func (g *GeminiLLM) Unwrap() interface{} {
 	return g.client

@@ -20,18 +20,18 @@ import (
 // using HTTP requests in OpenAI format.
 //
 // Supported providers through LiteLLM include:
-//   - OpenAI (gpt-4, gpt-3.5-turbo)
-//   - Anthropic (claude-3-5-sonnet-20241022)
-//   - AWS Bedrock (bedrock/anthropic.claude-v2)
-//   - Google Gemini (gemini/gemini-pro)
-//   - Azure OpenAI (azure/gpt-4)
+//   - OpenAI (gpt-4o)
+//   - Anthropic (claude-sonnet-5-5)
+//   - AWS Bedrock (bedrock/us.anthropic.claude-sonnet-5-5)
+//   - Google Gemini (gemini/gemini-3.6-flash)
+//   - Azure OpenAI (azure/gpt-4o)
 //   - Cohere (command-r-plus)
 //   - Local models (ollama/llama2, ollama/mistral)
 //   - And 100+ more!
 //
 // Example:
 //
-//	llm := NewLiteLLMLLM("http://localhost:4000", "gpt-4")
+//	llm := NewLiteLLMLLM("http://localhost:4000", "gpt-4o")
 //	messages := []*agenkit.Message{
 //	    agenkit.NewMessage("user", "Hello!"),
 //	}
@@ -76,13 +76,13 @@ type LiteLLMLLM struct {
 // Example:
 //
 //	// OpenAI through LiteLLM
-//	llm := NewLiteLLMLLM("http://localhost:4000", "gpt-4")
+//	llm := NewLiteLLMLLM("http://localhost:4000", "gpt-4o")
 //
 //	// Anthropic through LiteLLM
-//	llm := NewLiteLLMLLM("http://localhost:4000", "claude-3-5-sonnet-20241022")
+//	llm := NewLiteLLMLLM("http://localhost:4000", "claude-sonnet-5-5")
 //
 //	// AWS Bedrock through LiteLLM
-//	llm := NewLiteLLMLLM("http://localhost:4000", "bedrock/anthropic.claude-v2")
+//	llm := NewLiteLLMLLM("http://localhost:4000", "bedrock/us.anthropic.claude-sonnet-5-5")
 //
 //	// Local Ollama through LiteLLM
 //	llm := NewLiteLLMLLM("http://localhost:4000", "ollama/llama2")
@@ -91,7 +91,7 @@ func NewLiteLLMLLM(baseURL, model string) *LiteLLMLLM {
 		baseURL = "http://localhost:4000"
 	}
 	if model == "" {
-		model = "gpt-3.5-turbo"
+		model = "gpt-4o"
 	}
 	return &LiteLLMLLM{
 		baseURL:    baseURL,
@@ -109,7 +109,7 @@ func NewLiteLLMLLM(baseURL, model string) *LiteLLMLLM {
 //
 // Example:
 //
-//	llm := NewLiteLLMLLMWithAuth("http://localhost:4000", "gpt-4", "sk-litellm-...")
+//	llm := NewLiteLLMLLMWithAuth("http://localhost:4000", "gpt-4o", "sk-litellm-...")
 func NewLiteLLMLLMWithAuth(baseURL, model, apiKey string) *LiteLLMLLM {
 	llm := NewLiteLLMLLM(baseURL, model)
 	llm.apiKey = apiKey
@@ -264,9 +264,9 @@ func (l *LiteLLMLLM) Complete(ctx context.Context, messages []*agenkit.Message, 
 	response.Metadata["id"] = litellmResp.ID
 
 	// GenAI semconv promotion (#782). LiteLLM routes by a "<provider>/<model>"
-	// prefix (e.g. "bedrock/anthropic.claude-v2", "ollama/llama2"); the prefix
-	// is the actual gen_ai.system, not "litellm" itself, which is only the
-	// proxy. litellmResp.Model is what the underlying provider reports back,
+	// prefix (e.g. "bedrock/us.anthropic.claude-sonnet-5-5", "ollama/llama2");
+	// the prefix is the actual gen_ai.system, not "litellm" itself, which is
+	// only the proxy. litellmResp.Model is what the underlying provider reports back,
 	// which may differ from the requested model — both are recorded, even when
 	// equal, per docs/OTEL_CONVENTION.md.
 	response.Metadata[agenkit.MetadataKeyGenAISystem] = litellmProviderPrefix(l.model)
@@ -277,9 +277,10 @@ func (l *LiteLLMLLM) Complete(ctx context.Context, messages []*agenkit.Message, 
 }
 
 // litellmProviderPrefix extracts the "<provider>/" prefix LiteLLM uses to
-// route requests (e.g. "bedrock" from "bedrock/anthropic.claude-v2"). Falls
-// back to "litellm" for bare model names (e.g. "gpt-4"), where LiteLLM infers
-// the provider from the model name itself rather than an explicit prefix.
+// route requests (e.g. "bedrock" from "bedrock/us.anthropic.claude-sonnet-5-5").
+// Falls back to "litellm" for bare model names (e.g. "gpt-4o"), where
+// LiteLLM infers the provider from the model name itself rather than an
+// explicit prefix.
 func litellmProviderPrefix(model string) string {
 	if idx := strings.Index(model, "/"); idx > 0 {
 		return model[:idx]
@@ -470,7 +471,7 @@ func (l *LiteLLMLLM) makeRequest(ctx context.Context, req litellmRequest) (*http
 //
 // Example:
 //
-//	llm := NewLiteLLMLLM("http://localhost:4000", "gpt-4")
+//	llm := NewLiteLLMLLM("http://localhost:4000", "gpt-4o")
 //	client := llm.Unwrap().(*http.Client)
 //	// Use for custom requests
 func (l *LiteLLMLLM) Unwrap() interface{} {

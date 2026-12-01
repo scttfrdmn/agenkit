@@ -127,6 +127,31 @@ func TestMaxRatesCoversLongContextAndCache(t *testing.T) {
 	}
 }
 
+// TestCurrentOpenAIAndGeminiDefaultsArePriced covers the rows added in #1149:
+// gemini-3.6-flash, the v0.92.7 Gemini default, priced at Google's 2027-01-01
+// rate (the higher of its two), and gpt-6-luna, priced ahead of the v0.92.8
+// OpenAI default switch (#1190).
+func TestCurrentOpenAIAndGeminiDefaultsArePriced(t *testing.T) {
+	p := NewModelPricing()
+	cases := map[string]map[string]float64{
+		"gpt-6-luna":            {"input": 0.10, "output": 0.50, "cache_read": 0.01},
+		"gpt-6-luna-2026-10-01": {"input": 0.10, "output": 0.50, "cache_read": 0.01},
+		"gemini-3.6-flash":      {"input": 1.50, "output": 7.50, "cache_read": 0.15},
+	}
+	for model, want := range cases {
+		got := p.GetModelPricing(model)
+		if got == nil {
+			t.Errorf("%s: no price", model)
+			continue
+		}
+		for k, v := range want {
+			if !approx(got[k], v) {
+				t.Errorf("%s %s = %v, want %v", model, k, got[k], v)
+			}
+		}
+	}
+}
+
 func TestGetModelPricingIncludesCacheRates(t *testing.T) {
 	got := NewModelPricing().GetModelPricing("us.anthropic.claude-opus-5-5")
 	want := map[string]float64{"input": 4.00, "output": 20.00, "cache_read": 0.20, "cache_write": 5.00}

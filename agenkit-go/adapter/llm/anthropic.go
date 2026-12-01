@@ -22,7 +22,7 @@ import (
 //
 // Example:
 //
-//	llm := NewAnthropicLLM("sk-ant-...", "claude-sonnet-5")
+//	llm := NewAnthropicLLM("sk-ant-...", "claude-sonnet-5-5")
 //	messages := []*agenkit.Message{
 //	    agenkit.NewMessage("user", "Hello!"),
 //	}
@@ -77,7 +77,7 @@ type AnthropicOption func(*AnthropicLLM)
 //
 // Example:
 //
-//	llm := NewAnthropicLLM("key", "claude-sonnet-5", WithBaseURL("https://my-proxy.internal/v1"))
+//	llm := NewAnthropicLLM("key", "claude-sonnet-5-5", WithBaseURL("https://my-proxy.internal/v1"))
 func WithBaseURL(baseURL string) AnthropicOption {
 	return func(a *AnthropicLLM) {
 		a.baseURL = baseURL
@@ -88,16 +88,16 @@ func WithBaseURL(baseURL string) AnthropicOption {
 //
 // Parameters:
 //   - apiKey: Anthropic API key
-//   - model: Model identifier (e.g., "claude-sonnet-5")
+//   - model: Model identifier (e.g., "claude-sonnet-5-5")
 //   - opts: Optional AnthropicOptions (e.g., WithBaseURL)
 //
 // Example:
 //
-//	llm := NewAnthropicLLM("sk-ant-...", "claude-sonnet-5")
-//	llm := NewAnthropicLLM("key", "claude-sonnet-5", WithBaseURL("https://proxy.internal/v1"))
+//	llm := NewAnthropicLLM("sk-ant-...", "claude-sonnet-5-5")
+//	llm := NewAnthropicLLM("key", "claude-sonnet-5-5", WithBaseURL("https://proxy.internal/v1"))
 func NewAnthropicLLM(apiKey, model string, opts ...AnthropicOption) *AnthropicLLM {
 	if model == "" {
-		model = "claude-sonnet-5"
+		model = "claude-sonnet-5-5"
 	}
 	a := &AnthropicLLM{
 		apiKey:     apiKey,
@@ -263,7 +263,7 @@ func (a *AnthropicLLM) Complete(ctx context.Context, messages []*agenkit.Message
 
 	// GenAI semconv promotion (#782): gen_ai.system, gen_ai.request.model, and
 	// gen_ai.response.model. anthropicResp.Model is the model the API actually
-	// served, which can differ from the requested alias (e.g. "claude-sonnet-5"
+	// served, which can differ from the requested alias (e.g. "claude-sonnet-5-5"
 	// resolving to a dated snapshot) — both are recorded, even when equal, so a
 	// consumer can detect a mismatch instead of assuming the invariant holds.
 	response.Metadata[agenkit.MetadataKeyGenAISystem] = "anthropic"
@@ -483,7 +483,7 @@ func (a *AnthropicLLM) makeRequest(ctx context.Context, req anthropicRequest) (*
 //
 // Example:
 //
-//	llm := NewAnthropicLLM("sk-ant-...", "claude-sonnet-5")
+//	llm := NewAnthropicLLM("sk-ant-...", "claude-sonnet-5-5")
 //	client := llm.Unwrap().(*http.Client)
 //	// Use for custom requests
 func (a *AnthropicLLM) Unwrap() interface{} {

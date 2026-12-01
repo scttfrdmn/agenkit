@@ -57,7 +57,7 @@ type OpenAILLM struct {
 //
 // Parameters:
 //   - apiKey: OpenAI API key. If empty, will use OPENAI_API_KEY env var
-//   - model: Model identifier (e.g., "gpt-4o", "gpt-4o-mini")
+//   - model: Model identifier (e.g., "gpt-4o")
 //
 // Example:
 //

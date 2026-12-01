@@ -101,6 +101,10 @@ func (r ModelRates) cost(u agenkit.Usage) usageCost {
 type ModelPricing struct {
 	mu      sync.RWMutex
 	pricing map[string]ModelRates
+	// explicit marks the IDs priced by SetRates or UpdatePricing rather than
+	// by the default table. Explicit rates take precedence over the
+	// free-system rule (see freeSystems).
+	explicit map[string]bool
 }
 
 // claude returns rates for a Claude model with an explicit cache price list.
@@ -115,8 +119,10 @@ func NewModelPricing() *ModelPricing {
 	haiku55.LongContext = &ModelRates{Input: 0.50, Output: 2.50, CacheWrite: 0.625, CacheRead: 0.05}
 
 	return &ModelPricing{
+		explicit: make(map[string]bool),
 		pricing: map[string]ModelRates{
 			// OpenAI
+			"gpt-6-luna":    {Input: 0.10, Output: 0.50, CacheRead: 0.01},
 			"gpt-4o":        {Input: 2.50, Output: 10.00},
 			"gpt-4-turbo":   {Input: 10.00, Output: 30.00},
 			"gpt-3.5-turbo": {Input: 0.50, Output: 1.50},
@@ -151,6 +157,8 @@ func NewModelPricing() *ModelPricing {
 			"claude-haiku-3":    {Input: 0.25, Output: 1.25},
 
 			// Google
+			// gemini-3.6-flash: 2027-01-01 rate (0.75/3.75 through 2026-12-31), so a hard cap never under-counts.
+			"gemini-3.6-flash":     {Input: 1.50, Output: 7.50, CacheRead: 0.15},
 			"gemini-2.0-flash-exp": {Input: 0.00, Output: 0.00}, // Free tier
 			"gemini-pro":           {Input: 0.50, Output: 1.50},
 
@@ -158,6 +166,46 @@ func NewModelPricing() *ModelPricing {
 			"default": {Input: 0.01, Output: 0.01},
 		},
 	}
+}
+
+// freeSystems lists the gen_ai systems (agenkit.MetadataKeyGenAISystem, as the
+// LLM adapters stamp it on response metadata) whose calls cost nothing: local
+// inference. Matching is case-insensitive. A response from one of them is
+// recorded at $0 and never fails with UnknownModelError, so a hard cap does not
+// reject a local model for having no price (#1148). Its tokens are still
+// recorded.
+//
+// A response is priced by the first of these that applies:
+//  1. rates set explicitly with SetRates or UpdatePricing
+//  2. the free rule: freeSystems or freeModelPrefixes, at $0
+//  3. the default price table
+//  4. the BudgetLimiter's UnknownModelPolicy
+//
+// "ollama_chat" is listed because the LiteLLM adapter stamps its route prefix
+// as the system, so an "ollama_chat/..." route reports "ollama_chat".
+var freeSystems = []string{"ollama", "ollama_chat"}
+
+// freeModelPrefixes lists the LiteLLM routing prefixes that send a call to a
+// free system, as in "ollama/llama2". Matching is case-insensitive.
+var freeModelPrefixes = []string{"ollama/", "ollama_chat/"}
+
+// isFree reports whether a response costs nothing: system is in freeSystems,
+// or one of models starts with a freeModelPrefixes entry.
+func isFree(system string, models ...string) bool {
+	for _, s := range freeSystems {
+		if strings.EqualFold(system, s) {
+			return true
+		}
+	}
+	for _, m := range models {
+		m = strings.ToLower(strings.TrimSpace(m))
+		for _, p := range freeModelPrefixes {
+			if strings.HasPrefix(m, p) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 var (
@@ -264,7 +312,9 @@ func (m *ModelPricing) MaxRates() ModelRates {
 // SetRates sets the full rates for a model ID, including cache prices.
 // An exact ID takes precedence over normalized matching, so this is how to
 // price a Bedrock inference profile, an application inference profile ARN, or
-// any model not in the default table.
+// any model not in the default table. Rates set here also take precedence
+// over the free-system rule, so a local model you do pay for (e.g. on rented
+// hardware) can be charged.
 //
 // Example:
 //
@@ -274,6 +324,21 @@ func (m *ModelPricing) SetRates(model string, rates ModelRates) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.pricing[model] = rates
+	m.explicit[model] = true
+}
+
+// explicitRates returns the rates set for model with SetRates or
+// UpdatePricing, matching exactly first and then after NormalizeModelID.
+func (m *ModelPricing) explicitRates(model string) (ModelRates, bool) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	if m.explicit[model] {
+		return m.pricing[model], true
+	}
+	if n := NormalizeModelID(model); m.explicit[n] {
+		return m.pricing[n], true
+	}
+	return ModelRates{}, false
 }
 
 // Calculate computes the cost for a given number of tokens.

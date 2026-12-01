@@ -1,12 +1,61 @@
 //! Cost tracking and storage.
 
+use crate::adapters::usage::Usage;
+use crate::budget::limiter::{BudgetError, UnknownModelPolicy};
 use crate::budget::models::{CostRecord, UsageStats};
-use crate::budget::pricing::ModelPricing;
+use crate::budget::pricing::{ModelPricing, ModelRates};
 use async_trait::async_trait;
+use serde_json::json;
 use std::collections::HashMap;
 use std::sync::Arc;
 use thiserror::Error;
 use tokio::sync::RwLock;
+use tracing::warn;
+
+/// Clamp a [`Usage`] token count to a non-negative `usize`.
+fn to_usize(tokens: i64) -> usize {
+    usize::try_from(tokens).unwrap_or(0)
+}
+
+/// Build a record of `usage`, plus `thinking_tokens` priced as output, at `rates`.
+fn priced_record(
+    session_id: &str,
+    agent_name: &str,
+    model: &str,
+    usage: &Usage,
+    thinking_tokens: usize,
+    rates: &ModelRates,
+) -> CostRecord {
+    let cost = rates.cost(usage);
+    let thinking_cost = thinking_tokens as f64 / 1_000_000.0 * rates.tier_for(usage).output;
+    let mut record = CostRecord::new(
+        session_id.to_string(),
+        agent_name.to_string(),
+        model.to_string(),
+        to_usize(usage.prompt_tokens),
+        to_usize(usage.completion_tokens),
+        thinking_tokens,
+        cost.total() + thinking_cost,
+        thinking_cost,
+    );
+    record.cache_read_tokens = to_usize(usage.cache_read_tokens);
+    record.cache_creation_tokens = to_usize(usage.cache_creation_tokens);
+    record.cache_read_cost = cost.cache_read;
+    record.cache_creation_cost = cost.cache_write;
+    record
+}
+
+/// Add `"unknown_model_policy": policy` to record metadata.
+fn tag_unknown_model(
+    metadata: Option<serde_json::Value>,
+    policy: UnknownModelPolicy,
+) -> serde_json::Value {
+    let mut metadata = metadata.unwrap_or_else(|| json!({}));
+    if let Some(obj) = metadata.as_object_mut() {
+        obj.insert("unknown_model_policy".to_string(), json!(policy.as_str()));
+    }
+    metadata
+}
 
 /// Cost storage errors.
 #[derive(Error, Debug)]
@@ -130,7 +179,109 @@ impl CostTracker {
         Self { storage, pricing }
     }
 
+    /// The tracker's model pricing. Clones of a [`ModelPricing`] share one
+    /// table, so this is how to price models that are not in the default table:
+    ///
+    /// ```
+    /// use agenkit::budget::{CostTracker, ModelRates};
+    ///
+    /// # #[tokio::main] async fn main() {
+    /// let tracker = CostTracker::new();
+    /// tracker.pricing().set_rates("llama3:70b", ModelRates::default()).await; // free local model
+    /// # }
+    /// ```
+    pub fn pricing(&self) -> &ModelPricing {
+        &self.pricing
+    }
+
+    /// Record the cost of one response's token usage, including prompt-cache
+    /// reads and writes.
+    ///
+    /// The model is matched exactly, then after
+    /// [`normalize_model_id`](crate::budget::normalize_model_id). A model with
+    /// no known price is recorded according to `policy`, and its record's
+    /// metadata gets `"unknown_model_policy"`. Under
+    /// [`UnknownModelPolicy::Error`] the usage is recorded at
+    /// [`ModelPricing::max_rates`] and then [`BudgetError::UnknownModel`] is
+    /// returned. [`BudgetLimiter`](crate::budget::BudgetLimiter) calls this
+    /// after every wrapped call.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use agenkit::adapters::Usage;
+    /// use agenkit::budget::{CostTracker, UnknownModelPolicy};
+    ///
+    /// # #[tokio::main] async fn main() {
+    /// let tracker = CostTracker::new();
+    /// let usage = Usage { prompt_tokens: 1_000_000, completion_tokens: 1_000_000, ..Usage::default() };
+    /// let record = tracker
+    ///     .record_usage("s1", "assistant", "us.anthropic.claude-sonnet-5", &usage,
+    ///                   UnknownModelPolicy::Error, None)
+    ///     .await
+    ///     .unwrap();
+    /// assert!((record.cost - 12.00).abs() < 1e-9);
+    /// # }
+    /// ```
+    pub async fn record_usage(
+        &self,
+        session_id: &str,
+        agent_name: &str,
+        model: &str,
+        usage: &Usage,
+        policy: UnknownModelPolicy,
+        metadata: Option<serde_json::Value>,
+    ) -> Result<CostRecord, BudgetError> {
+        let (rates, known) = match self.pricing.rates(model).await {
+            Some(rates) => (rates, true),
+            None => {
+                let rates = match policy {
+                    UnknownModelPolicy::DefaultPrice => self.pricing.default_rates(),
+                    UnknownModelPolicy::Error | UnknownModelPolicy::MaxKnownPrice => {
+                        self.pricing.max_rates().await
+                    }
+                };
+                if policy != UnknownModelPolicy::Error {
+                    warn!(
+                        "Unknown model '{}', recording cost with {} pricing",
+                        model, policy
+                    );
+                }
+                (rates, false)
+            }
+        };
+
+        let mut record = priced_record(session_id, agent_name, model, usage, 0, &rates);
+        record.metadata = if known {
+            metadata
+        } else {
+            Some(tag_unknown_model(metadata, policy))
+        };
+        self.storage
+            .save(&record)
+            .await
+            .map_err(|e| BudgetError::TrackingError(e.to_string()))?;
+
+        if !known && policy == UnknownModelPolicy::Error {
+            return Err(BudgetError::UnknownModel {
+                model: model.to_string(),
+            });
+        }
+        Ok(record)
+    }
+
     /// Record a cost with automatic calculation.
+    ///
+    /// The model is matched exactly, then after
+    /// [`normalize_model_id`](crate::budget::normalize_model_id). Thinking
+    /// tokens are priced at the output rate.
+    ///
+    /// An unknown model is an error, as it was before #1131, but it is now
+    /// handled as [`UnknownModelPolicy::Error`]: the tokens are recorded at
+    /// [`ModelPricing::max_rates`] first, so a budget built on these records
+    /// stays conservative. Before #1131 nothing was recorded. Use
+    /// [`record_usage`](Self::record_usage) to choose another policy, or
+    /// [`ModelPricing::set_rates`] to price the model.
     // Mirrors `CostRecord::new`'s field list; see the note there (#778).
     #[allow(clippy::too_many_arguments)]
     pub async fn record_cost(
@@ -143,34 +294,29 @@ impl CostTracker {
         thinking_tokens: usize,
         metadata: Option<serde_json::Value>,
     ) -> Result<String, String> {
-        // Calculate base cost
-        let cost = self
-            .pricing
-            .calculate(model, input_tokens, output_tokens)
-            .await?;
-
-        // Calculate thinking cost (typically uses output token pricing)
-        let thinking_cost = if thinking_tokens > 0 {
-            self.pricing.calculate(model, 0, thinking_tokens).await?
-        } else {
-            0.0
+        let usage = Usage {
+            prompt_tokens: i64::try_from(input_tokens).unwrap_or(i64::MAX),
+            completion_tokens: i64::try_from(output_tokens).unwrap_or(i64::MAX),
+            ..Usage::default()
+        };
+        let (rates, known) = match self.pricing.rates(model).await {
+            Some(rates) => (rates, true),
+            None => (self.pricing.max_rates().await, false),
         };
 
-        // Create record
-        let mut record = CostRecord::new(
-            session_id.to_string(),
-            agent_name.to_string(),
-            model.to_string(),
-            input_tokens,
-            output_tokens,
+        let mut record = priced_record(
+            session_id,
+            agent_name,
+            model,
+            &usage,
             thinking_tokens,
-            cost + thinking_cost,
-            thinking_cost,
+            &rates,
         );
-
-        if let Some(metadata) = metadata {
-            record = record.with_metadata(metadata);
-        }
+        record.metadata = if known {
+            metadata
+        } else {
+            Some(tag_unknown_model(metadata, UnknownModelPolicy::Error))
+        };
 
         // Save record
         self.storage
@@ -178,6 +324,12 @@ impl CostTracker {
             .await
             .map_err(|e| e.to_string())?;
 
+        if !known {
+            return Err(BudgetError::UnknownModel {
+                model: model.to_string(),
+            }
+            .to_string());
+        }
         Ok(record.record_id)
     }
 
@@ -442,6 +594,101 @@ mod tests {
         assert_eq!(stats.total_input_tokens, 3000);
         assert_eq!(stats.total_output_tokens, 1500);
         assert_eq!(stats.by_model.len(), 2);
+    }
+
+    fn approx(a: f64, b: f64) -> bool {
+        (a - b).abs() < 1e-9
+    }
+
+    #[tokio::test]
+    async fn test_record_usage_carries_cache_breakdown() {
+        let tracker = CostTracker::new();
+        let usage = Usage {
+            prompt_tokens: 1_000_000,
+            cache_read_tokens: 1_000_000,
+            cache_creation_tokens: 1_000_000,
+            ..Usage::default()
+        };
+        let record = tracker
+            .record_usage(
+                "s",
+                "a",
+                "global.anthropic.claude-opus-5-5",
+                &usage,
+                UnknownModelPolicy::Error,
+                None,
+            )
+            .await
+            .unwrap();
+
+        // Opus 5.5: $4 input, $0.20 cache read, $5 5m cache write.
+        assert!(approx(record.cache_read_cost, 0.20), "{record:?}");
+        assert!(approx(record.cache_creation_cost, 5.00), "{record:?}");
+        assert!(approx(record.cost, 4.00 + 0.20 + 5.00), "{record:?}");
+        assert_eq!(record.input_tokens, 1_000_000);
+        assert_eq!(record.cache_read_tokens, 1_000_000);
+        assert_eq!(record.cache_creation_tokens, 1_000_000);
+
+        let dict = record.to_dict();
+        assert_eq!(dict["cache_read_tokens"], 1_000_000);
+        assert_eq!(dict["cache_creation_cost"], 5.00);
+        assert!(approx(tracker.get_global_cost().await.unwrap(), 9.20));
+    }
+
+    #[tokio::test]
+    async fn test_record_usage_tags_unknown_model() {
+        let tracker = CostTracker::new();
+        let usage = Usage {
+            prompt_tokens: 1_000_000,
+            ..Usage::default()
+        };
+        let record = tracker
+            .record_usage(
+                "s",
+                "a",
+                "local-model",
+                &usage,
+                UnknownModelPolicy::DefaultPrice,
+                Some(json!({"model": "local-model"})),
+            )
+            .await
+            .unwrap();
+        assert!(approx(record.cost, 0.01), "{record:?}");
+        let metadata = record.metadata.unwrap();
+        assert_eq!(metadata["unknown_model_policy"], "default_price");
+        assert_eq!(metadata["model"], "local-model");
+    }
+
+    #[tokio::test]
+    async fn test_record_cost_unknown_model_records_at_max_rates_then_errors() {
+        let tracker = CostTracker::new();
+        let err = tracker
+            .record_cost("s", "a", "local-model", 1_000_000, 0, 0, None)
+            .await
+            .unwrap_err();
+        assert!(err.contains("local-model"), "{err}");
+        // gpt-4's $30/M is the highest known input rate in the Rust table.
+        assert!(approx(tracker.get_global_cost().await.unwrap(), 30.00));
+    }
+
+    #[tokio::test]
+    async fn test_record_cost_resolves_bedrock_ids_and_prices_thinking() {
+        let tracker = CostTracker::new();
+        tracker
+            .record_cost(
+                "s",
+                "a",
+                "us.anthropic.claude-sonnet-5",
+                1_000_000,
+                1_000_000,
+                1_000_000,
+                None,
+            )
+            .await
+            .unwrap();
+        let stats = tracker.get_session_stats("s").await.unwrap();
+        // $2 input + $10 output + $10 thinking (at the output rate).
+        assert!(approx(stats.total_cost, 22.00), "{stats:?}");
     }
 
     #[tokio::test]

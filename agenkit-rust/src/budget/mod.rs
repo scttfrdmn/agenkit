@@ -6,9 +6,12 @@
 //!
 //! # Components
 //!
-//! - **ModelPricing**: Centralized pricing database for all LLM providers
+//! - **ModelPricing**: Centralized pricing database for all LLM providers, with
+//!   prompt-cache rates and Bedrock/dated model IDs resolved by [`normalize_model_id`]
 //! - **CostTracker**: Recording and querying costs per session/agent/global
-//! - **BudgetLimiter**: Middleware enforcing cost limits with configurable actions
+//! - **BudgetLimiter**: Middleware enforcing cost limits with configurable actions.
+//!   It records each response's cost from its `usage` metadata and handles
+//!   unpriced models with an [`UnknownModelPolicy`]
 //! - **BudgetWarning**: Non-blocking warnings at configurable thresholds
 //! - **ModelOptimizer**: Intelligent model routing based on query complexity
 //! - **ThinkingBudgetAllocator**: Dynamic budget allocation for extended thinking modes
@@ -62,8 +65,12 @@ pub mod pricing;
 pub mod tracker;
 
 pub use allocator::{ThinkingBudgetAllocator, ThinkingModeDetector};
-pub use limiter::{BudgetConfig, BudgetConfigBuilder, BudgetLimiter};
+pub use limiter::{
+    BudgetAction, BudgetConfig, BudgetConfigBuilder, BudgetError, BudgetLimiter, UnknownModelPolicy,
+};
 pub use models::{CostRecord, UsageStats};
 pub use optimizer::{ModelOptimizer, OptimizerConfig};
-pub use pricing::ModelPricing;
+pub use pricing::{
+    normalize_model_id, LongContextRates, ModelPricing, ModelPricingInfo, ModelRates, UsageCost,
+};
 pub use tracker::{CostStorage, CostTracker, InMemoryCostStorage};

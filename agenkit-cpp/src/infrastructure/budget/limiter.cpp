@@ -153,8 +153,18 @@ std::optional<CostRecord> BudgetLimiter::record_response(
         metadata["message_id"] = *message_id;
     }
 
+    const std::optional<std::string> system =
+        metadata_string(response, adapters::METADATA_KEY_GEN_AI_SYSTEM);
+    if (system) {
+        metadata[adapters::METADATA_KEY_GEN_AI_SYSTEM] = *system;
+    }
+
+    // Local inference costs nothing, so it is never an unknown model (#1148).
+    const bool free_response = is_free_model(model) || (system && is_free_system(*system));
+
     const std::shared_ptr<ModelPricing> pricing = tracker_->pricing();
-    std::optional<ModelRates> rates = pricing->rates(model);
+    std::optional<ModelRates> rates =
+        free_response ? std::optional<ModelRates>(ModelRates{}) : pricing->rates(model);
     const bool known = rates.has_value();
     if (!known) {
         metadata["unknown_model_policy"] = to_string(policy_);

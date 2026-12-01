@@ -4,6 +4,7 @@
  */
 
 #include "agenkit/adapters/openai_compatible_agent.hpp"
+#include "agenkit/adapters/usage.hpp"
 #include <httplib.h>
 #include <nlohmann/json.hpp>
 #include <stdexcept>
@@ -230,6 +231,8 @@ core::Message OpenAICompatibleAgent::json_to_message(const json& response) {
     // Add provider metadata for debugging
     std::string provider = config_.provider.value_or("openai_compatible");
     msg.with_metadata("provider", provider);
+    // Also the system BudgetLimiter checks: provider "ollama" is free (#1148).
+    msg.with_metadata(METADATA_KEY_GEN_AI_SYSTEM, provider);
     msg.with_metadata("base_url", config_.base_url);
 
     return msg;

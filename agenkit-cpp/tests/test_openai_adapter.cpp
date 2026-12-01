@@ -19,8 +19,23 @@ using json = nlohmann::json;
 // Test default configuration values
 TEST(OpenAIAgentTest, DefaultConfigModel) {
     OpenAIConfig config;
-    EXPECT_EQ(config.model, "gpt-4o");
+    EXPECT_EQ(config.model, "gpt-6-luna");
 }
+
+TEST(OpenAIAgentTest, ModelConstantsAreCurrent) {
+    EXPECT_STREQ(OpenAIModels::GPT_6_LUNA, "gpt-6-luna");
+    EXPECT_EQ(OpenAIConfig{}.model, OpenAIModels::GPT_6_LUNA);
+}
+
+// Retired IDs stay as deprecated aliases so existing code still compiles (#1149).
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+TEST(OpenAIAgentTest, DeprecatedModelConstantsKeepTheirValues) {
+    EXPECT_STREQ(OpenAIModels::GPT_4_TURBO, "gpt-4-turbo");
+    EXPECT_STREQ(OpenAIModels::GPT_4O, "gpt-4o");
+    EXPECT_STREQ(OpenAIModels::GPT_3_5_TURBO, "gpt-3.5-turbo");
+}
+#pragma GCC diagnostic pop
 
 TEST(OpenAIAgentTest, DefaultConfigMaxTokens) {
     OpenAIConfig config;

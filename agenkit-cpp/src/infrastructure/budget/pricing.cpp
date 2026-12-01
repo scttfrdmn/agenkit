@@ -20,6 +20,21 @@ ModelRates io_rates(double input, double output) {
     return r;
 }
 
+/// Input, output and cache-read rates; the cache-write rate is derived.
+ModelRates io_cache_rates(double input, double output, double cache_read) {
+    ModelRates r = io_rates(input, output);
+    r.cache_read = cache_read;
+    return r;
+}
+
+bool iequals(std::string_view a, std::string_view b) {
+    return a.size() == b.size() &&
+           std::equal(a.begin(), a.end(), b.begin(), [](char x, char y) {
+               return std::tolower(static_cast<unsigned char>(x)) ==
+                      std::tolower(static_cast<unsigned char>(y));
+           });
+}
+
 /// Rates for a Claude model with an explicit cache price list, in the order
 /// Anthropic publishes them: input, output, 5-minute cache write, cache read.
 ModelRates claude(double input, double output, double cache_write, double cache_read) {
@@ -114,6 +129,20 @@ std::string normalize_model_id(std::string_view id) {
     return std::string(id);
 }
 
+bool is_free_system(std::string_view system) {
+    system = trim(system);
+    return std::any_of(FREE_SYSTEMS.begin(), FREE_SYSTEMS.end(),
+                       [system](std::string_view name) { return iequals(system, name); });
+}
+
+bool is_free_model(std::string_view model) {
+    model = trim(model);
+    return std::any_of(FREE_MODEL_PREFIXES.begin(), FREE_MODEL_PREFIXES.end(),
+                       [model](std::string_view prefix) {
+                           return iequals(model.substr(0, prefix.size()), prefix);
+                       });
+}
+
 ModelPricing::ModelPricing() {
     initialize_default_pricing();
 }
@@ -129,6 +158,7 @@ void ModelPricing::initialize_default_pricing() {
     add("gpt-3.5-turbo", "openai", io_rates(0.50, 1.50));
     add("o3", "openai", io_rates(10.00, 40.00));
     add("o3-mini", "openai", io_rates(1.10, 4.40));
+    add("gpt-6-luna", "openai", io_cache_rates(0.10, 0.50, 0.01));
 
     // Anthropic: input, output, 5m cache write, cache read
     ModelRates haiku55 = claude(0.10, 0.50, 0.125, 0.01);
@@ -164,6 +194,8 @@ void ModelPricing::initialize_default_pricing() {
     // Google models (November 2025 pricing)
     add("gemini-2.0-flash-exp", "google", io_rates(0.00, 0.00));  // Free tier
     add("gemini-pro", "google", io_rates(0.50, 1.50));
+    // Google's rate from 2027-01-01 (0.75/3.75 until then): a cap must not under-count.
+    add("gemini-3.6-flash", "google", io_cache_rates(1.50, 7.50, 0.15));
 
     // Generic fallback, used only for unknown models (see UnknownModelPolicy)
     add("default", "unknown", io_rates(0.01, 0.01));

@@ -4,6 +4,7 @@
  */
 
 #include "agenkit/adapters/ollama_agent.hpp"
+#include "agenkit/adapters/usage.hpp"
 #include "agenkit/adapters/validation.hpp"
 #include "agenkit/core/sse_parser.hpp"
 #include <httplib.h>
@@ -239,6 +240,9 @@ core::Message OllamaAgent::json_to_message(const json& response) {
     }
 
     auto msg = core::Message::with_text("assistant", text);
+
+    // Ollama runs locally, so BudgetLimiter prices this response at $0 (#1148).
+    msg.with_metadata(METADATA_KEY_GEN_AI_SYSTEM, "ollama");
 
     // Add metadata from response
     if (response.contains("model")) {

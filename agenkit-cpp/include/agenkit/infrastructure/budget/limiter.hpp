@@ -69,6 +69,11 @@ private:
 /// its "model" metadata ("unknown" when absent). Responses without usage
 /// metadata are not recorded.
 ///
+/// A response from a free system is recorded at $0 and never raises
+/// UnknownModelError: its adapters::METADATA_KEY_GEN_AI_SYSTEM metadata is in
+/// FREE_SYSTEMS ("ollama", as OllamaAgent stamps), or its model starts with one
+/// of FREE_MODEL_PREFIXES (LiteLLM's "ollama/llama2").
+///
 /// Actions on budget exceeded:
 /// - "error": fail the call with BudgetExceededError
 /// - "warning": log a warning and continue
@@ -119,7 +124,8 @@ public:
     /// @return The cost record, or std::nullopt when the response carries no
     ///         usage metadata
     /// @throws UnknownModelError after recording, when the model has no known
-    ///         price and the policy is UnknownModelPolicy::Error
+    ///         price, the response is not from a free system, and the policy
+    ///         is UnknownModelPolicy::Error
     std::optional<CostRecord> record_response(
         const std::string& session_id,
         const std::string& agent_name,

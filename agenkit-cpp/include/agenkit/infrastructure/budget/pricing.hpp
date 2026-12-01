@@ -1,6 +1,7 @@
 #pragma once
 
 #include "agenkit/infrastructure/budget/models.hpp"
+#include <array>
 #include <map>
 #include <memory>
 #include <optional>
@@ -12,6 +13,25 @@
 namespace agenkit {
 namespace infrastructure {
 namespace budget {
+
+/// Provider systems that run models locally and charge nothing (#1148)
+///
+/// A response whose system metadata (adapters::METADATA_KEY_GEN_AI_SYSTEM)
+/// equals one of these, ignoring case, costs $0 and never raises
+/// UnknownModelError. Its tokens are still recorded.
+inline constexpr std::array<std::string_view, 1> FREE_SYSTEMS = {"ollama"};
+
+/// Model-ID prefixes LiteLLM uses to route to a free system (#1148)
+///
+/// A response whose model starts with one of these, ignoring case, is free
+/// whatever its system metadata says.
+inline constexpr std::array<std::string_view, 2> FREE_MODEL_PREFIXES = {"ollama/", "ollama_chat/"};
+
+/// True when @p system is in FREE_SYSTEMS, ignoring case
+bool is_free_system(std::string_view system);
+
+/// True when @p model starts with one of FREE_MODEL_PREFIXES, ignoring case
+bool is_free_model(std::string_view model);
 
 /// Reduce a provider-specific model ID to the base model name used as a
 /// pricing key.

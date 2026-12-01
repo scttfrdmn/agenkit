@@ -25,6 +25,15 @@ namespace agenkit {
 namespace adapters {
 
 /**
+ * @brief Response metadata key naming the provider system that served it.
+ *
+ * The OpenTelemetry GenAI `gen_ai.system` value (docs/OTEL_CONVENTION.md),
+ * e.g. "ollama". BudgetLimiter prices a response from a free system (see
+ * infrastructure::budget::FREE_SYSTEMS) at $0.
+ */
+inline constexpr const char* METADATA_KEY_GEN_AI_SYSTEM = "gen_ai_system";
+
+/**
  * @brief Normalized, typed token usage.
  *
  * Fields are 0 when the provider does not report them. The cache fields are

@@ -29,8 +29,8 @@ struct ClaudeConfig {
     /// API key (required) - get from https://console.anthropic.com/
     std::string api_key;
 
-    /// Model to use (default: claude-sonnet-4-6)
-    std::string model{"claude-sonnet-4-6"};
+    /// Model to use (default: claude-sonnet-5-5)
+    std::string model{"claude-sonnet-5-5"};
 
     /// Maximum tokens to generate (default: 4096)
     int max_tokens{4096};
@@ -62,7 +62,7 @@ struct ClaudeConfig {
  * to Claude API calls and responses back to Agent messages.
  *
  * Features:
- * - Supports all Claude 3 models (Opus, Sonnet, Haiku)
+ * - Supports the Claude models (Opus, Sonnet, Haiku)
  * - Async message processing
  * - Configurable max tokens (sampling parameters are not sent; see
  *   ClaudeConfig::temperature)
@@ -72,7 +72,7 @@ struct ClaudeConfig {
  * @code
  * ClaudeConfig config;
  * config.api_key = std::getenv("ANTHROPIC_API_KEY");
- * config.model = "claude-3-5-sonnet-20241022";
+ * config.model = ClaudeModels::SONNET_5_5;
  *
  * ClaudeAgent claude(config);
  * auto msg = Message::with_text("user", "What is the capital of France?");
@@ -231,19 +231,32 @@ private:
 };
 
 /**
- * @brief Available Claude models (November 2025)
+ * @brief Claude model IDs
  */
 namespace ClaudeModels {
-    /// Claude Sonnet 4 - Latest and most capable (November 2025)
+    /// Claude Opus 5.5 - the current Opus
+    constexpr const char* OPUS_5_5 = "claude-opus-5-5";
+
+    /// Claude Sonnet 5.5 - the current Sonnet, and ClaudeConfig's default
+    constexpr const char* SONNET_5_5 = "claude-sonnet-5-5";
+
+    /// Claude Haiku 5.5 - the current Haiku
+    constexpr const char* HAIKU_5_5 = "claude-haiku-5-5";
+
+    /// Claude Sonnet 4.6, despite the name
+    [[deprecated("names claude-sonnet-4-6, an older model; use ClaudeModels::SONNET_5_5")]]
     constexpr const char* SONNET_4 = "claude-sonnet-4-6";
 
-    /// Claude 3.5 Sonnet v2 - Previous generation
+    /// Claude Sonnet 3.5 v2 (retired)
+    [[deprecated("claude-3-5-sonnet-20241022 is retired; use ClaudeModels::SONNET_5_5")]]
     constexpr const char* SONNET_3_5_V2 = "claude-3-5-sonnet-20241022";
 
-    /// Claude 3.5 Sonnet - Original 3.5
+    /// Claude Sonnet 3.5 (retired)
+    [[deprecated("claude-3-5-sonnet-20240620 is retired; use ClaudeModels::SONNET_5_5")]]
     constexpr const char* SONNET_3_5 = "claude-3-5-sonnet-20240620";
 
-    /// Claude 3.5 Haiku - Fast and cost-effective
+    /// Claude Haiku 3.5 (retired)
+    [[deprecated("claude-3-5-haiku-20241022 is retired; use ClaudeModels::HAIKU_5_5")]]
     constexpr const char* HAIKU_3_5 = "claude-3-5-haiku-20241022";
 }
 

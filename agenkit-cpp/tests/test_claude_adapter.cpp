@@ -22,8 +22,26 @@ using json = nlohmann::json;
 TEST(ClaudeAgentTest, DefaultConfigModel) {
     ClaudeConfig config;
     config.api_key = "test-key";
-    EXPECT_EQ(config.model, "claude-sonnet-4-6");
+    EXPECT_EQ(config.model, "claude-sonnet-5-5");
 }
+
+TEST(ClaudeAgentTest, ModelConstantsAreCurrent) {
+    EXPECT_STREQ(ClaudeModels::OPUS_5_5, "claude-opus-5-5");
+    EXPECT_STREQ(ClaudeModels::SONNET_5_5, "claude-sonnet-5-5");
+    EXPECT_STREQ(ClaudeModels::HAIKU_5_5, "claude-haiku-5-5");
+    EXPECT_EQ(ClaudeConfig{}.model, ClaudeModels::SONNET_5_5);
+}
+
+// Retired IDs stay as deprecated aliases so existing code still compiles (#1149).
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+TEST(ClaudeAgentTest, DeprecatedModelConstantsKeepTheirValues) {
+    EXPECT_STREQ(ClaudeModels::SONNET_4, "claude-sonnet-4-6");
+    EXPECT_STREQ(ClaudeModels::SONNET_3_5_V2, "claude-3-5-sonnet-20241022");
+    EXPECT_STREQ(ClaudeModels::SONNET_3_5, "claude-3-5-sonnet-20240620");
+    EXPECT_STREQ(ClaudeModels::HAIKU_3_5, "claude-3-5-haiku-20241022");
+}
+#pragma GCC diagnostic pop
 
 TEST(ClaudeAgentTest, DefaultConfigMaxTokens) {
     ClaudeConfig config;

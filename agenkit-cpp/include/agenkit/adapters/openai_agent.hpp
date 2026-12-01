@@ -3,7 +3,7 @@
  * @brief OpenAI API adapter
  *
  * Adapter for calling OpenAI's GPT API via HTTP.
- * Supports GPT-4, GPT-4 Turbo, GPT-3.5 Turbo, and other OpenAI models.
+ * Supports gpt-6-luna and the other OpenAI chat models.
  *
  * @see https://platform.openai.com/docs/api-reference/chat
  */
@@ -28,8 +28,8 @@ struct OpenAIConfig {
     /// API key (required) - get from https://platform.openai.com/api-keys
     std::string api_key;
 
-    /// Model to use (default: gpt-4o)
-    std::string model{"gpt-4o"};
+    /// Model to use (default: gpt-6-luna)
+    std::string model{"gpt-6-luna"};
 
     /// Maximum tokens to generate (default: 4096)
     int max_tokens{4096};
@@ -60,7 +60,7 @@ struct OpenAIConfig {
  * to OpenAI API calls and responses back to Agent messages.
  *
  * Features:
- * - Supports all OpenAI chat models (GPT-4, GPT-3.5, etc.)
+ * - Supports the OpenAI chat models (gpt-6-luna by default)
  * - Async message processing
  * - Configurable temperature, top_p, and penalties
  * - Error handling with typed errors
@@ -69,7 +69,7 @@ struct OpenAIConfig {
  * @code
  * OpenAIConfig config;
  * config.api_key = std::getenv("OPENAI_API_KEY");
- * config.model = "gpt-4-turbo";
+ * config.model = OpenAIModels::GPT_6_LUNA;
  *
  * OpenAIAgent gpt(config);
  * auto msg = Message::with_text("user", "What is the capital of France?");
@@ -194,22 +194,28 @@ private:
 };
 
 /**
- * @brief Available OpenAI models (November 2025)
+ * @brief OpenAI model IDs
  */
 namespace OpenAIModels {
-    /// GPT-4 Turbo - Most capable, 128k context
+    /// GPT-6 Luna - OpenAI's replacement for gpt-4o, and OpenAIConfig's default
+    constexpr const char* GPT_6_LUNA = "gpt-6-luna";
+
+    /// GPT-4 Turbo (shut down 2026-10-23)
+    [[deprecated("gpt-4-turbo was shut down on 2026-10-23; use OpenAIModels::GPT_6_LUNA")]]
     constexpr const char* GPT_4_TURBO = "gpt-4-turbo";
 
     /// GPT-4 - High capability, 8k context
     constexpr const char* GPT_4 = "gpt-4";
 
-    /// GPT-4o - Multimodal flagship
+    /// GPT-4o (deprecated by OpenAI, shuts down 2027-01-14)
+    [[deprecated("gpt-4o shuts down on 2027-01-14; use OpenAIModels::GPT_6_LUNA")]]
     constexpr const char* GPT_4O = "gpt-4o";
 
     /// GPT-4o Mini - Fast and affordable
     constexpr const char* GPT_4O_MINI = "gpt-4o-mini";
 
-    /// GPT-3.5 Turbo - Fast and cost-effective
+    /// GPT-3.5 Turbo (shut down 2026-10-23)
+    [[deprecated("gpt-3.5-turbo was shut down on 2026-10-23; use OpenAIModels::GPT_6_LUNA")]]
     constexpr const char* GPT_3_5_TURBO = "gpt-3.5-turbo";
 }
 

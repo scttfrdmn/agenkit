@@ -136,37 +136,50 @@ TEST(LiteLLMAgentTest, ConfigSetterValidatesModel) {
 // Test 9: Model constants are defined correctly
 TEST(LiteLLMAgentTest, ModelConstantsAreDefined) {
     // OpenAI models
+    EXPECT_STREQ(LiteLLMModels::GPT_6_LUNA, "gpt-6-luna");
     EXPECT_STREQ(LiteLLMModels::GPT_4, "gpt-4");
-    EXPECT_STREQ(LiteLLMModels::GPT_4_TURBO, "gpt-4-turbo");
-    EXPECT_STREQ(LiteLLMModels::GPT_4O, "gpt-4o");
     EXPECT_STREQ(LiteLLMModels::GPT_4O_MINI, "gpt-4o-mini");
-    EXPECT_STREQ(LiteLLMModels::GPT_3_5_TURBO, "gpt-3.5-turbo");
 
     // Anthropic models
-    EXPECT_STREQ(LiteLLMModels::CLAUDE_3_5_SONNET, "claude-3-5-sonnet-20241022");
-    EXPECT_STREQ(LiteLLMModels::CLAUDE_3_OPUS, "claude-3-opus-20240229");
-    EXPECT_STREQ(LiteLLMModels::CLAUDE_3_SONNET, "claude-3-sonnet-20240229");
-    EXPECT_STREQ(LiteLLMModels::CLAUDE_3_HAIKU, "claude-3-haiku-20240307");
+    EXPECT_STREQ(LiteLLMModels::CLAUDE_OPUS_5_5, "claude-opus-5-5");
+    EXPECT_STREQ(LiteLLMModels::CLAUDE_SONNET_5_5, "claude-sonnet-5-5");
+    EXPECT_STREQ(LiteLLMModels::CLAUDE_HAIKU_5_5, "claude-haiku-5-5");
 
     // Bedrock models
-    EXPECT_STREQ(LiteLLMModels::BEDROCK_CLAUDE_V2, "bedrock/anthropic.claude-v2");
-    EXPECT_STREQ(LiteLLMModels::BEDROCK_CLAUDE_3_SONNET, "bedrock/anthropic.claude-3-sonnet-20240229-v1:0");
+    EXPECT_STREQ(LiteLLMModels::BEDROCK_CLAUDE_SONNET_5_5, "bedrock/us.anthropic.claude-sonnet-5-5");
 
     // Gemini models
-    EXPECT_STREQ(LiteLLMModels::GEMINI_PRO, "gemini/gemini-pro");
-    EXPECT_STREQ(LiteLLMModels::GEMINI_2_0_FLASH, "gemini/gemini-2.0-flash-exp");
+    EXPECT_STREQ(LiteLLMModels::GEMINI_3_6_FLASH, "gemini/gemini-3.6-flash");
 
     // Ollama models
     EXPECT_STREQ(LiteLLMModels::OLLAMA_LLAMA2, "ollama/llama2");
     EXPECT_STREQ(LiteLLMModels::OLLAMA_MISTRAL, "ollama/mistral");
 }
 
+// Retired IDs stay as deprecated aliases so existing code still compiles (#1149).
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+TEST(LiteLLMAgentTest, DeprecatedModelConstantsKeepTheirValues) {
+    EXPECT_STREQ(LiteLLMModels::GPT_4_TURBO, "gpt-4-turbo");
+    EXPECT_STREQ(LiteLLMModels::GPT_4O, "gpt-4o");
+    EXPECT_STREQ(LiteLLMModels::GPT_3_5_TURBO, "gpt-3.5-turbo");
+    EXPECT_STREQ(LiteLLMModels::CLAUDE_3_5_SONNET, "claude-3-5-sonnet-20241022");
+    EXPECT_STREQ(LiteLLMModels::CLAUDE_3_OPUS, "claude-3-opus-20240229");
+    EXPECT_STREQ(LiteLLMModels::CLAUDE_3_SONNET, "claude-3-sonnet-20240229");
+    EXPECT_STREQ(LiteLLMModels::CLAUDE_3_HAIKU, "claude-3-haiku-20240307");
+    EXPECT_STREQ(LiteLLMModels::BEDROCK_CLAUDE_V2, "bedrock/anthropic.claude-v2");
+    EXPECT_STREQ(LiteLLMModels::BEDROCK_CLAUDE_3_SONNET, "bedrock/anthropic.claude-3-sonnet-20240229-v1:0");
+    EXPECT_STREQ(LiteLLMModels::GEMINI_PRO, "gemini/gemini-pro");
+    EXPECT_STREQ(LiteLLMModels::GEMINI_2_0_FLASH, "gemini/gemini-2.0-flash-exp");
+}
+#pragma GCC diagnostic pop
+
 // Test 10: Default configuration values
 TEST(LiteLLMAgentTest, DefaultConfigurationValues) {
     LiteLLMConfig config;
 
     EXPECT_EQ(config.base_url, "http://localhost:4000");
-    EXPECT_EQ(config.model, "gpt-3.5-turbo");
+    EXPECT_EQ(config.model, "gpt-6-luna");
     EXPECT_FALSE(config.api_key.has_value());
     EXPECT_FALSE(config.temperature.has_value());
     EXPECT_FALSE(config.max_tokens.has_value());

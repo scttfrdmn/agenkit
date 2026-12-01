@@ -1,12 +1,12 @@
 var namespaceagenkit_1_1infrastructure_1_1checkpointing =
 [
     [ "Checkpoint", "structagenkit_1_1infrastructure_1_1checkpointing_1_1_checkpoint.html", "structagenkit_1_1infrastructure_1_1checkpointing_1_1_checkpoint" ],
-    [ "DurableAgent", "classagenkit_1_1infrastructure_1_1checkpointing_1_1_durable_agent.html", "classagenkit_1_1infrastructure_1_1checkpointing_1_1_durable_agent" ],
     [ "CheckpointConfig", "structagenkit_1_1infrastructure_1_1checkpointing_1_1_checkpoint_config.html", "structagenkit_1_1infrastructure_1_1checkpointing_1_1_checkpoint_config" ],
     [ "CheckpointManager", "classagenkit_1_1infrastructure_1_1checkpointing_1_1_checkpoint_manager.html", "classagenkit_1_1infrastructure_1_1checkpointing_1_1_checkpoint_manager" ],
     [ "CheckpointStorage", "classagenkit_1_1infrastructure_1_1checkpointing_1_1_checkpoint_storage.html", "classagenkit_1_1infrastructure_1_1checkpointing_1_1_checkpoint_storage" ],
-    [ "InMemoryCheckpointStorage", "classagenkit_1_1infrastructure_1_1checkpointing_1_1_in_memory_checkpoint_storage.html", "classagenkit_1_1infrastructure_1_1checkpointing_1_1_in_memory_checkpoint_storage" ],
+    [ "DurableAgent", "classagenkit_1_1infrastructure_1_1checkpointing_1_1_durable_agent.html", "classagenkit_1_1infrastructure_1_1checkpointing_1_1_durable_agent" ],
     [ "FileCheckpointStorage", "classagenkit_1_1infrastructure_1_1checkpointing_1_1_file_checkpoint_storage.html", "classagenkit_1_1infrastructure_1_1checkpointing_1_1_file_checkpoint_storage" ],
+    [ "InMemoryCheckpointStorage", "classagenkit_1_1infrastructure_1_1checkpointing_1_1_in_memory_checkpoint_storage.html", "classagenkit_1_1infrastructure_1_1checkpointing_1_1_in_memory_checkpoint_storage" ],
     [ "ManagerResult", "namespaceagenkit_1_1infrastructure_1_1checkpointing.html#aabe588a80d209f94f912975ac0167662", null ],
     [ "StorageResult", "namespaceagenkit_1_1infrastructure_1_1checkpointing.html#acc5a7de22b70c68d8209d23de3f5479c", null ],
     [ "ManagerError", "namespaceagenkit_1_1infrastructure_1_1checkpointing.html#aab1397e18821c22bf0437db9c4c9ace0", [

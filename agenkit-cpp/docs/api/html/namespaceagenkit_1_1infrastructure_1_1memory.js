@@ -1,10 +1,12 @@
 var namespaceagenkit_1_1infrastructure_1_1memory =
 [
+    [ "LongTermMemory", "classagenkit_1_1infrastructure_1_1memory_1_1_long_term_memory.html", "classagenkit_1_1infrastructure_1_1memory_1_1_long_term_memory" ],
     [ "MemoryEntry", "structagenkit_1_1infrastructure_1_1memory_1_1_memory_entry.html", "structagenkit_1_1infrastructure_1_1memory_1_1_memory_entry" ],
     [ "MemoryHierarchy", "classagenkit_1_1infrastructure_1_1memory_1_1_memory_hierarchy.html", "classagenkit_1_1infrastructure_1_1memory_1_1_memory_hierarchy" ],
-    [ "LongTermMemory", "classagenkit_1_1infrastructure_1_1memory_1_1_long_term_memory.html", "classagenkit_1_1infrastructure_1_1memory_1_1_long_term_memory" ],
     [ "ObjectPool", "classagenkit_1_1infrastructure_1_1memory_1_1_object_pool.html", "classagenkit_1_1infrastructure_1_1memory_1_1_object_pool" ],
     [ "PooledObject", "classagenkit_1_1infrastructure_1_1memory_1_1_pooled_object.html", "classagenkit_1_1infrastructure_1_1memory_1_1_pooled_object" ],
+    [ "RedisMemory", "classagenkit_1_1infrastructure_1_1memory_1_1_redis_memory.html", "classagenkit_1_1infrastructure_1_1memory_1_1_redis_memory" ],
+    [ "RedisMessage", "structagenkit_1_1infrastructure_1_1memory_1_1_redis_message.html", "structagenkit_1_1infrastructure_1_1memory_1_1_redis_message" ],
     [ "ShortTermMemory", "classagenkit_1_1infrastructure_1_1memory_1_1_short_term_memory.html", "classagenkit_1_1infrastructure_1_1memory_1_1_short_term_memory" ],
     [ "WorkingMemory", "classagenkit_1_1infrastructure_1_1memory_1_1_working_memory.html", "classagenkit_1_1infrastructure_1_1memory_1_1_working_memory" ],
     [ "HierarchyResult", "namespaceagenkit_1_1infrastructure_1_1memory.html#a8099305809a88cf2ad4ef2da8430f487", null ],

@@ -1,6 +1,5 @@
 var ab__testing_8hpp =
 [
-    [ "agenkit::evaluation::TestCase", "structagenkit_1_1evaluation_1_1_test_case.html", "structagenkit_1_1evaluation_1_1_test_case" ],
     [ "agenkit::evaluation::ABVariant", "structagenkit_1_1evaluation_1_1_a_b_variant.html", "structagenkit_1_1evaluation_1_1_a_b_variant" ],
     [ "agenkit::evaluation::ABResult", "structagenkit_1_1evaluation_1_1_a_b_result.html", "structagenkit_1_1evaluation_1_1_a_b_result" ],
     [ "agenkit::evaluation::ABTest", "classagenkit_1_1evaluation_1_1_a_b_test.html", "classagenkit_1_1evaluation_1_1_a_b_test" ],

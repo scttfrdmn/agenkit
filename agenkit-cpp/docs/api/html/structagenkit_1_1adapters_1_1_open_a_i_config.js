@@ -7,6 +7,6 @@ var structagenkit_1_1adapters_1_1_open_a_i_config =
     [ "model", "structagenkit_1_1adapters_1_1_open_a_i_config.html#af09e980eb86bd8de6406faef73e040f0", null ],
     [ "presence_penalty", "structagenkit_1_1adapters_1_1_open_a_i_config.html#a9de6ebe7904e52aa705a94c6a70110ac", null ],
     [ "temperature", "structagenkit_1_1adapters_1_1_open_a_i_config.html#a56f92e2b3ebf0c45c6aafa2b3a1ca268", null ],
-    [ "timeout_seconds", "structagenkit_1_1adapters_1_1_open_a_i_config.html#a135c265a0d0fadda4c232468ea20b388", null ],
+    [ "timeout", "structagenkit_1_1adapters_1_1_open_a_i_config.html#af9a0d152471c4efe085315fafbb7ae47", null ],
     [ "top_p", "structagenkit_1_1adapters_1_1_open_a_i_config.html#a1c03ed375d803137b4f6c1b78c4af4e6", null ]
 ];

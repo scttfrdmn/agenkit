@@ -7,5 +7,6 @@ var structagenkit_1_1infrastructure_1_1budget_1_1_budget_config =
     [ "agent_budget", "structagenkit_1_1infrastructure_1_1budget_1_1_budget_config.html#aa6208047af2e11f59823a0b0a76e28ab", null ],
     [ "agent_name_override", "structagenkit_1_1infrastructure_1_1budget_1_1_budget_config.html#ad9954db583881d33760eab89929baf59", null ],
     [ "global_budget", "structagenkit_1_1infrastructure_1_1budget_1_1_budget_config.html#a84cd36040ea15309bb0ba5e1eec2b8f1", null ],
-    [ "session_budget", "structagenkit_1_1infrastructure_1_1budget_1_1_budget_config.html#a1b8686e8004aebf151818a5cb3af5508", null ]
+    [ "session_budget", "structagenkit_1_1infrastructure_1_1budget_1_1_budget_config.html#a1b8686e8004aebf151818a5cb3af5508", null ],
+    [ "unknown_model_policy", "structagenkit_1_1infrastructure_1_1budget_1_1_budget_config.html#a0de2a880e14c064b94f8892ef6929dbd", null ]
 ];

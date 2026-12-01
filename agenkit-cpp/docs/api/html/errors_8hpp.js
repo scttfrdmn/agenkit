@@ -9,7 +9,8 @@ var errors_8hpp =
       [ "agenkit::core::AgentErrorType::Serialization", "namespaceagenkit_1_1core.html#ac793494546d8a07ecd831c7e1432b175a1adb0c1dbe31b0bf5fa0665a823707a0", null ],
       [ "agenkit::core::AgentErrorType::Http", "namespaceagenkit_1_1core.html#ac793494546d8a07ecd831c7e1432b175a9d4d43de68f0b3555d5a5ef5dc05bb95", null ],
       [ "agenkit::core::AgentErrorType::Internal", "namespaceagenkit_1_1core.html#ac793494546d8a07ecd831c7e1432b175aafbf0897a5a83fdd873dfb032ec695d3", null ],
-      [ "agenkit::core::AgentErrorType::InvalidInput", "namespaceagenkit_1_1core.html#ac793494546d8a07ecd831c7e1432b175ad8f78ca9a692a9411afbc7584b69d043", null ]
+      [ "agenkit::core::AgentErrorType::InvalidInput", "namespaceagenkit_1_1core.html#ac793494546d8a07ecd831c7e1432b175ad8f78ca9a692a9411afbc7584b69d043", null ],
+      [ "agenkit::core::AgentErrorType::NotImplemented", "namespaceagenkit_1_1core.html#ac793494546d8a07ecd831c7e1432b175a997ca4ce119685f40f03a9a8a6c5346e", null ]
     ] ],
     [ "agenkit::core::to_string", "namespaceagenkit_1_1core.html#a240598a436371e7c7b97e8f21584bd22", null ]
 ];

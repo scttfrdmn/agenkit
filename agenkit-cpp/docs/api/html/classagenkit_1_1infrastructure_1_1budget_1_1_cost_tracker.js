@@ -10,6 +10,9 @@ var classagenkit_1_1infrastructure_1_1budget_1_1_cost_tracker =
     [ "get_statistics", "classagenkit_1_1infrastructure_1_1budget_1_1_cost_tracker.html#a723221d7354abb3398dc09a81ff132b4", null ],
     [ "get_top_agents", "classagenkit_1_1infrastructure_1_1budget_1_1_cost_tracker.html#a23e73c5dc8986c82eabd001cc8ae0779", null ],
     [ "get_top_sessions", "classagenkit_1_1infrastructure_1_1budget_1_1_cost_tracker.html#a5e5da3bd4ecf636ffef04b51c17b7755", null ],
+    [ "pricing", "classagenkit_1_1infrastructure_1_1budget_1_1_cost_tracker.html#a69cb2c27e8faac02ed34663510ef1643", null ],
     [ "query", "classagenkit_1_1infrastructure_1_1budget_1_1_cost_tracker.html#a8437508dbf8e6a48138a6913245acb42", null ],
-    [ "record_cost", "classagenkit_1_1infrastructure_1_1budget_1_1_cost_tracker.html#af4d1449c0e083670a66cddd40ffd6b6b", null ]
+    [ "record_cost", "classagenkit_1_1infrastructure_1_1budget_1_1_cost_tracker.html#af4d1449c0e083670a66cddd40ffd6b6b", null ],
+    [ "record_usage", "classagenkit_1_1infrastructure_1_1budget_1_1_cost_tracker.html#aa996c1d269f9458726f5bfda794c2ccf", null ],
+    [ "record_usage_at", "classagenkit_1_1infrastructure_1_1budget_1_1_cost_tracker.html#a9212636d0f0da9e9002b5d4aa0d9aa23", null ]
 ];

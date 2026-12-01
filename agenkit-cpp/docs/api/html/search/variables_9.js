@@ -1,6 +1,6 @@
 var searchData=
 [
-  ['keep_5falive_0',['keep_alive',['../structagenkit_1_1transports_1_1_http_transport_config.html#a0cbf5d77aefd4bafc5bbd95840619415',1,'agenkit::transports::HttpTransportConfig']]],
-  ['key_5fgenerator_1',['key_generator',['../structagenkit_1_1middleware_1_1_caching_config.html#a9e4a86373c1db625f958df4e29ef9979',1,'agenkit::middleware::CachingConfig']]],
-  ['keywords_2',['keywords',['../structagenkit_1_1infrastructure_1_1_prompt_injection_detector_1_1_config.html#afecd97105d85ea80c26ffcfddf19a940',1,'agenkit::infrastructure::PromptInjectionDetector::Config']]]
+  ['jitter_5fmin_5fratio_0',['jitter_min_ratio',['../structagenkit_1_1infrastructure_1_1_enhanced_retry_config.html#a8eef211fbbd8cdd6f81113bd33d637c7',1,'agenkit::infrastructure::EnhancedRetryConfig']]],
+  ['jitter_5ftype_1',['jitter_type',['../structagenkit_1_1infrastructure_1_1_enhanced_retry_config.html#a3b65b22fea98a1e2c0f23b456edb0cf6',1,'agenkit::infrastructure::EnhancedRetryConfig']]],
+  ['jsonrpc_2',['jsonrpc',['../structagenkit_1_1protocols_1_1mcp_1_1_json_rpc_request.html#a93503842c6f5690cd8ad1d4f53be2783',1,'agenkit::protocols::mcp::JsonRpcRequest::jsonrpc'],['../structagenkit_1_1protocols_1_1mcp_1_1_json_rpc_response.html#a83023fb52254343030ff0b2629d2eab9',1,'agenkit::protocols::mcp::JsonRpcResponse::jsonrpc']]]
 ];

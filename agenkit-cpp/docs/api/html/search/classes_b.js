@@ -1,4 +1,24 @@
 var searchData=
 [
-  ['needleinhaystackbenchmark_0',['NeedleInHaystackBenchmark',['../classagenkit_1_1evaluation_1_1_needle_in_haystack_benchmark.html',1,'agenkit::evaluation']]]
+  ['mcpclient_0',['McpClient',['../classagenkit_1_1protocols_1_1mcp_1_1_mcp_client.html',1,'agenkit::protocols::mcp']]],
+  ['mcpcontent_1',['McpContent',['../structagenkit_1_1protocols_1_1mcp_1_1_mcp_content.html',1,'agenkit::protocols::mcp']]],
+  ['mcpserver_2',['McpServer',['../classagenkit_1_1protocols_1_1mcp_1_1_mcp_server.html',1,'agenkit::protocols::mcp']]],
+  ['mcpserverinfo_3',['McpServerInfo',['../structagenkit_1_1protocols_1_1mcp_1_1_mcp_server_info.html',1,'agenkit::protocols::mcp']]],
+  ['mcptool_4',['McpTool',['../structagenkit_1_1protocols_1_1mcp_1_1_mcp_tool.html',1,'agenkit::protocols::mcp']]],
+  ['mcptooladapter_5',['McpToolAdapter',['../classagenkit_1_1protocols_1_1mcp_1_1_mcp_tool_adapter.html',1,'agenkit::protocols::mcp']]],
+  ['mcptoolresult_6',['McpToolResult',['../structagenkit_1_1protocols_1_1mcp_1_1_mcp_tool_result.html',1,'agenkit::protocols::mcp']]],
+  ['memoryentry_7',['MemoryEntry',['../structagenkit_1_1infrastructure_1_1memory_1_1_memory_entry.html',1,'agenkit::infrastructure::memory::MemoryEntry'],['../structagenkit_1_1patterns_1_1_memory_entry.html',1,'agenkit::patterns::MemoryEntry']]],
+  ['memoryhierarchy_8',['MemoryHierarchy',['../classagenkit_1_1infrastructure_1_1memory_1_1_memory_hierarchy.html',1,'agenkit::infrastructure::memory::MemoryHierarchy'],['../classagenkit_1_1patterns_1_1_memory_hierarchy.html',1,'agenkit::patterns::MemoryHierarchy']]],
+  ['memorystore_9',['MemoryStore',['../classagenkit_1_1patterns_1_1_memory_store.html',1,'agenkit::patterns']]],
+  ['message_10',['Message',['../classagenkit_1_1core_1_1_message.html',1,'agenkit::core']]],
+  ['messagevalidationerror_11',['MessageValidationError',['../classagenkit_1_1core_1_1_message_validation_error.html',1,'agenkit::core']]],
+  ['metric_12',['Metric',['../classagenkit_1_1evaluation_1_1_metric.html',1,'agenkit::evaluation']]],
+  ['metricmeasurement_13',['MetricMeasurement',['../classagenkit_1_1evaluation_1_1_metric_measurement.html',1,'agenkit::evaluation']]],
+  ['metricscollector_14',['MetricsCollector',['../classagenkit_1_1evaluation_1_1_metrics_collector.html',1,'agenkit::evaluation']]],
+  ['metricsmiddleware_15',['MetricsMiddleware',['../classagenkit_1_1middleware_1_1_metrics_middleware.html',1,'agenkit::middleware']]],
+  ['metricssnapshot_16',['MetricsSnapshot',['../structagenkit_1_1middleware_1_1_metrics_snapshot.html',1,'agenkit::middleware']]],
+  ['modelcomparison_17',['ModelComparison',['../structagenkit_1_1infrastructure_1_1budget_1_1_model_comparison.html',1,'agenkit::infrastructure::budget']]],
+  ['modelpricing_18',['ModelPricing',['../classagenkit_1_1infrastructure_1_1budget_1_1_model_pricing.html',1,'agenkit::infrastructure::budget']]],
+  ['modelrates_19',['ModelRates',['../structagenkit_1_1infrastructure_1_1budget_1_1_model_rates.html',1,'agenkit::infrastructure::budget']]],
+  ['multiagentorchestrator_20',['MultiAgentOrchestrator',['../classagenkit_1_1patterns_1_1_multi_agent_orchestrator.html',1,'agenkit::patterns']]]
 ];

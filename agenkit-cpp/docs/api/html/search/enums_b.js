@@ -1,4 +1,4 @@
 var searchData=
 [
-  ['taskstatus_0',['TaskStatus',['../namespaceagenkit_1_1patterns.html#a593307de91ae2393ec36ee19e3865908',1,'agenkit::patterns']]]
+  ['role_0',['Role',['../namespaceagenkit_1_1infrastructure.html#a9451744be6cff25314764b961613f913',1,'agenkit::infrastructure']]]
 ];

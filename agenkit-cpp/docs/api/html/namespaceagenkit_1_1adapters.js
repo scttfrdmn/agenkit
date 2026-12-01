@@ -6,6 +6,9 @@ var namespaceagenkit_1_1adapters =
       [ "CLAUDE_3_HAIKU", "namespaceagenkit_1_1adapters_1_1_bedrock_models.html#afdf81b48819fcd2c290c5e185addf2e5", null ],
       [ "CLAUDE_3_OPUS", "namespaceagenkit_1_1adapters_1_1_bedrock_models.html#a1430999e33b6e5915625c162ffd41930", null ],
       [ "CLAUDE_3_SONNET", "namespaceagenkit_1_1adapters_1_1_bedrock_models.html#a74dbb2abd774c292f8a4af22b3a2dfda", null ],
+      [ "CLAUDE_HAIKU_5_5", "namespaceagenkit_1_1adapters_1_1_bedrock_models.html#afb248abaa5abe2e2b5c0052fc7034209", null ],
+      [ "CLAUDE_OPUS_5_5", "namespaceagenkit_1_1adapters_1_1_bedrock_models.html#a1a232f74af53597c4eb01326c79a8aae", null ],
+      [ "CLAUDE_SONNET_5_5", "namespaceagenkit_1_1adapters_1_1_bedrock_models.html#ad9d3ae3d8d73626ec690557d2488aaf1", null ],
       [ "LLAMA_3_2_11B", "namespaceagenkit_1_1adapters_1_1_bedrock_models.html#af1601ad2c9527bfc7378ba3462bbd32b", null ],
       [ "LLAMA_3_2_1B", "namespaceagenkit_1_1adapters_1_1_bedrock_models.html#ac225559f7f9c93cca6650dc36323b056", null ],
       [ "LLAMA_3_2_3B", "namespaceagenkit_1_1adapters_1_1_bedrock_models.html#a9e7b0438d0c362a52bbff2c3366ab8a6", null ],
@@ -19,30 +22,43 @@ var namespaceagenkit_1_1adapters =
     ] ],
     [ "ClaudeModels", "namespaceagenkit_1_1adapters_1_1_claude_models.html", [
       [ "HAIKU_3_5", "namespaceagenkit_1_1adapters_1_1_claude_models.html#a9ec899e832ad02db34f43d55c0ce618b", null ],
+      [ "HAIKU_5_5", "namespaceagenkit_1_1adapters_1_1_claude_models.html#a527557264e495a23160d3d2b9880cf6f", null ],
+      [ "OPUS_5_5", "namespaceagenkit_1_1adapters_1_1_claude_models.html#ab17423955a1addc5f905c7421fcb6e73", null ],
       [ "SONNET_3_5", "namespaceagenkit_1_1adapters_1_1_claude_models.html#ad75ac53da1f17d8c44cdba38596eda49", null ],
       [ "SONNET_3_5_V2", "namespaceagenkit_1_1adapters_1_1_claude_models.html#a793af1e07c5a6fb90d47051215b9a824", null ],
-      [ "SONNET_4", "namespaceagenkit_1_1adapters_1_1_claude_models.html#a4ed54677fc97b8a97dcb38ae9dccd1ed", null ]
+      [ "SONNET_4", "namespaceagenkit_1_1adapters_1_1_claude_models.html#a4ed54677fc97b8a97dcb38ae9dccd1ed", null ],
+      [ "SONNET_5_5", "namespaceagenkit_1_1adapters_1_1_claude_models.html#a85926594849da4ac704bb5f72c34ce0d", null ]
+    ] ],
+    [ "detail", "namespaceagenkit_1_1adapters_1_1detail.html", [
+      [ "pick_token", "namespaceagenkit_1_1adapters_1_1detail.html#a5bed142011cb57eaee8220b9deb7ae9a", null ]
     ] ],
     [ "GeminiModels", "namespaceagenkit_1_1adapters_1_1_gemini_models.html", [
       [ "GEMINI_1_5_FLASH", "namespaceagenkit_1_1adapters_1_1_gemini_models.html#aff3de630e6c3f225e8e55c295dd92a48", null ],
       [ "GEMINI_1_5_PRO", "namespaceagenkit_1_1adapters_1_1_gemini_models.html#af7e23b28b6ed48d9b32c4f9a467b2909", null ],
       [ "GEMINI_2_0_FLASH_EXP", "namespaceagenkit_1_1adapters_1_1_gemini_models.html#a8c82dee177e82158f073a52d66f97cd5", null ],
+      [ "GEMINI_3_6_FLASH", "namespaceagenkit_1_1adapters_1_1_gemini_models.html#ac95257cf68cefdeab975b12dd6319fb5", null ],
       [ "GEMINI_PRO", "namespaceagenkit_1_1adapters_1_1_gemini_models.html#a33b0e4bb8a0ccbb958bb65efad0c63a0", null ]
     ] ],
     [ "LiteLLMModels", "namespaceagenkit_1_1adapters_1_1_lite_l_l_m_models.html", [
       [ "BEDROCK_CLAUDE_3_SONNET", "namespaceagenkit_1_1adapters_1_1_lite_l_l_m_models.html#a74988a813aa891953c270e031cdf8802", null ],
+      [ "BEDROCK_CLAUDE_SONNET_5_5", "namespaceagenkit_1_1adapters_1_1_lite_l_l_m_models.html#ab260a0b7d19be39086bc6bf5aaeaac43", null ],
       [ "BEDROCK_CLAUDE_V2", "namespaceagenkit_1_1adapters_1_1_lite_l_l_m_models.html#a278bd7bb3d1538c7435e658346721d14", null ],
       [ "CLAUDE_3_5_SONNET", "namespaceagenkit_1_1adapters_1_1_lite_l_l_m_models.html#a65dd317bc0d9eb6cd2a9db600cb3966f", null ],
       [ "CLAUDE_3_HAIKU", "namespaceagenkit_1_1adapters_1_1_lite_l_l_m_models.html#a606664dce27f196596b3f8fb5d8d1d50", null ],
       [ "CLAUDE_3_OPUS", "namespaceagenkit_1_1adapters_1_1_lite_l_l_m_models.html#a86270df8a908adae1cdad4dd96ae6476", null ],
       [ "CLAUDE_3_SONNET", "namespaceagenkit_1_1adapters_1_1_lite_l_l_m_models.html#ac6ab75984a8eed8866e8b54ff4b01e66", null ],
+      [ "CLAUDE_HAIKU_5_5", "namespaceagenkit_1_1adapters_1_1_lite_l_l_m_models.html#a5fe95cc9442b0ae81c914eefd7d2115c", null ],
+      [ "CLAUDE_OPUS_5_5", "namespaceagenkit_1_1adapters_1_1_lite_l_l_m_models.html#ae7129b690af6427fa6d75b2bb2be7f5e", null ],
+      [ "CLAUDE_SONNET_5_5", "namespaceagenkit_1_1adapters_1_1_lite_l_l_m_models.html#a4ff63b21bc59839a2e6e1b1d83c407d7", null ],
       [ "GEMINI_2_0_FLASH", "namespaceagenkit_1_1adapters_1_1_lite_l_l_m_models.html#a4ac63463b5b65aeee63ca4f55736ae9c", null ],
+      [ "GEMINI_3_6_FLASH", "namespaceagenkit_1_1adapters_1_1_lite_l_l_m_models.html#adf66bf0f81e1fb08b5d7c1d93c74953c", null ],
       [ "GEMINI_PRO", "namespaceagenkit_1_1adapters_1_1_lite_l_l_m_models.html#aab3dc479d50cc96bcc2241a94188592d", null ],
       [ "GPT_3_5_TURBO", "namespaceagenkit_1_1adapters_1_1_lite_l_l_m_models.html#a78d5471fb0b2b2584e67de19ec333d8b", null ],
       [ "GPT_4", "namespaceagenkit_1_1adapters_1_1_lite_l_l_m_models.html#ab705ffa60f7a1dbe3f2d46c322da12e3", null ],
       [ "GPT_4_TURBO", "namespaceagenkit_1_1adapters_1_1_lite_l_l_m_models.html#a27b2f2dcd0a3e013f3ad171ecaee0fa5", null ],
       [ "GPT_4O", "namespaceagenkit_1_1adapters_1_1_lite_l_l_m_models.html#ac3970f3d63d4270d56866fbce8648355", null ],
       [ "GPT_4O_MINI", "namespaceagenkit_1_1adapters_1_1_lite_l_l_m_models.html#ad1df7473659e5bf443dfdad31bd5cc60", null ],
+      [ "GPT_6_LUNA", "namespaceagenkit_1_1adapters_1_1_lite_l_l_m_models.html#a0780fd04bcd36144c2b05eeb11108662", null ],
       [ "OLLAMA_LLAMA2", "namespaceagenkit_1_1adapters_1_1_lite_l_l_m_models.html#a9aaad2adabf6fe1a2588e7afe003a0e8", null ],
       [ "OLLAMA_MISTRAL", "namespaceagenkit_1_1adapters_1_1_lite_l_l_m_models.html#a35193ea12bc4ff524d7165f5dd0272e5", null ]
     ] ],
@@ -54,24 +70,37 @@ var namespaceagenkit_1_1adapters =
       [ "PHI_3_MINI", "namespaceagenkit_1_1adapters_1_1_ollama_models.html#a122d7518f4777333b111b859a493c9c7", null ],
       [ "QWEN_2_5_7B", "namespaceagenkit_1_1adapters_1_1_ollama_models.html#a219839b71b29a395be7a32b23c6e3e33", null ]
     ] ],
+    [ "OpenAICompatibleProviders", "namespaceagenkit_1_1adapters_1_1_open_a_i_compatible_providers.html", [
+      [ "llamacpp", "namespaceagenkit_1_1adapters_1_1_open_a_i_compatible_providers.html#ab161790b136bb0b67715143b3a71ff76", null ],
+      [ "sglang", "namespaceagenkit_1_1adapters_1_1_open_a_i_compatible_providers.html#a9e8384478d4ae90b2674830c8bcb0d79", null ],
+      [ "tensorrt", "namespaceagenkit_1_1adapters_1_1_open_a_i_compatible_providers.html#a85f2d134abeb0d17c8fb5e50c47f8cdb", null ],
+      [ "vllm", "namespaceagenkit_1_1adapters_1_1_open_a_i_compatible_providers.html#af9110399c0487cf15a219448d872d399", null ]
+    ] ],
     [ "OpenAIModels", "namespaceagenkit_1_1adapters_1_1_open_a_i_models.html", [
       [ "GPT_3_5_TURBO", "namespaceagenkit_1_1adapters_1_1_open_a_i_models.html#a9fd2fb4b56614eeb667f7b8444e43f90", null ],
       [ "GPT_4", "namespaceagenkit_1_1adapters_1_1_open_a_i_models.html#a615547bfa4023dc953daf87e423b9cf0", null ],
       [ "GPT_4_TURBO", "namespaceagenkit_1_1adapters_1_1_open_a_i_models.html#a32b14555d17fd35cfb47060776e64126", null ],
       [ "GPT_4O", "namespaceagenkit_1_1adapters_1_1_open_a_i_models.html#a5227fd8ce3366ef7740c2594f2cf9782", null ],
-      [ "GPT_4O_MINI", "namespaceagenkit_1_1adapters_1_1_open_a_i_models.html#ae50780a2584874b09f7acf17773c2899", null ]
+      [ "GPT_4O_MINI", "namespaceagenkit_1_1adapters_1_1_open_a_i_models.html#ae50780a2584874b09f7acf17773c2899", null ],
+      [ "GPT_6_LUNA", "namespaceagenkit_1_1adapters_1_1_open_a_i_models.html#a074ded0b64aed3a08ce935e47ad72e5a", null ]
     ] ],
-    [ "BedrockConfig", "structagenkit_1_1adapters_1_1_bedrock_config.html", "structagenkit_1_1adapters_1_1_bedrock_config" ],
     [ "BedrockAgent", "classagenkit_1_1adapters_1_1_bedrock_agent.html", "classagenkit_1_1adapters_1_1_bedrock_agent" ],
-    [ "ClaudeConfig", "structagenkit_1_1adapters_1_1_claude_config.html", "structagenkit_1_1adapters_1_1_claude_config" ],
+    [ "BedrockConfig", "structagenkit_1_1adapters_1_1_bedrock_config.html", "structagenkit_1_1adapters_1_1_bedrock_config" ],
     [ "ClaudeAgent", "classagenkit_1_1adapters_1_1_claude_agent.html", "classagenkit_1_1adapters_1_1_claude_agent" ],
+    [ "ClaudeConfig", "structagenkit_1_1adapters_1_1_claude_config.html", "structagenkit_1_1adapters_1_1_claude_config" ],
     [ "EchoAgent", "classagenkit_1_1adapters_1_1_echo_agent.html", "classagenkit_1_1adapters_1_1_echo_agent" ],
-    [ "GeminiConfig", "structagenkit_1_1adapters_1_1_gemini_config.html", "structagenkit_1_1adapters_1_1_gemini_config" ],
     [ "GeminiAgent", "classagenkit_1_1adapters_1_1_gemini_agent.html", "classagenkit_1_1adapters_1_1_gemini_agent" ],
-    [ "LiteLLMConfig", "structagenkit_1_1adapters_1_1_lite_l_l_m_config.html", "structagenkit_1_1adapters_1_1_lite_l_l_m_config" ],
+    [ "GeminiConfig", "structagenkit_1_1adapters_1_1_gemini_config.html", "structagenkit_1_1adapters_1_1_gemini_config" ],
     [ "LiteLLMAgent", "classagenkit_1_1adapters_1_1_lite_l_l_m_agent.html", "classagenkit_1_1adapters_1_1_lite_l_l_m_agent" ],
-    [ "OllamaConfig", "structagenkit_1_1adapters_1_1_ollama_config.html", "structagenkit_1_1adapters_1_1_ollama_config" ],
+    [ "LiteLLMConfig", "structagenkit_1_1adapters_1_1_lite_l_l_m_config.html", "structagenkit_1_1adapters_1_1_lite_l_l_m_config" ],
+    [ "LLMParameterValidator", "classagenkit_1_1adapters_1_1_l_l_m_parameter_validator.html", "classagenkit_1_1adapters_1_1_l_l_m_parameter_validator" ],
     [ "OllamaAgent", "classagenkit_1_1adapters_1_1_ollama_agent.html", "classagenkit_1_1adapters_1_1_ollama_agent" ],
+    [ "OllamaConfig", "structagenkit_1_1adapters_1_1_ollama_config.html", "structagenkit_1_1adapters_1_1_ollama_config" ],
+    [ "OpenAIAgent", "classagenkit_1_1adapters_1_1_open_a_i_agent.html", "classagenkit_1_1adapters_1_1_open_a_i_agent" ],
+    [ "OpenAICompatibleAgent", "classagenkit_1_1adapters_1_1_open_a_i_compatible_agent.html", "classagenkit_1_1adapters_1_1_open_a_i_compatible_agent" ],
+    [ "OpenAICompatibleConfig", "structagenkit_1_1adapters_1_1_open_a_i_compatible_config.html", "structagenkit_1_1adapters_1_1_open_a_i_compatible_config" ],
     [ "OpenAIConfig", "structagenkit_1_1adapters_1_1_open_a_i_config.html", "structagenkit_1_1adapters_1_1_open_a_i_config" ],
-    [ "OpenAIAgent", "classagenkit_1_1adapters_1_1_open_a_i_agent.html", "classagenkit_1_1adapters_1_1_open_a_i_agent" ]
+    [ "Usage", "structagenkit_1_1adapters_1_1_usage.html", "structagenkit_1_1adapters_1_1_usage" ],
+    [ "usage_from_message", "namespaceagenkit_1_1adapters.html#aa7f1359375954307221f9bd883211417", null ],
+    [ "METADATA_KEY_GEN_AI_SYSTEM", "namespaceagenkit_1_1adapters.html#a5bc25e8c92f84f66438b3f6da4bd5f7c", null ]
 ];

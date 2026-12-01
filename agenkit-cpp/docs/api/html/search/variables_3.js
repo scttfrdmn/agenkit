@@ -1,13 +1,17 @@
 var searchData=
 [
-  ['default_5fkey_0',['default_key',['../structagenkit_1_1patterns_1_1_router_config.html#aba4c474000632020ac22e345689a9e17',1,'agenkit::patterns::RouterConfig']]],
-  ['default_5ftimeout_1',['default_timeout',['../structagenkit_1_1middleware_1_1_timeout_config.html#ab8890ad970e2ca759fc1806704b6ecff',1,'agenkit::middleware::TimeoutConfig']]],
-  ['default_5fttl_2',['default_ttl',['../structagenkit_1_1middleware_1_1_caching_config.html#acfc05ae4cb1b97b095bc2a1591da0679',1,'agenkit::middleware::CachingConfig']]],
-  ['degradation_5fpercent_3',['degradation_percent',['../structagenkit_1_1evaluation_1_1_regression.html#ad19a507d3ecfc83ce702b8718c470b86',1,'agenkit::evaluation::Regression']]],
-  ['denied_5fcommands_4',['denied_commands',['../structagenkit_1_1infrastructure_1_1_sandbox_1_1_config.html#a92c9bae826ae2cdd3f39f8ff96b3d59a',1,'agenkit::infrastructure::Sandbox::Config']]],
-  ['denied_5fdomains_5',['denied_domains',['../structagenkit_1_1infrastructure_1_1_sandbox_1_1_config.html#a82817182b350884c446905dd23eb7ee1',1,'agenkit::infrastructure::Sandbox::Config']]],
-  ['denied_5fpaths_6',['denied_paths',['../structagenkit_1_1infrastructure_1_1_sandbox_1_1_config.html#a8bb60021675ccd489f0b89fbaa01fd02',1,'agenkit::infrastructure::Sandbox::Config']]],
-  ['depth_7',['depth',['../structagenkit_1_1techniques_1_1reasoning_1_1_reasoning_node.html#a0bbff6859ca6807c407c6b3ab5babe5f',1,'agenkit::techniques::reasoning::ReasoningNode']]],
-  ['description_8',['description',['../structagenkit_1_1patterns_1_1_goal.html#ae092725714fc5a026ee201f164865ee2',1,'agenkit::patterns::Goal::description'],['../structagenkit_1_1patterns_1_1_agent_task.html#a8c88ec00ee3609d15c3b9a0316e8cfe1',1,'agenkit::patterns::AgentTask::description'],['../structagenkit_1_1patterns_1_1_plan_step.html#aef40b20868304beceb4f4a4f177e6d3e',1,'agenkit::patterns::PlanStep::description']]],
-  ['details_9',['details',['../structagenkit_1_1infrastructure_1_1_audit_event.html#abea70fdfdcd3d09b8ebd8a84046a2655',1,'agenkit::infrastructure::AuditEvent']]]
+  ['decomposer_0',['decomposer',['../structagenkit_1_1techniques_1_1reasoning_1_1_least_to_most_config.html#a8c73434a2c769a2f0ca940f97beab524',1,'agenkit::techniques::reasoning::LeastToMostConfig']]],
+  ['default_5fkey_1',['default_key',['../structagenkit_1_1patterns_1_1_router_config.html#aba4c474000632020ac22e345689a9e17',1,'agenkit::patterns::RouterConfig']]],
+  ['default_5ftimeout_2',['default_timeout',['../structagenkit_1_1middleware_1_1_timeout_config.html#ab8890ad970e2ca759fc1806704b6ecff',1,'agenkit::middleware::TimeoutConfig']]],
+  ['default_5fttl_3',['default_ttl',['../structagenkit_1_1middleware_1_1_caching_config.html#acfc05ae4cb1b97b095bc2a1591da0679',1,'agenkit::middleware::CachingConfig']]],
+  ['degradation_5fpercent_4',['degradation_percent',['../structagenkit_1_1evaluation_1_1_regression.html#ad19a507d3ecfc83ce702b8718c470b86',1,'agenkit::evaluation::Regression']]],
+  ['denied_5fcommands_5',['denied_commands',['../structagenkit_1_1infrastructure_1_1_sandbox_1_1_config.html#a92c9bae826ae2cdd3f39f8ff96b3d59a',1,'agenkit::infrastructure::Sandbox::Config']]],
+  ['denied_5fdomains_6',['denied_domains',['../structagenkit_1_1infrastructure_1_1_sandbox_1_1_config.html#a82817182b350884c446905dd23eb7ee1',1,'agenkit::infrastructure::Sandbox::Config']]],
+  ['denied_5fpaths_7',['denied_paths',['../structagenkit_1_1infrastructure_1_1_sandbox_1_1_config.html#a8bb60021675ccd489f0b89fbaa01fd02',1,'agenkit::infrastructure::Sandbox::Config']]],
+  ['dependencies_8',['dependencies',['../structagenkit_1_1techniques_1_1reasoning_1_1_subproblem.html#a6efe9c78c6a6b2b16f371cbc0fa9758e',1,'agenkit::techniques::reasoning::Subproblem::dependencies'],['../structagenkit_1_1techniques_1_1reasoning_1_1_plan_step.html#a5d3b1e9cbc8815dd4f892905d7e7f88e',1,'agenkit::techniques::reasoning::PlanStep::dependencies']]],
+  ['depth_9',['depth',['../structagenkit_1_1techniques_1_1reasoning_1_1_reasoning_node.html#a0bbff6859ca6807c407c6b3ab5babe5f',1,'agenkit::techniques::reasoning::ReasoningNode']]],
+  ['description_10',['description',['../structagenkit_1_1patterns_1_1_goal.html#ae092725714fc5a026ee201f164865ee2',1,'agenkit::patterns::Goal::description'],['../structagenkit_1_1patterns_1_1_agent_task.html#a8c88ec00ee3609d15c3b9a0316e8cfe1',1,'agenkit::patterns::AgentTask::description'],['../structagenkit_1_1patterns_1_1_plan_step.html#aef40b20868304beceb4f4a4f177e6d3e',1,'agenkit::patterns::PlanStep::description'],['../structagenkit_1_1protocols_1_1mcp_1_1_mcp_tool.html#a3414d85d46ab637ca6ede3c9a9ca4858',1,'agenkit::protocols::mcp::McpTool::description'],['../structagenkit_1_1skills_1_1_agent_skill.html#a164ae9eb21c1caac808d9972421ebee0',1,'agenkit::skills::AgentSkill::description'],['../structagenkit_1_1techniques_1_1reasoning_1_1_plan_step.html#a75d629b274e4d715eed8d74569b8f2e4',1,'agenkit::techniques::reasoning::PlanStep::description']]],
+  ['details_11',['details',['../structagenkit_1_1infrastructure_1_1_audit_event.html#abea70fdfdcd3d09b8ebd8a84046a2655',1,'agenkit::infrastructure::AuditEvent']]],
+  ['difficulty_12',['difficulty',['../structagenkit_1_1techniques_1_1reasoning_1_1_subproblem.html#a18331efcd4e1ee7c055caba842d5a222',1,'agenkit::techniques::reasoning::Subproblem']]],
+  ['duration_5fms_13',['duration_ms',['../structagenkit_1_1infrastructure_1_1_health_check_result.html#a6e90f7af30ab169cca0f9d8fce4b5aa2',1,'agenkit::infrastructure::HealthCheckResult']]]
 ];

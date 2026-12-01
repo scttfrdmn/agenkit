@@ -1,4 +1,4 @@
 var searchData=
 [
-  ['workingmemoryresult_0',['WorkingMemoryResult',['../namespaceagenkit_1_1infrastructure_1_1memory.html#a162c908b27b17cfefc7737ed06f60565',1,'agenkit::infrastructure::memory']]]
+  ['useridextractor_0',['UserIdExtractor',['../namespaceagenkit_1_1middleware.html#adaec76fda9990d83bea1d33a1c7010d1',1,'agenkit::middleware']]]
 ];

@@ -1,4 +1,23 @@
 var searchData=
 [
-  ['qualitymetrics_0',['QualityMetrics',['../classagenkit_1_1evaluation_1_1_quality_metrics.html',1,'agenkit::evaluation']]]
+  ['parallelagent_0',['ParallelAgent',['../classagenkit_1_1composition_1_1_parallel_agent.html',1,'agenkit::composition::ParallelAgent'],['../classagenkit_1_1patterns_1_1_parallel_agent.html',1,'agenkit::patterns::ParallelAgent']]],
+  ['parameterspec_1',['ParameterSpec',['../structagenkit_1_1evaluation_1_1_parameter_spec.html',1,'agenkit::evaluation']]],
+  ['permissionmiddleware_2',['PermissionMiddleware',['../classagenkit_1_1infrastructure_1_1_permission_middleware.html',1,'agenkit::infrastructure']]],
+  ['peruserratelimiterconfig_3',['PerUserRateLimiterConfig',['../structagenkit_1_1middleware_1_1_per_user_rate_limiter_config.html',1,'agenkit::middleware']]],
+  ['peruserratelimitermetrics_4',['PerUserRateLimiterMetrics',['../structagenkit_1_1middleware_1_1_per_user_rate_limiter_metrics.html',1,'agenkit::middleware']]],
+  ['peruserratelimitermiddleware_5',['PerUserRateLimiterMiddleware',['../classagenkit_1_1middleware_1_1_per_user_rate_limiter_middleware.html',1,'agenkit::middleware']]],
+  ['peruserratelimiterror_6',['PerUserRateLimitError',['../classagenkit_1_1middleware_1_1_per_user_rate_limit_error.html',1,'agenkit::middleware']]],
+  ['plan_7',['Plan',['../structagenkit_1_1patterns_1_1_plan.html',1,'agenkit::patterns::Plan'],['../structagenkit_1_1techniques_1_1reasoning_1_1_plan.html',1,'agenkit::techniques::reasoning::Plan']]],
+  ['planandsolveagent_8',['PlanAndSolveAgent',['../classagenkit_1_1techniques_1_1reasoning_1_1_plan_and_solve_agent.html',1,'agenkit::techniques::reasoning']]],
+  ['planandsolveconfig_9',['PlanAndSolveConfig',['../structagenkit_1_1techniques_1_1reasoning_1_1_plan_and_solve_config.html',1,'agenkit::techniques::reasoning']]],
+  ['planneragent_10',['PlannerAgent',['../classagenkit_1_1patterns_1_1_planner_agent.html',1,'agenkit::patterns']]],
+  ['planningagent_11',['PlanningAgent',['../classagenkit_1_1patterns_1_1_planning_agent.html',1,'agenkit::patterns']]],
+  ['planstep_12',['PlanStep',['../structagenkit_1_1patterns_1_1_plan_step.html',1,'agenkit::patterns::PlanStep'],['../structagenkit_1_1techniques_1_1reasoning_1_1_plan_step.html',1,'agenkit::techniques::reasoning::PlanStep']]],
+  ['pooledobject_13',['PooledObject',['../classagenkit_1_1infrastructure_1_1memory_1_1_pooled_object.html',1,'agenkit::infrastructure::memory']]],
+  ['precisionrecallmetric_14',['PrecisionRecallMetric',['../classagenkit_1_1evaluation_1_1_precision_recall_metric.html',1,'agenkit::evaluation']]],
+  ['precisionrecallstats_15',['PrecisionRecallStats',['../structagenkit_1_1evaluation_1_1_precision_recall_stats.html',1,'agenkit::evaluation']]],
+  ['pricinginfo_16',['PricingInfo',['../structagenkit_1_1infrastructure_1_1budget_1_1_pricing_info.html',1,'agenkit::infrastructure::budget']]],
+  ['promptinjectiondetector_17',['PromptInjectionDetector',['../classagenkit_1_1infrastructure_1_1_prompt_injection_detector.html',1,'agenkit::infrastructure']]],
+  ['promptoptimizationresult_18',['PromptOptimizationResult',['../structagenkit_1_1evaluation_1_1_prompt_optimization_result.html',1,'agenkit::evaluation']]],
+  ['promptoptimizer_19',['PromptOptimizer',['../classagenkit_1_1evaluation_1_1_prompt_optimizer.html',1,'agenkit::evaluation']]]
 ];

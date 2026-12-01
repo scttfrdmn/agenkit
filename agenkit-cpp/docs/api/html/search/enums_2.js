@@ -1,4 +1,5 @@
 var searchData=
 [
-  ['goalstatus_0',['GoalStatus',['../namespaceagenkit_1_1patterns.html#ac41b3b27a7798d4fae6f57100703dcc3',1,'agenkit::patterns']]]
+  ['edgetype_0',['EdgeType',['../namespaceagenkit_1_1techniques_1_1reasoning.html#ad89ebb4401bfd220596667d2295054ab',1,'agenkit::techniques::reasoning']]],
+  ['errorclass_1',['ErrorClass',['../namespaceagenkit_1_1infrastructure.html#a10a70e152ce39c7e3de5614b017f067e',1,'agenkit::infrastructure']]]
 ];

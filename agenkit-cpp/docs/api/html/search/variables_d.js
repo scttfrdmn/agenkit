@@ -1,13 +1,13 @@
 var searchData=
 [
-  ['objective_0',['objective',['../structagenkit_1_1patterns_1_1_autonomous_result.html#a98dd0cd59d3cb94e5fd30209f4f0954e',1,'agenkit::patterns::AutonomousResult']]],
-  ['objective_5f_1',['objective_',['../classagenkit_1_1evaluation_1_1_optimizer.html#aa77b9a43a855309a2aac1d82bd92eb2e',1,'agenkit::evaluation::Optimizer']]],
-  ['observation_2',['observation',['../structagenkit_1_1patterns_1_1_react_step.html#a5976327db733550718dd14ec8c54d1ff',1,'agenkit::patterns::ReactStep']]],
-  ['ollama_5fllama2_3',['OLLAMA_LLAMA2',['../namespaceagenkit_1_1adapters_1_1_lite_l_l_m_models.html#a9aaad2adabf6fe1a2588e7afe003a0e8',1,'agenkit::adapters::LiteLLMModels']]],
-  ['ollama_5fmistral_4',['OLLAMA_MISTRAL',['../namespaceagenkit_1_1adapters_1_1_lite_l_l_m_models.html#a35193ea12bc4ff524d7165f5dd0272e5',1,'agenkit::adapters::LiteLLMModels']]],
-  ['output_5',['output',['../structagenkit_1_1patterns_1_1_orchestration_step.html#a1dac62d079326a12f8616a8ef6b891de',1,'agenkit::patterns::OrchestrationStep']]],
-  ['output_5fcost_6',['output_cost',['../structagenkit_1_1infrastructure_1_1budget_1_1_cost_record.html#a5a0f99a58f5191a8b8beb07a22ca3aaa',1,'agenkit::infrastructure::budget::CostRecord']]],
-  ['output_5fcost_5fper_5fmillion_7',['output_cost_per_million',['../structagenkit_1_1infrastructure_1_1budget_1_1_pricing_info.html#aa889e070b71ab17ad3dd112567547073',1,'agenkit::infrastructure::budget::PricingInfo']]],
-  ['output_5fsize_5fthreshold_8',['output_size_threshold',['../structagenkit_1_1infrastructure_1_1_anomaly_detector_1_1_config.html#a84406d0a2549ac35be4bd8660479885d',1,'agenkit::infrastructure::AnomalyDetector::Config']]],
-  ['output_5ftokens_9',['output_tokens',['../structagenkit_1_1infrastructure_1_1budget_1_1_cost_record.html#a4dc78c95348d5acc2cb278ce41c158f3',1,'agenkit::infrastructure::budget::CostRecord']]]
+  ['n_5fevaluated_0',['n_evaluated',['../structagenkit_1_1evaluation_1_1_prompt_optimization_result.html#a0c4e0b39bcf050a00f5353dd629f8cd2',1,'agenkit::evaluation::PromptOptimizationResult']]],
+  ['n_5fiterations_1',['n_iterations',['../structagenkit_1_1evaluation_1_1_optimization_result.html#a762888336f3276bc45dd1fc7be695cb6',1,'agenkit::evaluation::OptimizationResult']]],
+  ['name_2',['name',['../structagenkit_1_1evaluation_1_1_a_b_variant.html#add1cbf4ffc926a29259e8afd713eaa28',1,'agenkit::evaluation::ABVariant::name'],['../structagenkit_1_1evaluation_1_1_step_result.html#a20b95257c7ad90aa52be9a5a82a1d0bd',1,'agenkit::evaluation::StepResult::name'],['../structagenkit_1_1infrastructure_1_1_backend_stats.html#aff59c775e56b45bc99f0db2b09740c1f',1,'agenkit::infrastructure::BackendStats::name'],['../structagenkit_1_1protocols_1_1mcp_1_1_mcp_tool.html#ab5aa44dc43a9acb8258185b8968aa486',1,'agenkit::protocols::mcp::McpTool::name'],['../structagenkit_1_1protocols_1_1mcp_1_1_mcp_server_info.html#ab6d7749f20bf524aeaea5ddb608e337d',1,'agenkit::protocols::mcp::McpServerInfo::name'],['../structagenkit_1_1skills_1_1_agent_skill.html#a540f94b0c8509a46de05cf88c2f53680',1,'agenkit::skills::AgentSkill::name']]],
+  ['node_5ftype_3',['node_type',['../structagenkit_1_1techniques_1_1reasoning_1_1_thought_node.html#ace9448b0a41a2a6e93908b2d14e424fb',1,'agenkit::techniques::reasoning::ThoughtNode']]],
+  ['node_5ftypes_4',['node_types',['../structagenkit_1_1techniques_1_1reasoning_1_1_graph_statistics.html#a6649079e2a83d6c8db1c707a7fde6e4d',1,'agenkit::techniques::reasoning::GraphStatistics']]],
+  ['num_5fedges_5',['num_edges',['../structagenkit_1_1techniques_1_1reasoning_1_1_graph_statistics.html#a6c0d37dfbc6f39ebf87b62e81dc1262d',1,'agenkit::techniques::reasoning::GraphStatistics']]],
+  ['num_5fleaves_6',['num_leaves',['../structagenkit_1_1techniques_1_1reasoning_1_1_tree_statistics.html#aee54815b920d081f764bcf7135cb0d4e',1,'agenkit::techniques::reasoning::TreeStatistics']]],
+  ['num_5fnodes_7',['num_nodes',['../structagenkit_1_1techniques_1_1reasoning_1_1_graph_statistics.html#a221e86a46ec20ff9d4b1372bf5bc9b8b',1,'agenkit::techniques::reasoning::GraphStatistics']]],
+  ['num_5fpruned_8',['num_pruned',['../structagenkit_1_1techniques_1_1reasoning_1_1_tree_statistics.html#a4dcf55b9f8596dddf40c51422b431f53',1,'agenkit::techniques::reasoning::TreeStatistics']]],
+  ['num_5fsamples_9',['num_samples',['../structagenkit_1_1techniques_1_1reasoning_1_1_self_consistency_config.html#a29a43b46a0241559fc879c2ffceb5c45',1,'agenkit::techniques::reasoning::SelfConsistencyConfig']]]
 ];

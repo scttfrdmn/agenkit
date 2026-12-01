@@ -8,6 +8,6 @@ var structagenkit_1_1adapters_1_1_bedrock_config =
     [ "session_token", "structagenkit_1_1adapters_1_1_bedrock_config.html#ae0a6d7167f53da2425a6ff1f949ff960", null ],
     [ "stop_sequences", "structagenkit_1_1adapters_1_1_bedrock_config.html#ad6abb66c6374eec0cdd5e85129e98622", null ],
     [ "temperature", "structagenkit_1_1adapters_1_1_bedrock_config.html#aeec3295662e1f038b11027bc3ddd4aff", null ],
-    [ "timeout_seconds", "structagenkit_1_1adapters_1_1_bedrock_config.html#a4c03d17d84e756a6c8d4644c8226d58c", null ],
+    [ "timeout", "structagenkit_1_1adapters_1_1_bedrock_config.html#a7f84b9ff3f65d527e19aa0f7ea0705d4", null ],
     [ "top_p", "structagenkit_1_1adapters_1_1_bedrock_config.html#afd37ecc7f1b1b968162e41cc4f0631e0", null ]
 ];

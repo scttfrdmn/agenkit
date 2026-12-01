@@ -1,5 +1,29 @@
 var searchData=
 [
-  ['quality_5fscore_0',['quality_score',['../structagenkit_1_1evaluation_1_1_evaluation_result.html#a0190b9006ed7d36ccd636cc8780522f7',1,'agenkit::evaluation::EvaluationResult']]],
-  ['qwen_5f2_5f5_5f7b_1',['QWEN_2_5_7B',['../namespaceagenkit_1_1adapters_1_1_ollama_models.html#a219839b71b29a395be7a32b23c6e3e33',1,'agenkit::adapters::OllamaModels']]]
+  ['p_5fvalue_0',['p_value',['../structagenkit_1_1evaluation_1_1_a_b_result.html#a45098f663c787d548a3ba7272eda4398',1,'agenkit::evaluation::ABResult']]],
+  ['params_1',['params',['../structagenkit_1_1protocols_1_1mcp_1_1_json_rpc_request.html#a70a3a9c5aff0a863f7c610def42c005f',1,'agenkit::protocols::mcp::JsonRpcRequest']]],
+  ['parent_5fcheckpoint_5fid_2',['parent_checkpoint_id',['../structagenkit_1_1infrastructure_1_1checkpointing_1_1_checkpoint.html#aabefc1d12000e7868f672126b34473ee',1,'agenkit::infrastructure::checkpointing::Checkpoint']]],
+  ['parent_5fid_3',['parent_id',['../structagenkit_1_1techniques_1_1reasoning_1_1_reasoning_node.html#abd97ec9304dec0765841804158d548e5',1,'agenkit::techniques::reasoning::ReasoningNode']]],
+  ['parse_5fsteps_4',['parse_steps',['../structagenkit_1_1techniques_1_1reasoning_1_1_chain_of_thought_config.html#a252a7e6015ed48ea0ba7da25b23c9b35',1,'agenkit::techniques::reasoning::ChainOfThoughtConfig']]],
+  ['partial_5fbatches_5',['partial_batches',['../structagenkit_1_1middleware_1_1_batching_metrics.html#ad88831dd119a21498457b8e7dcaba2d3',1,'agenkit::middleware::BatchingMetrics']]],
+  ['patterns_6',['patterns',['../structagenkit_1_1infrastructure_1_1_prompt_injection_detector_1_1_config.html#a5f23002246c92176b7a89c72149e9556',1,'agenkit::infrastructure::PromptInjectionDetector::Config']]],
+  ['phi_5f3_5fmini_7',['PHI_3_MINI',['../namespaceagenkit_1_1adapters_1_1_ollama_models.html#a122d7518f4777333b111b859a493c9c7',1,'agenkit::adapters::OllamaModels']]],
+  ['ping_5finterval_5fsecs_8',['ping_interval_secs',['../structagenkit_1_1transports_1_1_web_socket_config.html#a7229344a2f170c01b5552ff4a11b9b99',1,'agenkit::transports::WebSocketConfig']]],
+  ['ping_5ftimeout_5fsecs_9',['ping_timeout_secs',['../structagenkit_1_1transports_1_1_web_socket_config.html#aed7380304bfbeae8824976d7ae2c3bb5',1,'agenkit::transports::WebSocketConfig']]],
+  ['planner_10',['planner',['../structagenkit_1_1techniques_1_1reasoning_1_1_plan_and_solve_config.html#a90919b01b047c6a6dc00595b02392dc9',1,'agenkit::techniques::reasoning::PlanAndSolveConfig']]],
+  ['pool_5fsize_11',['pool_size',['../structagenkit_1_1transports_1_1_http_transport_config.html#a7817a4b529930e86a929a23213f1a962',1,'agenkit::transports::HttpTransportConfig']]],
+  ['presence_5fpenalty_12',['presence_penalty',['../structagenkit_1_1adapters_1_1_open_a_i_config.html#a9de6ebe7904e52aa705a94c6a70110ac',1,'agenkit::adapters::OpenAIConfig']]],
+  ['priority_13',['priority',['../structagenkit_1_1patterns_1_1_goal.html#a0d80a578cda893c0c7fcc779d87a6cce',1,'agenkit::patterns::Goal']]],
+  ['probe_5ftype_14',['probe_type',['../structagenkit_1_1infrastructure_1_1_health_check_result.html#aaa4d72bf357f54c93131045ee9124c18',1,'agenkit::infrastructure::HealthCheckResult']]],
+  ['problem_15',['problem',['../structagenkit_1_1techniques_1_1reasoning_1_1_plan.html#a8b3afc02c9075bad6c331962f190a5d8',1,'agenkit::techniques::reasoning::Plan']]],
+  ['processing_5ftime_5fthreshold_16',['processing_time_threshold',['../structagenkit_1_1infrastructure_1_1_anomaly_detector_1_1_config.html#a2667637b00628ffaa5e3fc017a725226',1,'agenkit::infrastructure::AnomalyDetector::Config']]],
+  ['progress_17',['progress',['../structagenkit_1_1patterns_1_1_goal.html#ad12e07478ecb033d767048b6548a01eb',1,'agenkit::patterns::Goal']]],
+  ['progress_5fper_5fiteration_18',['progress_per_iteration',['../structagenkit_1_1patterns_1_1_autonomous_config.html#a023b3f0bb26b37f957c114bb4bea7eeb',1,'agenkit::patterns::AutonomousConfig']]],
+  ['prompt_5ftemplate_19',['prompt_template',['../structagenkit_1_1techniques_1_1reasoning_1_1_chain_of_thought_config.html#a584445c70f0ccead6e68a2ca5cfa04ae',1,'agenkit::techniques::reasoning::ChainOfThoughtConfig']]],
+  ['prompt_5ftokens_20',['prompt_tokens',['../structagenkit_1_1adapters_1_1_usage.html#a2e8913c46dcd63b31431be0915fa79d7',1,'agenkit::adapters::Usage']]],
+  ['propagate_5fmetadata_21',['propagate_metadata',['../structagenkit_1_1patterns_1_1_agent_tool_config.html#a8a6f190715f4cd53bdbdd31ce257f9de',1,'agenkit::patterns::AgentToolConfig']]],
+  ['protocol_5fversion_22',['PROTOCOL_VERSION',['../namespaceagenkit_1_1protocols_1_1mcp.html#adbc4d94eb5d9a573a142d4d74f379ceb',1,'agenkit::protocols::mcp']]],
+  ['protocol_5fversion_23',['protocol_version',['../structagenkit_1_1protocols_1_1mcp_1_1_mcp_server_info.html#a5e08d1b25c9a13e8cba799b5620ad442',1,'agenkit::protocols::mcp::McpServerInfo']]],
+  ['provider_24',['provider',['../structagenkit_1_1adapters_1_1_open_a_i_compatible_config.html#a64aac4fa05e332fac37dc7266686e20b',1,'agenkit::adapters::OpenAICompatibleConfig::provider'],['../structagenkit_1_1infrastructure_1_1budget_1_1_pricing_info.html#a2fa95439e273f8a3f940f3107db7c6f2',1,'agenkit::infrastructure::budget::PricingInfo::provider']]],
+  ['prune_5fthreshold_25',['prune_threshold',['../structagenkit_1_1techniques_1_1reasoning_1_1_tree_of_thought_config.html#a11eb9bf09410858e8c27c9be51ffd45a',1,'agenkit::techniques::reasoning::TreeOfThoughtConfig']]]
 ];

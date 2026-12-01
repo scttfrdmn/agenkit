@@ -6,5 +6,5 @@ var structagenkit_1_1adapters_1_1_claude_config =
     [ "max_tokens", "structagenkit_1_1adapters_1_1_claude_config.html#a9bc21cd0d72bba98c7b47703c9ea7f95", null ],
     [ "model", "structagenkit_1_1adapters_1_1_claude_config.html#a631b8a00c34a70949ed6d7c1730d9e71", null ],
     [ "temperature", "structagenkit_1_1adapters_1_1_claude_config.html#a812584fe7199c5cbd9aeef867d41dd8e", null ],
-    [ "timeout_seconds", "structagenkit_1_1adapters_1_1_claude_config.html#a2ebf9725bb618e3940fe6a583a2f5f4d", null ]
+    [ "timeout", "structagenkit_1_1adapters_1_1_claude_config.html#a543b960769ada9856c4236e8b7b1f0a8", null ]
 ];

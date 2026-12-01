@@ -1,5 +1,5 @@
 var searchData=
 [
-  ['recoveryfunc_0',['RecoveryFunc',['../namespaceagenkit_1_1patterns.html#afdfc9069c656aebf0ae5c74f48ce1429',1,'agenkit::patterns']]],
-  ['routingfunction_1',['RoutingFunction',['../namespaceagenkit_1_1patterns.html#acc722afcab2fd419011a8682248508ed',1,'agenkit::patterns']]]
+  ['objectivefunc_0',['ObjectiveFunc',['../namespaceagenkit_1_1evaluation.html#a3497a7a4b28867add15c327376612afd',1,'agenkit::evaluation']]],
+  ['objectivefunction_1',['ObjectiveFunction',['../classagenkit_1_1evaluation_1_1_prompt_optimizer.html#a91a07e19957cbc441662b7b9f497725c',1,'agenkit::evaluation::PromptOptimizer']]]
 ];

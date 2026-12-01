@@ -1,4 +1,4 @@
 var searchData=
 [
-  ['hierarchyerror_0',['HierarchyError',['../namespaceagenkit_1_1infrastructure_1_1memory.html#afa58814ba5f0dd6e42dd201039fe7792',1,'agenkit::infrastructure::memory']]]
+  ['goalstatus_0',['GoalStatus',['../namespaceagenkit_1_1patterns.html#ac41b3b27a7798d4fae6f57100703dcc3',1,'agenkit::patterns']]]
 ];

@@ -7,8 +7,10 @@ Tracks costs per session, per agent, and globally for budget management.
 from collections import defaultdict
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
+from typing import Any
 
-from .models import ModelPricing
+from ..interfaces import Usage
+from .models import ModelPricing, ModelRates, cost_of
 
 
 @dataclass
@@ -29,6 +31,10 @@ class Cost:
         total_cost: Total cost ($)
         timestamp: When cost was recorded
         metadata: Additional metadata
+        cache_read_tokens: Prompt tokens served from a provider prompt cache
+        cache_creation_tokens: Prompt tokens written to a provider prompt cache
+        cache_read_cost: Cost for cache read tokens ($)
+        cache_creation_cost: Cost for cache write tokens ($)
     """
 
     session_id: str
@@ -43,6 +49,10 @@ class Cost:
     total_cost: float
     timestamp: datetime
     metadata: dict
+    cache_read_tokens: int = 0
+    cache_creation_tokens: int = 0
+    cache_read_cost: float = 0.0
+    cache_creation_cost: float = 0.0
 
     def to_dict(self) -> dict:
         """Convert to dictionary."""
@@ -215,6 +225,61 @@ class CostTracker:
         # Store
         await self.storage.store(cost)
 
+        return cost
+
+    async def record_usage(
+        self,
+        session_id: str,
+        agent_name: str,
+        model: str,
+        usage: Usage,
+        metadata: dict[str, Any] | None = None,
+    ) -> Cost:
+        """
+        Record the cost of one response's token usage, including prompt-cache reads and writes.
+
+        Unknown models use the "default" rates, as :meth:`record_cost` does;
+        ``BudgetLimiter`` applies its ``unknown_model_policy`` instead.
+
+        Example:
+            >>> usage, _ = usage_from_message(response)
+            >>> cost = await tracker.record_usage(
+            ...     "session-1", "assistant", "us.anthropic.claude-sonnet-5", usage
+            ... )
+        """
+        rates = self.model_pricing.rates(model) or self.model_pricing.default_rates()
+        return await self._record_usage_at(session_id, agent_name, model, usage, rates, metadata)
+
+    async def _record_usage_at(
+        self,
+        session_id: str,
+        agent_name: str,
+        model: str,
+        usage: Usage,
+        rates: ModelRates,
+        metadata: dict[str, Any] | None = None,
+    ) -> Cost:
+        """Record usage priced at the given rates."""
+        c = cost_of(rates, usage)
+        cost = Cost(
+            session_id=session_id,
+            agent_name=agent_name,
+            model=model,
+            input_tokens=usage.prompt_tokens,
+            output_tokens=usage.completion_tokens,
+            thinking_tokens=0,
+            input_cost=c.input,
+            output_cost=c.output,
+            thinking_cost=0.0,
+            total_cost=c.total,
+            timestamp=datetime.now(UTC),
+            metadata=metadata or {},
+            cache_read_tokens=usage.cache_read_tokens,
+            cache_creation_tokens=usage.cache_creation_tokens,
+            cache_read_cost=c.cache_read,
+            cache_creation_cost=c.cache_write,
+        )
+        await self.storage.store(cost)
         return cost
 
     async def get_session_cost(

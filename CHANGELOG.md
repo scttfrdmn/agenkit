@@ -7,6 +7,86 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.92.5] - 2026-11-30
+
+Patch release: Python budget enforcement fix, the Python half of #1131 and
+the same bug fixed for Go in v0.92.4. `BudgetLimiter` recorded $0 for
+native Anthropic responses, and current Claude and Bedrock IDs were unpriced,
+so hard caps never fired (#1135).
+
+### Fixed
+
+- **Python: `BudgetLimiter` and `BudgetWarning` recorded $0 for native
+  Anthropic responses** (#1131). They read only
+  `prompt_tokens`/`completion_tokens`, but `AnthropicLLM` reports
+  `input_tokens`/`output_tokens`, so a hard budget never fired. Usage is now
+  read through `usage_from_message`, which accepts both conventions, and
+  prompt-cache reads and writes are priced (`Cost` gains cache fields;
+  `CostTracker.record_usage` is new).
+- **Python: current Claude and Bedrock model IDs were unpriced.** The
+  adapters' defaults, `claude-sonnet-5` and `us.anthropic.claude-sonnet-5`,
+  fell back to $0.01 per million tokens. The price table now matches Go's
+  v0.92.4 table: Anthropic list prices as of 2026-11-30, per-model cache
+  rates, and the Haiku 5.5 tier above 100K prompt tokens.
+  `normalize_model_id` resolves Bedrock, ARN, dated and Vertex IDs.
+  `ModelPricing.set_rates` sets per-instance rates, and an exact ID takes
+  precedence.
+
+### Added
+
+- **Python: `BudgetLimiter(unknown_model_policy=...)`** (#1131), mirroring
+  Go: `"error"`, `"default_price"` or `"max_known_price"`. **Behaviour
+  change:** `action` defaults to `"error"`, and in that case the policy
+  defaults to `"error"` as well. A response from a model with no known
+  price is then recorded at the highest known rates and raises
+  `UnknownModelError`. Price local or custom models with
+  `tracker.model_pricing.set_rates(...)`, or pass
+  `unknown_model_policy="default_price"` for the old behaviour.
+
+## [v0.92.4] - 2026-11-30
+
+Patch release: Go budget enforcement fix. `BudgetLimiter` recorded $0 for
+Bedrock, Anthropic and Gemini responses, so hard caps never fired (#1114).
+
+### Fixed
+
+- **Go: `BudgetLimiter` and `BudgetWarning` recorded $0 for Bedrock,
+  Anthropic and Gemini responses** (#1114). Usage was read with
+  `.(int)`/`.(float64)` on `prompt_tokens`/`completion_tokens` only. Bedrock
+  and Gemini report `int32`, and the native Anthropic adapter reports
+  `input_tokens`/`output_tokens`, so all three recorded zero tokens and a
+  hard budget never fired. Usage is now read through
+  `agenkit.UsageFromMessage`, which accepts both key conventions and every
+  integer and float type, and prompt-cache reads and writes are priced.
+- **Go: current Claude and Bedrock model IDs were unpriced.** The table
+  listed Claude 4-era models only, so even the adapters' default
+  `claude-sonnet-5` fell back to $0.01 per million tokens. It now carries
+  Anthropic's list prices as of 2026-11-30, with per-model cache rates and
+  the Haiku 5.5 tier for prompts over 100K tokens. `NormalizeModelID`
+  resolves Bedrock inference-profile and geo IDs, ARNs, `-v1:0` versions,
+  snapshot dates and Vertex `@` IDs. An exact ID set with
+  `CostTracker.Pricing().SetRates` takes precedence. Bedrock sets its own
+  prices; use `SetRates` with the exact ID you call.
+
+### Added
+
+- **Go: `BudgetLimiterConfig.UnknownModelPolicy`** (#1114): `"error"`,
+  `"default_price"` or `"max_known_price"`. **Behaviour change:** under a
+  hard cap (`Action: "error"`) the default is now `"error"`. A response
+  from a model with no known price is recorded at the highest known rates
+  and the call returns `*UnknownModelError`. Price local or custom models
+  with `SetRates`, or set the policy to `"default_price"` for the old
+  behaviour, which stays the default for the `"warning"` and
+  `"switch_model"` actions. Also added: `CostTracker.RecordUsage`,
+  `ModelRates`, and cache fields on `Cost`. These are the first Go tests
+  for `budget/`.
+
+**Parity:** the other 8 languages have related budget gaps, tracked in
+#1131. Python reads only `prompt_tokens`, so native Anthropic responses
+record 0 tokens. The TypeScript, Rust and Zig limiters never record a cost.
+C#, Java and Scala estimate tokens from characters instead of reading usage.
+No language prices current Claude or Bedrock IDs.
+
 ## [v0.92.3] - 2026-11-29
 
 Maintenance release: Go security fixes, a CI unblock, and a month of

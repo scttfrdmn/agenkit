@@ -21,8 +21,8 @@ pub struct LiteLLMConfig {
     pub base_url: String,
 
     /// Model identifier in LiteLLM format
-    /// (default: gpt-6-luna, [`models::GPT_6_LUNA`]).
-    /// Examples: "gpt-6-luna", "claude-sonnet-5-5", "bedrock/us.anthropic.claude-sonnet-5-5",
+    /// (default: gpt-4o, [`models::GPT_4O`]).
+    /// Examples: "gpt-4o", "claude-sonnet-5-5", "bedrock/us.anthropic.claude-sonnet-5-5",
     /// "ollama/llama2" (a local model: free under a budget, #1148)
     pub model: String,
 
@@ -46,7 +46,7 @@ impl Default for LiteLLMConfig {
     fn default() -> Self {
         Self {
             base_url: "http://localhost:4000".to_string(),
-            model: models::GPT_6_LUNA.to_string(),
+            model: models::GPT_4O.to_string(),
             api_key: None,
             temperature: Some(0.7),
             max_tokens: Some(1024),
@@ -127,7 +127,7 @@ struct LiteLLMUsage {
 /// async fn main() -> Result<(), Box<dyn std::error::Error>> {
 ///     let config = LiteLLMConfig {
 ///         base_url: "http://localhost:4000".to_string(),
-///         model: "gpt-6-luna".to_string(),
+///         model: "gpt-4o".to_string(),
 ///         ..Default::default()
 ///     };
 ///
@@ -460,15 +460,15 @@ impl OptionsAgent for LiteLLMAdapter {
 pub mod models {
     // OpenAI models
 
-    /// GPT-6 Luna - the adapter's default (#1149).
+    /// GPT-6 Luna - the default from v0.92.8 (#1190).
     pub const GPT_6_LUNA: &str = "gpt-6-luna";
     pub const GPT_4: &str = "gpt-4";
-    #[deprecated(note = "OpenAI shut gpt-4-turbo down on 2026-10-23; use `GPT_6_LUNA` (#1149)")]
+    #[deprecated(note = "OpenAI shut gpt-4-turbo down on 2026-10-23; use `GPT_4O` (#1149)")]
     pub const GPT_4_TURBO: &str = "gpt-4-turbo";
-    #[deprecated(note = "OpenAI shuts gpt-4o down on 2027-01-14; use `GPT_6_LUNA` (#1149)")]
+    /// GPT-4o - the default until v0.92.8 (#1190); OpenAI shuts it down on 2027-01-14.
     pub const GPT_4O: &str = "gpt-4o";
     pub const GPT_4O_MINI: &str = "gpt-4o-mini";
-    #[deprecated(note = "OpenAI shut gpt-3.5-turbo down on 2026-10-23; use `GPT_6_LUNA` (#1149)")]
+    #[deprecated(note = "OpenAI shut gpt-3.5-turbo down on 2026-10-23; use `GPT_4O` (#1149)")]
     pub const GPT_3_5_TURBO: &str = "gpt-3.5-turbo";
 
     // Anthropic models
@@ -530,8 +530,8 @@ mod tests {
     fn test_litellm_config_default() {
         let config = LiteLLMConfig::default();
         assert_eq!(config.base_url, "http://localhost:4000");
-        assert_eq!(config.model, "gpt-6-luna");
-        assert_eq!(config.model, models::GPT_6_LUNA);
+        assert_eq!(config.model, "gpt-4o");
+        assert_eq!(config.model, models::GPT_4O);
         assert_eq!(config.timeout_seconds, 60);
         assert_eq!(config.temperature, Some(0.7));
         assert_eq!(config.max_tokens, Some(1024));

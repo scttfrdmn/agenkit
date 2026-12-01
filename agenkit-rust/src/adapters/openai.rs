@@ -18,7 +18,7 @@ pub struct OpenAIConfig {
     /// API key (required) - get from https://platform.openai.com/api-keys
     pub api_key: String,
 
-    /// Model to use (default: gpt-6-luna, [`models::GPT_6_LUNA`])
+    /// Model to use (default: gpt-4o, [`models::GPT_4O`])
     pub model: String,
 
     /// Maximum tokens to generate (default: 4096)
@@ -47,7 +47,7 @@ impl Default for OpenAIConfig {
     fn default() -> Self {
         Self {
             api_key: std::env::var("OPENAI_API_KEY").unwrap_or_default(),
-            model: models::GPT_6_LUNA.to_string(),
+            model: models::GPT_4O.to_string(),
             max_tokens: 4096,
             temperature: 0.7,
             top_p: 1.0,
@@ -135,7 +135,7 @@ struct Usage {
 /// async fn main() -> Result<(), Box<dyn std::error::Error>> {
 ///     let config = OpenAIConfig {
 ///         api_key: std::env::var("OPENAI_API_KEY")?,
-///         model: "gpt-6-luna".to_string(),
+///         model: "gpt-4o".to_string(),
 ///         ..Default::default()
 ///     };
 ///
@@ -494,26 +494,27 @@ impl OptionsAgent for OpenAIAgent {
 
 /// OpenAI model IDs (November 2026).
 pub mod models {
-    /// GPT-6 Luna - the adapter's default (#1149); OpenAI's listed replacement
-    /// for GPT-4o.
+    /// GPT-6 Luna - OpenAI's listed replacement for GPT-4o, and the default from
+    /// v0.92.8 (#1190). It is a reasoning model: this adapter still sends
+    /// `max_tokens` and `temperature`, which it may reject.
     pub const GPT_6_LUNA: &str = "gpt-6-luna";
 
     /// GPT-4 - High capability, 8k context
     pub const GPT_4: &str = "gpt-4";
 
-    /// GPT-4o (deprecated by OpenAI; shuts down 2027-01-14).
-    #[deprecated(note = "OpenAI shuts gpt-4o down on 2027-01-14; use `GPT_6_LUNA` (#1149)")]
+    /// GPT-4o - the adapter's default until v0.92.8 (#1190). OpenAI shuts it
+    /// down on 2027-01-14.
     pub const GPT_4O: &str = "gpt-4o";
 
     /// GPT-4o Mini - Fast and affordable
     pub const GPT_4O_MINI: &str = "gpt-4o-mini";
 
     /// GPT-4 Turbo (shut down 2026-10-23).
-    #[deprecated(note = "OpenAI shut gpt-4-turbo down on 2026-10-23; use `GPT_6_LUNA` (#1149)")]
+    #[deprecated(note = "OpenAI shut gpt-4-turbo down on 2026-10-23; use `GPT_4O` (#1149)")]
     pub const GPT_4_TURBO: &str = "gpt-4-turbo";
 
     /// GPT-3.5 Turbo (shut down 2026-10-23).
-    #[deprecated(note = "OpenAI shut gpt-3.5-turbo down on 2026-10-23; use `GPT_6_LUNA` (#1149)")]
+    #[deprecated(note = "OpenAI shut gpt-3.5-turbo down on 2026-10-23; use `GPT_4O` (#1149)")]
     pub const GPT_3_5_TURBO: &str = "gpt-3.5-turbo";
 }
 
@@ -548,8 +549,8 @@ mod tests {
     #[test]
     fn test_default_config_values() {
         let config = OpenAIConfig::default();
-        assert_eq!(config.model, "gpt-6-luna");
-        assert_eq!(config.model, models::GPT_6_LUNA);
+        assert_eq!(config.model, "gpt-4o");
+        assert_eq!(config.model, models::GPT_4O);
         assert_eq!(config.max_tokens, 4096);
         assert!((config.temperature - 0.7).abs() < f64::EPSILON);
     }

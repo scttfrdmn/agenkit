@@ -62,8 +62,8 @@ const CLAUDE_DERIVED_RATES: &[(&str, f64, f64)] = &[
     ("claude-3-haiku", 0.25, 1.25),
 ];
 
-/// OpenAI rates: (model, input, output). `gpt-6-luna` is the OpenAI and
-/// LiteLLM adapters' default model (#1149); `gpt-4o` comes from the Go table.
+/// OpenAI rates: (model, input, output). `gpt-4o` is the OpenAI and LiteLLM
+/// adapters' default until v0.92.8, when `gpt-6-luna` takes over (#1190).
 /// The derived cache read rate, 0.1 x input, is OpenAI's published one for
 /// `gpt-6-luna` ($0.01).
 const OPENAI_RATES: &[(&str, f64, f64)] = &[

@@ -297,9 +297,10 @@ func (l *BudgetLimiter) handleBudgetExceeded(message, sessionID, agentName strin
 //
 // The response is priced by the first of these that applies (#1148):
 //  1. rates set explicitly with SetRates or UpdatePricing
-//  2. the free rule: the gen_ai_system metadata is in freeSystems ("ollama"),
-//     or the model has a LiteLLM "ollama/" or "ollama_chat/" prefix. The
-//     response is recorded at $0 with its tokens, whatever the policy.
+//  2. the free rule: the gen_ai_system metadata is in freeSystems
+//     ("ollama", "ollama_chat"), or the model has a LiteLLM "ollama/" or
+//     "ollama_chat/" prefix. The response is recorded at $0 with its tokens,
+//     whatever the policy.
 //  3. the default price table
 //  4. policy, for a model with no price
 //

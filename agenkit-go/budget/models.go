@@ -180,7 +180,10 @@ func NewModelPricing() *ModelPricing {
 //  2. the free rule: freeSystems or freeModelPrefixes, at $0
 //  3. the default price table
 //  4. the BudgetLimiter's UnknownModelPolicy
-var freeSystems = []string{"ollama"}
+//
+// "ollama_chat" is listed because the LiteLLM adapter stamps its route prefix
+// as the system, so an "ollama_chat/..." route reports "ollama_chat".
+var freeSystems = []string{"ollama", "ollama_chat"}
 
 // freeModelPrefixes lists the LiteLLM routing prefixes that send a call to a
 // free system, as in "ollama/llama2". Matching is case-insensitive.

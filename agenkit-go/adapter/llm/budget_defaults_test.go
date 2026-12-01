@@ -149,6 +149,45 @@ func TestOllamaResponseIsFreeUnderHardCap(t *testing.T) {
 	}
 }
 
+// TestLiteLLMOllamaRoutesAreFreeUnderHardCap runs a real LiteLLM Complete
+// against a fake proxy that, as LiteLLM can, reports the served model without
+// its route prefix. The adapter stamps the prefix as gen_ai_system, so the
+// response is free under a hard cap.
+func TestLiteLLMOllamaRoutesAreFreeUnderHardCap(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{
+			"id":    "chatcmpl-1",
+			"model": "llama2",
+			"choices": []map[string]interface{}{{
+				"index": 0, "finish_reason": "stop",
+				"message": map[string]string{"role": "assistant", "content": "hi"},
+			}},
+			"usage": map[string]int{"prompt_tokens": 5, "completion_tokens": 7, "total_tokens": 12},
+		})
+	}))
+	defer srv.Close()
+
+	for route, system := range map[string]string{"ollama/llama2": "ollama", "ollama_chat/llama2": "ollama_chat"} {
+		t.Run(route, func(t *testing.T) {
+			response, err := NewLiteLLMLLM(srv.URL, route).Complete(context.Background(), []*agenkit.Message{agenkit.NewMessage("user", "hi")})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := response.Metadata[agenkit.MetadataKeyGenAISystem]; got != system {
+				t.Fatalf("gen_ai_system = %v, want %s", got, system)
+			}
+			costs, err := hardCapped(t, response)
+			if err != nil {
+				t.Fatalf("hard cap rejected a LiteLLM %s response: %v", route, err)
+			}
+			if len(costs) != 1 || costs[0].TotalCost != 0 || costs[0].InputTokens != 5 {
+				t.Errorf("costs = %+v, want one $0 record with 5 input tokens", costs)
+			}
+		})
+	}
+}
+
 // TestOllamaStreamChunksCarryGenAISystem checks that streamed chunks are marked
 // as Ollama too, so a budget reading the final chunk prices it at $0.
 func TestOllamaStreamChunksCarryGenAISystem(t *testing.T) {

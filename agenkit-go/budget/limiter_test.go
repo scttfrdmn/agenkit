@@ -282,6 +282,12 @@ func TestFreeSystemsUnderHardCap(t *testing.T) {
 		{name: "LiteLLM ollama/ model ID", model: "ollama/llama2"},
 		{name: "LiteLLM ollama_chat/ model ID", model: "ollama_chat/llama3.3"},
 		{
+			// adapter/llm/litellm.go stamps the route prefix as the system;
+			// the served model may be bare.
+			name: "LiteLLM ollama_chat system, bare model ID", model: "llama2",
+			metadata: map[string]interface{}{agenkit.MetadataKeyGenAISystem: "ollama_chat"},
+		},
+		{
 			// LiteLLM may report the served model without its routing prefix;
 			// the requested model still carries it.
 			name: "LiteLLM prefix on the requested model only", model: "llama2",

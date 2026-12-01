@@ -5,9 +5,12 @@ Middleware that enforces cost budgets and stops agent execution
 when budgets are exceeded.
 """
 
+import contextlib
+import contextvars
 import functools
 import logging
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from typing import Any
 
 from ..interfaces import Agent, Message, usage_from_message
 from .tracker import CostTracker
@@ -23,6 +26,13 @@ UNKNOWN_MODEL_MAX_KNOWN_PRICE = "max_known_price"
 """Record at the highest known rates and log a warning."""
 
 _POLICIES = (UNKNOWN_MODEL_ERROR, UNKNOWN_MODEL_DEFAULT_PRICE, UNKNOWN_MODEL_MAX_KNOWN_PRICE)
+
+# The BudgetLimiter wrappings the current call is already inside. A call that
+# re-enters the same wrapped agent (process -> process_with, or a stream that
+# calls process) passes through, so it is checked and recorded once (#1150).
+_ACTIVE_WRAPPINGS: contextvars.ContextVar[frozenset[object]] = contextvars.ContextVar(
+    "agenkit_budget_active_wrappings", default=frozenset()
+)
 
 
 class BudgetExceededError(Exception):
@@ -172,6 +182,14 @@ class BudgetLimiter:
         """
         Wrap agent with budget enforcement.
 
+        Wraps ``process``, and ``process_with`` and ``stream`` when the agent
+        has them (#1150). A call is checked against the budgets before it runs
+        and its cost recorded once after. A stream is checked before its first
+        chunk and recorded once when it ends, from the last chunk that carries
+        usage metadata, including when it fails or is closed midway. A call
+        that re-enters the same wrapped agent, such as a ``process`` that
+        delegates to ``process_with``, is checked and recorded only once.
+
         Args:
             agent: Agent to wrap
 
@@ -180,29 +198,127 @@ class BudgetLimiter:
         """
         # Get agent name
         agent_name = self.agent_name_override or getattr(agent, "name", "unknown")
+        # Marks calls already inside this wrapping (see _ACTIVE_WRAPPINGS).
+        wrapping = object()
 
         # Wrap process method
         original_process = agent.process
 
         @functools.wraps(original_process)
         async def wrapped_process(message: Message) -> Message:
-            # Extract session_id from message metadata
-            session_id = message.metadata.get("session_id", "default")
-
-            # Check budgets before processing
-            await self._check_budgets(session_id, agent_name)
-
-            # Process message
-            response = await original_process(message)
-
-            # Record cost after processing
-            await self._record_cost(session_id, agent_name, response)
-
-            return response
+            return await self._enforce(
+                wrapping, agent_name, message, lambda: original_process(message)
+            )
 
         # Replace process method
         agent.process = wrapped_process
+
+        original_process_with = getattr(agent, "process_with", None)
+        if original_process_with is not None:
+
+            @functools.wraps(original_process_with)
+            async def wrapped_process_with(message: Message, *args: Any, **kwargs: Any) -> Message:
+                return await self._enforce(
+                    wrapping,
+                    agent_name,
+                    message,
+                    lambda: original_process_with(message, *args, **kwargs),
+                )
+
+            agent.process_with = wrapped_process_with  # type: ignore[method-assign]
+
+        original_stream = getattr(agent, "stream", None)
+        if original_stream is not None:
+            # A plain function returning the generator, so closing the stream
+            # the caller holds closes the enforcing generator itself.
+            @functools.wraps(original_stream)
+            def wrapped_stream(
+                message: Message, *args: Any, **kwargs: Any
+            ) -> AsyncIterator[Message]:
+                return self._enforce_stream(
+                    wrapping,
+                    agent_name,
+                    message,
+                    lambda: original_stream(message, *args, **kwargs),
+                )
+
+            agent.stream = wrapped_stream  # type: ignore[method-assign]
+
         return agent
+
+    async def _enforce(
+        self,
+        wrapping: object,
+        agent_name: str,
+        message: Message,
+        call: Callable[[], Awaitable[Message]],
+    ) -> Message:
+        """Check budgets, run one call, record its cost."""
+        active = _ACTIVE_WRAPPINGS.get()
+        if wrapping in active:
+            return await call()
+
+        session_id = message.metadata.get("session_id", "default")
+        await self._check_budgets(session_id, agent_name)
+        token = _ACTIVE_WRAPPINGS.set(active | {wrapping})
+        try:
+            response = await call()
+        finally:
+            _ACTIVE_WRAPPINGS.reset(token)
+        await self._record_cost(session_id, agent_name, response)
+        return response
+
+    async def _enforce_stream(
+        self,
+        wrapping: object,
+        agent_name: str,
+        message: Message,
+        open_stream: Callable[[], AsyncIterator[Message]],
+    ) -> AsyncIterator[Message]:
+        """
+        Check budgets before the first chunk; record usage once, when the stream ends.
+
+        Providers report a stream's usage once on its final chunk, or
+        cumulatively on each chunk, so the last chunk with usage metadata
+        holds the total. A stream with no usage metadata records nothing, as
+        ``process`` does for a response without usage.
+        """
+        # A stream re-entered from inside this wrapping passes straight through.
+        enforce = wrapping not in _ACTIVE_WRAPPINGS.get()
+        session_id = message.metadata.get("session_id", "default")
+        if enforce:
+            await self._check_budgets(session_id, agent_name)
+        stream = aiter(open_stream())
+        last_usage: Message | None = None
+        try:
+            while True:
+                # Mark this wrapping only while the inner stream runs: an async
+                # generator shares its caller's context, so a mark left set
+                # across a yield would exempt the caller's own later calls.
+                token = _ACTIVE_WRAPPINGS.set(_ACTIVE_WRAPPINGS.get() | {wrapping})
+                try:
+                    chunk = await anext(stream)
+                except StopAsyncIteration:
+                    break
+                finally:
+                    _ACTIVE_WRAPPINGS.reset(token)
+                if enforce and usage_from_message(chunk)[1]:
+                    last_usage = chunk
+                yield chunk
+        except BaseException:
+            # Failed, cancelled or closed midway: record the usage seen so far,
+            # without letting UnknownModelError replace the original exception.
+            if last_usage is not None:
+                with contextlib.suppress(UnknownModelError):
+                    await self._record_cost(session_id, agent_name, last_usage)
+            raise
+        finally:
+            aclose = getattr(stream, "aclose", None)
+            if aclose is not None:
+                await aclose()
+
+        if last_usage is not None:
+            await self._record_cost(session_id, agent_name, last_usage)
 
     async def _check_budgets(self, session_id: str, agent_name: str) -> None:
         """Check all budgets before processing."""

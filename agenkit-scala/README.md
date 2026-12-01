@@ -119,7 +119,28 @@ OpenAI-compatible endpoints via `baseUrl`), `AnthropicAdapter` (Anthropic Messag
 
 ### Budget (`io.agenkit.budget`)
 
-`ModelPricing`, `CostTracker`, `BudgetLimiter`.
+`ModelPricing`, `PricingTable`, `CostTracker`, `BudgetLimiter`.
+
+`BudgetLimiter` is a hard cap: once the recorded cost reaches `maxCostUsd`, calls fail
+with `BudgetExceededException`. After each call it records the response's real token
+usage (`TokenUsage.fromMessage`, cache reads and writes included) at the rates of the
+response's `model` metadata key. `OpenAiAdapter` and `AnthropicAdapter` set both keys.
+When a response has no `model` key, the limiter uses its `model` parameter. When a
+response has no usage, it estimates tokens with `estimateTokens` (characters / 4).
+
+Model IDs are matched exactly first, then normalized, so Bedrock and Vertex IDs such as
+`us.anthropic.claude-sonnet-5` or `claude-opus-4-5@20251101` resolve to their base model.
+A model with no known price is handled by `unknownModelPolicy`:
+
+- `UnknownModelPolicy.Error` (default): record the call at the highest known rates, then
+  fail it with `UnknownModelException`
+- `MaxKnownPrice`: record at the highest known rates and log a warning
+- `DefaultPrice`: record at $0.01 per 1M tokens and log a warning
+
+```scala
+val limiter = BudgetLimiter(agent, maxCostUsd = 5.00)
+limiter.pricing.setRates("my-local-model", ModelRates(input = 0.0, output = 0.0))
+```
 
 ### Evaluation (`io.agenkit.evaluation`)
 

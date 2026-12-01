@@ -49,3 +49,30 @@ class TokenUsageSpec extends AnyFunSuite with Matchers:
     u shouldBe defined
     u.get.promptTokens shouldBe 0
     u.get.completionTokens shouldBe 5
+
+  test("any numeric value type: Long, Double, BigInt, BigDecimal, boxed Java, ujson.Num"):
+    val u = TokenUsage.fromMessage(msgWith(Map(
+      "prompt_tokens" -> 10L, "completion_tokens" -> 5.0,
+      "cache_read_tokens" -> BigInt(3), "cache_creation_tokens" -> BigDecimal(2),
+      "total_tokens" -> java.lang.Integer.valueOf(15)
+    )))
+    u shouldBe Some(TokenUsage(10, 5, 15, 3, 2))
+    TokenUsage.fromMessage(msgWith(Map("input_tokens" -> ujson.Num(7)))).map(_.promptTokens) shouldBe Some(7)
+
+  test("cache_write_tokens alias"):
+    TokenUsage.fromMessage(msgWith(Map("cache_write_tokens" -> 4))).map(_.cacheCreationTokens) shouldBe Some(4)
+
+  test("usage as a mutable map, a java.util.Map or a raw ujson object"):
+    val mutable = collection.mutable.Map[String, Any]("input_tokens" -> 3, "output_tokens" -> 1)
+    val javaMap = java.util.HashMap[String, Any]()
+    javaMap.put("prompt_tokens", 3)
+    javaMap.put("completion_tokens", 1)
+    val json = ujson.read("""{"input_tokens":3,"output_tokens":1}""")
+    Seq[Any](mutable, javaMap, json).foreach { usage =>
+      val m = Message.of("assistant", "hi").copy(metadata = Map("usage" -> usage))
+      withClue(usage.getClass.getName)(TokenUsage.fromMessage(m) shouldBe Some(TokenUsage(3, 1, 4, 0, 0)))
+    }
+
+  test("None when usage is not a map"):
+    val m = Message.of("assistant", "hi").copy(metadata = Map("usage" -> 42))
+    TokenUsage.fromMessage(m) shouldBe None

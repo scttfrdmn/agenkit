@@ -68,6 +68,35 @@ class HttpAdaptersSpec extends AnyFunSuite with Matchers:
       sent("messages")(0)("role").str shouldBe "user"
       sent("max_tokens").num shouldBe 4096
 
+  test("AnthropicAdapter reports model and usage metadata"):
+    val resp =
+      """{"content":[{"type":"text","text":"ok"}],"model":"claude-sonnet-5-20261101",
+        |"usage":{"input_tokens":12,"output_tokens":3,
+        |"cache_read_input_tokens":40,"cache_creation_input_tokens":5}}""".stripMargin
+    withStub("/v1/messages", resp): (baseUrl, _) =>
+      val adapter = AnthropicAdapter(apiKey = "k", model = "claude-sonnet-5", baseUrl = baseUrl)
+      val out     = Await.result(adapter.complete(List(Message.user("hello"))), 10.seconds)
+      out.metadata("model") shouldBe "claude-sonnet-5"
+      TokenUsage.fromMessage(out) shouldBe Some(TokenUsage(12, 3, 15, 40, 5))
+
+  test("AnthropicAdapter reports the model even without usage"):
+    val resp = """{"content":[{"type":"text","text":"ok"}]}"""
+    withStub("/v1/messages", resp): (baseUrl, _) =>
+      val adapter = AnthropicAdapter(apiKey = "k", baseUrl = baseUrl)
+      val out     = Await.result(adapter.complete(List(Message.user("hello"))), 10.seconds)
+      out.metadata("model") shouldBe "claude-opus-4-6"
+      TokenUsage.fromMessage(out) shouldBe None
+
+  test("OpenAiAdapter reports model and usage metadata"):
+    val resp =
+      """{"choices":[{"message":{"role":"assistant","content":"ok"}}],"model":"gpt-4o-2024-08-06",
+        |"usage":{"prompt_tokens":12,"completion_tokens":3,"total_tokens":15}}""".stripMargin
+    withStub("/chat/completions", resp): (baseUrl, _) =>
+      val adapter = OpenAiAdapter(apiKey = "k", model = "gpt-4o", baseUrl = baseUrl)
+      val out     = Await.result(adapter.complete(List(Message.user("hello"))), 10.seconds)
+      out.metadata("model") shouldBe "gpt-4o"
+      TokenUsage.fromMessage(out) shouldBe Some(TokenUsage(12, 3, 15, 0, 0))
+
   test("OpenAiAdapter fails the Future on a non-2xx response"):
     val server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0)
     server.createContext(

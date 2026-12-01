@@ -20,9 +20,10 @@ class BudgetSpec extends AnyFunSuite with Matchers:
     val cost = ModelPricing.estimateCost("gpt-4o", 1000, 500)
     cost should be > 0.0
 
-  test("ModelPricing.estimateCost returns 0 for unknown model"):
-    val cost = ModelPricing.estimateCost("unknown", 1000, 500)
-    cost shouldBe 0.0
+  test("ModelPricing.estimateCost prices an unknown model at the default rates, not $0"):
+    // $0.01 per 1M tokens; this was a silent $0 before #1131
+    val cost = ModelPricing.estimateCost("unknown", 1_000_000, 1_000_000)
+    cost shouldBe (0.02 +- 1e-12)
 
   // CostTracker
   test("CostTracker records usage and computes cost"):

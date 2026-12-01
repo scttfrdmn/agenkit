@@ -32,17 +32,16 @@ object TokenUsage:
     * (`prompt_tokens`/`completion_tokens` and Anthropic's
     * `input_tokens`/`output_tokens`) and the cache keys
     * (`cache_read_tokens`/`cache_creation_tokens`, plus the raw provider aliases
-    * `cache_read_input_tokens`/`cache_creation_input_tokens`).
+    * `cache_read_input_tokens`/`cache_creation_input_tokens`/`cache_write_tokens`),
+    * with values of any numeric type.
     *
     * @return the usage, or `None` when no usage metadata is present. When
     *   `total_tokens` is absent it is derived as prompt + completion.
     */
   def fromMessage(message: Message): Option[TokenUsage] =
-    message.metadata.get("usage").collect { case usage: Map[?, ?] =>
-      val m = usage.asInstanceOf[Map[String, Any]]
-
+    message.metadata.get("usage").flatMap(asLookup).map { lookup =>
       def pick(keys: String*): Long =
-        keys.iterator.flatMap(k => m.get(k)).map(toLong).find(_ != 0L).getOrElse(0L)
+        keys.iterator.flatMap(lookup).map(toLong).find(_ != 0L).getOrElse(0L)
 
       val prompt = pick("prompt_tokens", "input_tokens")
       val completion = pick("completion_tokens", "output_tokens")
@@ -60,12 +59,23 @@ object TokenUsage:
       )
     }
 
-  /** Coerce a numeric metadata value to Long; 0 for non-numbers. */
+  /** The usage value as a lookup by key: any Scala map (immutable or mutable),
+    * a `java.util.Map`, or a raw `ujson.Obj`; `None` for anything else.
+    */
+  private def asLookup(usage: Any): Option[String => Option[Any]] = usage match
+    case o: ujson.Obj            => Some(o.value.get)
+    case m: collection.Map[?, ?] => Some(m.asInstanceOf[collection.Map[Any, Any]].get)
+    case m: java.util.Map[?, ?]  => Some(k => Option(m.get(k)))
+    case _                       => None
+
+  /** Coerces a numeric metadata value to Long; 0 for non-numbers.
+    *
+    * Covers every boxed JVM number (Int, Long, Short, Byte, Double, Float),
+    * `BigInt`/`BigDecimal` (Scala and Java) and atomics, all of which are
+    * `java.lang.Number`, plus `ujson.Num` (a JSON round-trip of a remote
+    * agent's metadata). Fractional values are truncated.
+    */
   private def toLong(v: Any): Long = v match
-    case n: Int    => n.toLong
-    case n: Long   => n
-    case n: Short  => n.toLong
-    case n: Byte   => n.toLong
-    case n: Double => n.toLong
-    case n: Float  => n.toLong
-    case _         => 0L
+    case n: java.lang.Number => n.longValue
+    case n: ujson.Num        => n.value.toLong
+    case _                   => 0L

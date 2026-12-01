@@ -82,33 +82,7 @@ public final class AnthropicAdapter implements LlmClient {
             return httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofString())
                     .thenApply(response -> {
                         try {
-                            JsonNode root = objectMapper.readTree(response.body());
-                            String content = root.at("/content/0/text").asText("");
-                            Message message = Message.of("assistant", content);
-
-                            // Surface token usage so metering layers can read it
-                            // via TokenUsage.fromMessage. Anthropic uses the
-                            // input_tokens/output_tokens convention.
-                            JsonNode usage = root.get("usage");
-                            if (usage != null && usage.isObject()) {
-                                Map<String, Object> usageMeta = new HashMap<>();
-                                long inputTokens = usage.path("input_tokens").asLong(0);
-                                long outputTokens = usage.path("output_tokens").asLong(0);
-                                usageMeta.put("input_tokens", inputTokens);
-                                usageMeta.put("output_tokens", outputTokens);
-                                usageMeta.put("total_tokens", inputTokens + outputTokens);
-                                // Prompt-cache token counts, when present.
-                                if (usage.has("cache_read_input_tokens")) {
-                                    usageMeta.put("cache_read_tokens",
-                                            usage.path("cache_read_input_tokens").asLong(0));
-                                }
-                                if (usage.has("cache_creation_input_tokens")) {
-                                    usageMeta.put("cache_creation_tokens",
-                                            usage.path("cache_creation_input_tokens").asLong(0));
-                                }
-                                message = message.withMetadata("usage", usageMeta);
-                            }
-                            return message;
+                            return toMessage(objectMapper.readTree(response.body()), model);
                         } catch (Exception e) {
                             log.error("failed to parse Anthropic response: {}", e.getMessage());
                             return Message.of("assistant", "Error: failed to parse response");
@@ -117,6 +91,45 @@ public final class AnthropicAdapter implements LlmClient {
         } catch (Exception e) {
             return CompletableFuture.failedFuture(e);
         }
+    }
+
+    /**
+     * Converts a Messages API response body to an assistant message.
+     *
+     * <p>Sets {@code metadata["model"]} (the requested model, as Go's adapter
+     * does, else the response's model) and, when the response reports usage,
+     * {@code metadata["usage"]} in the {@code input_tokens}/{@code output_tokens}
+     * convention with Long values, plus {@code cache_read_tokens} and
+     * {@code cache_creation_tokens} when present. Cost-metering layers such as
+     * {@code BudgetLimiter} read both through {@link TokenUsage#fromMessage}.
+     */
+    static Message toMessage(JsonNode root, String requestedModel) {
+        String content = root.at("/content/0/text").asText("");
+        String model = requestedModel != null && !requestedModel.isBlank()
+                ? requestedModel
+                : root.path("model").asText("");
+        Message message = Message.of("assistant", content).withMetadata("model", model);
+
+        JsonNode usage = root.get("usage");
+        if (usage != null && usage.isObject()) {
+            Map<String, Object> usageMeta = new HashMap<>();
+            long inputTokens = usage.path("input_tokens").asLong(0);
+            long outputTokens = usage.path("output_tokens").asLong(0);
+            usageMeta.put("input_tokens", inputTokens);
+            usageMeta.put("output_tokens", outputTokens);
+            usageMeta.put("total_tokens", inputTokens + outputTokens);
+            // Prompt-cache token counts, when present.
+            if (usage.has("cache_read_input_tokens")) {
+                usageMeta.put("cache_read_tokens",
+                        usage.path("cache_read_input_tokens").asLong(0));
+            }
+            if (usage.has("cache_creation_input_tokens")) {
+                usageMeta.put("cache_creation_tokens",
+                        usage.path("cache_creation_input_tokens").asLong(0));
+            }
+            message = message.withMetadata("usage", usageMeta);
+        }
+        return message;
     }
 
     @Override

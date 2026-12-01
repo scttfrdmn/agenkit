@@ -1,55 +1,60 @@
 # ============================================================
 # Agenkit Go Agent - Production Dockerfile
 # ============================================================
-
-# Must be >= the `go` directive in go.mod (1.26.11); 1.21/1.22 could not build
-# these modules at all, so every one of these image builds failed at `go mod
-# download` (#857).
-FROM golang:1.25-alpine AS builder
+#
+# Build context is the REPOSITORY ROOT, not this directory; see the agenkit-go
+# service in ../docker-compose.yml. go.mod `replace`s agenkit-go with
+# ../../../../agenkit-go, and a context of ./go would put that target outside
+# the context, so `go mod download` could not find it (#857, #861).
+#
+# Must be >= the `go` directive in go.mod (1.26.11). The official image sets
+# GOTOOLCHAIN=local, so an older image cannot fetch a newer toolchain. A locally
+# cached golang:1.26-alpine older than 1.26.11 fails `go mod download`; build
+# with --pull.
+FROM golang:1.26-alpine AS builder
 
 # Install build dependencies
-RUN apk add --no-cache git ca-certificates tzdata
+RUN apk add --no-cache ca-certificates tzdata
 
-WORKDIR /build
+WORKDIR /src
 
-# Copy go mod files
-COPY go.mod go.sum ./
+# Copy the replace target and this module's manifests first, so the dependency
+# download stays cached independently of the source.
+COPY agenkit-go/ ./agenkit-go/
+COPY examples/deployment/docker-compose/go/go.mod examples/deployment/docker-compose/go/go.sum ./examples/deployment/docker-compose/go/
+WORKDIR /src/examples/deployment/docker-compose/go
 
 # Download dependencies
 RUN go mod download && go mod verify
 
 # Copy source code
-COPY . .
+COPY examples/deployment/docker-compose/go/ ./
 
-# Build the application
-RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build \
-    -ldflags='-w -s -extldflags "-static"' \
-    -a -installsuffix cgo \
-    -o agenkit-agent \
+# Build the application for the image's platform
+RUN CGO_ENABLED=0 GOOS=linux go build \
+    -trimpath -ldflags='-w -s' \
+    -o /build/agenkit-agent \
     ./cmd/agent
 
 # ============================================================
 # Runtime Stage
 # ============================================================
 
-FROM scratch
+# Alpine rather than scratch: the compose healthcheck runs `wget`, which
+# scratch does not have.
+FROM alpine:3
 
-# Copy timezone data
+# Copy timezone data and SSL certificates
 COPY --from=builder /usr/share/zoneinfo /usr/share/zoneinfo
-
-# Copy SSL certificates
 COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 
 # Copy the binary
 COPY --from=builder /build/agenkit-agent /agenkit-agent
 
-# Create non-root user (numeric UID for scratch)
+# Run as nobody
 USER 65534:65534
 
-# Health check (requires a health check sidecar or external monitoring)
-# HEALTHCHECK cannot be used with scratch base image
-
-# Expose ports
+# API (8000) and Prometheus metrics (8002)
 EXPOSE 8000 8002
 
 # Run the application

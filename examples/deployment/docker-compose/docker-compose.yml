@@ -97,10 +97,10 @@ services:
   # Go Agent Service
   agenkit-go:
     build:
-      context: ./go
-      dockerfile: Dockerfile
-      args:
-        - GO_VERSION=1.22
+      # Repo root: go/go.mod `replace`s agenkit-go to ../../../../agenkit-go, which
+      # a context of ./go excludes, so `go mod download` could not see it (#857, #861).
+      context: ../../..
+      dockerfile: examples/deployment/docker-compose/go/Dockerfile
     container_name: agenkit-go
     image: agenkit-go:latest
     restart: unless-stopped

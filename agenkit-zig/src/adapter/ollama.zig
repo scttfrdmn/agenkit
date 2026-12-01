@@ -88,6 +88,7 @@ fn ollamaStreamNext(ptr: *anyopaque, allocator: Allocator) !?*Message {
     const msg = try allocator.create(Message);
     msg.* = try Message.withText(allocator, .assistant, text);
     try msg.setMetadata("streaming", std.json.Value{ .bool = true });
+    try msg.setMetadata(llm.metadata_key_gen_ai_system, .{ .string = OllamaLLM.gen_ai_system });
     return msg;
 }
 
@@ -101,6 +102,15 @@ pub const OllamaLLM = struct {
     allocator: Allocator,
     model_name: []const u8,
     base_url: []const u8,
+
+    /// The model used when `init` is given an empty model name. Local, so it
+    /// has no price; responses are free because they carry `gen_ai_system`.
+    pub const default_model = "llama2";
+
+    /// The `gen_ai_system` metadata value of every response (#1148). The
+    /// budget limiter prices responses from this system at $0
+    /// (`budget.free_systems`).
+    pub const gen_ai_system = "ollama";
 
     /// Initialize Ollama adapter
     ///
@@ -122,7 +132,7 @@ pub const OllamaLLM = struct {
         const model_copy = if (model_str.len > 0)
             try allocator.dupe(u8, model_str)
         else
-            try allocator.dupe(u8, "llama2");
+            try allocator.dupe(u8, default_model);
 
         const url_copy = if (url.len > 0)
             try allocator.dupe(u8, url)
@@ -334,8 +344,6 @@ pub const OllamaLLM = struct {
 
     /// Parse Ollama API response
     fn parseResponse(self: *OllamaLLM, allocator: Allocator, response_body: []const u8) !*Message {
-        _ = self;
-
         const parsed = try std.json.parseFromSlice(
             std.json.Value,
             allocator,
@@ -354,10 +362,11 @@ pub const OllamaLLM = struct {
         const msg = try allocator.create(Message);
         msg.* = try Message.withText(allocator, .assistant, content.string);
 
-        // Add metadata
-        if (root.get("model")) |model_val| {
-            try msg.setMetadata("model", model_val);
-        }
+        // Add metadata. String values must outlive `parsed`, which is freed on
+        // return: both are long-lived, the system a literal and the model the
+        // configured name, as the other adapters report it.
+        try msg.setMetadata(llm.metadata_key_gen_ai_system, .{ .string = gen_ai_system });
+        try msg.setMetadata("model", .{ .string = self.model_name });
 
         if (root.get("done")) |done| {
             try msg.setMetadata("done", done);
@@ -372,6 +381,39 @@ pub const OllamaLLM = struct {
 };
 
 // Tests
+test "OllamaLLM parseResponse stamps gen_ai_system and a readable model" {
+    // The budget limiter prices responses from a free system at $0 (#1148);
+    // it reads this key. The strings must outlive the freed response JSON.
+    const allocator = std.testing.allocator;
+
+    var llm_impl = try OllamaLLM.init(allocator, "", "");
+    defer llm_impl.deinit();
+
+    const body = try allocator.dupe(u8,
+        \\{"model":"llama2:latest","message":{"role":"assistant","content":"hi"},
+        \\"done":true,"total_duration":12345}
+    );
+    const msg = try llm_impl.parseResponse(allocator, body);
+    allocator.free(body);
+    defer {
+        msg.deinit();
+        allocator.destroy(msg);
+    }
+
+    const system = msg.getMetadata(llm.metadata_key_gen_ai_system) orelse return error.TestMissingGenAISystem;
+    try std.testing.expectEqualStrings("ollama", system.string);
+    try std.testing.expectEqualStrings(OllamaLLM.default_model, msg.getMetadata("model").?.string);
+    try std.testing.expect(msg.getMetadata("done").?.bool);
+}
+
+test "OllamaLLM default model" {
+    const allocator = std.testing.allocator;
+
+    var llm_impl = try OllamaLLM.init(allocator, "", "");
+    defer llm_impl.deinit();
+    try std.testing.expectEqualStrings("llama2", llm_impl.asLLM().model());
+}
+
 test "OllamaLLM initialization" {
     const allocator = std.testing.allocator;
 

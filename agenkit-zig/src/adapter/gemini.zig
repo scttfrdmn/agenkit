@@ -1,11 +1,11 @@
 /// Google Gemini LLM adapter
 ///
 /// This adapter wraps Google's Gemini API to provide a consistent Agenkit
-/// interface for Gemini Pro and other models.
+/// interface for Gemini models.
 ///
 /// Example:
 /// ```zig
-/// var llm_impl = try GeminiLLM.init(allocator, api_key, "gemini-pro");
+/// var llm_impl = try GeminiLLM.init(allocator, api_key, "gemini-3.6-flash");
 /// defer llm_impl.deinit();
 /// const llm = llm_impl.asLLM();
 ///
@@ -142,12 +142,18 @@ pub const GeminiLLM = struct {
     model_name: []const u8,
     base_url: []const u8,
 
+    /// The model used when `init` is given an empty model name (#1149).
+    /// Google's listed replacement for gemini-2.0-flash; gemini-pro, the
+    /// former default, is no longer served.
+    pub const default_model = "gemini-3.6-flash";
+
     /// Initialize Gemini adapter
     ///
     /// Parameters:
     ///   - allocator: Memory allocator
     ///   - api_key: Google API key (or use GEMINI_API_KEY env var)
-    ///   - model: Model identifier (e.g., "gemini-pro", "gemini-pro-vision")
+    ///   - model: Model identifier (e.g., "gemini-3.6-flash"); empty selects
+    ///     `default_model`
     ///
     /// Returns:
     ///   Initialized GeminiLLM instance
@@ -171,7 +177,7 @@ pub const GeminiLLM = struct {
         const model_copy = if (model_str.len > 0)
             try allocator.dupe(u8, model_str)
         else
-            try allocator.dupe(u8, "gemini-pro");
+            try allocator.dupe(u8, default_model);
 
         self.* = GeminiLLM{
             .allocator = allocator,

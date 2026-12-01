@@ -14,7 +14,7 @@
 /// ```zig
 /// const openai = @import("adapter/openai.zig");
 ///
-/// var llm_impl = try openai.OpenAILLM.init(allocator, api_key, "gpt-4-turbo");
+/// var llm_impl = try openai.OpenAILLM.init(allocator, api_key, "gpt-6-luna");
 /// defer llm_impl.deinit();
 /// const llm = llm_impl.asLLM();
 ///
@@ -117,7 +117,7 @@ pub const LLM = struct {
     /// Model returns the model identifier for this LLM instance
     ///
     /// Returns:
-    ///   Model name/identifier (e.g., "claude-3-5-sonnet-20241022", "gpt-4-turbo")
+    ///   Model name/identifier (e.g., "claude-sonnet-5-5", "gpt-6-luna")
     pub fn model(self: LLM) []const u8 {
         return self.vtable.model(self.ptr);
     }
@@ -127,6 +127,12 @@ pub const LLM = struct {
         self.vtable.deinit(self.ptr);
     }
 };
+
+/// Response metadata key naming the provider system that served a response,
+/// as in the Python (`METADATA_KEY_GEN_AI_SYSTEM`) and Go
+/// (`MetadataKeyGenAISystem`) adapters: "ollama" for `ollama.zig`. The budget
+/// limiter prices a response from a free system (`budget.free_systems`) at $0.
+pub const metadata_key_gen_ai_system = "gen_ai_system";
 
 /// Call options for LLM requests
 ///

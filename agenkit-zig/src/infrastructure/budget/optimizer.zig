@@ -2,7 +2,7 @@
 ///
 /// The optimizer analyzes query complexity and automatically routes to appropriate models:
 /// - Simple queries → Cheaper models (gpt-4o-mini, claude-haiku)
-/// - Complex queries → More capable models (o1, claude-opus-4)
+/// - Complex queries → More capable models (o1, claude-opus-5-5)
 /// - Cost-aware routing with quality thresholds
 /// - Automatic fallback on failures
 ///
@@ -55,15 +55,17 @@ pub const ModelTier = enum {
     economy, // gpt-4o-mini, claude-haiku
     standard, // gpt-4o, claude-sonnet
     advanced, // o1, claude-opus
-    reasoning, // o3, claude-opus-4 (extended thinking)
+    reasoning, // o3, claude-opus-5-5 (extended thinking)
 
-    /// Get recommended models for this tier
+    /// Get recommended models for this tier. The Claude entries are the
+    /// current models (#1149): "claude-haiku-4" was never a model ID, and
+    /// Claude Sonnet 4 and Opus 4 are retired.
     pub fn models(self: ModelTier) []const []const u8 {
         return switch (self) {
-            .economy => &[_][]const u8{ "gpt-4o-mini", "claude-haiku-4" },
-            .standard => &[_][]const u8{ "gpt-4o", "claude-sonnet-4" },
-            .advanced => &[_][]const u8{ "o1", "claude-opus-4" },
-            .reasoning => &[_][]const u8{ "o3", "claude-opus-4" },
+            .economy => &[_][]const u8{ "gpt-4o-mini", "claude-haiku-5-5" },
+            .standard => &[_][]const u8{ "gpt-4o", "claude-sonnet-5-5" },
+            .advanced => &[_][]const u8{ "o1", "claude-opus-5-5" },
+            .reasoning => &[_][]const u8{ "o3", "claude-opus-5-5" },
         };
     }
 };
@@ -268,7 +270,7 @@ pub const ModelOptimizer = struct {
     pub fn selectModel(self: *ModelOptimizer, query: []const u8) ![]const u8 {
         if (!self.config.enable_auto_routing) {
             // Default to standard tier if auto-routing disabled
-            return "claude-sonnet-4";
+            return "claude-sonnet-5-5";
         }
 
         const complexity = self.estimateComplexity(query);
@@ -308,7 +310,8 @@ pub const ModelOptimizer = struct {
         return selected_model;
     }
 
-    /// Get fallback model if primary fails
+    /// Get fallback model if primary fails. The retired Claude Opus 4 and
+    /// Sonnet 4 IDs are still accepted and fall back like their successors.
     pub fn getFallbackModel(self: *ModelOptimizer, failed_model: []const u8) []const u8 {
         _ = self;
 
@@ -316,10 +319,14 @@ pub const ModelOptimizer = struct {
         if (std.mem.eql(u8, failed_model, "o3")) {
             return "o1";
         } else if (std.mem.eql(u8, failed_model, "o1")) {
-            return "claude-opus-4";
-        } else if (std.mem.eql(u8, failed_model, "claude-opus-4")) {
-            return "claude-sonnet-4";
-        } else if (std.mem.eql(u8, failed_model, "claude-sonnet-4")) {
+            return "claude-opus-5-5";
+        } else if (std.mem.eql(u8, failed_model, "claude-opus-5-5") or
+            std.mem.eql(u8, failed_model, "claude-opus-4"))
+        {
+            return "claude-sonnet-5-5";
+        } else if (std.mem.eql(u8, failed_model, "claude-sonnet-5-5") or
+            std.mem.eql(u8, failed_model, "claude-sonnet-4"))
+        {
             return "gpt-4o";
         } else {
             return "gpt-4o"; // Safe default
@@ -345,6 +352,27 @@ test "ModelTier models" {
     const reasoning = ModelTier.reasoning.models();
     try testing.expect(reasoning.len > 0);
     try testing.expectEqualStrings("o3", reasoning[0]);
+}
+
+test "ModelTier Claude models and the routing-disabled default are priced" {
+    // #1149: "claude-haiku-4" was not a model, so a hard-capped limiter
+    // rejected it as unknown.
+    var pricing = try ModelPricing.init(testing.allocator);
+    defer pricing.deinit();
+
+    for ([_]ModelTier{ .economy, .standard, .advanced, .reasoning }) |tier| {
+        const claude = tier.models()[1];
+        testing.expect(pricing.rates(claude) != null) catch |err| {
+            std.debug.print("{s} tier: {s} is not priced\n", .{ @tagName(tier), claude });
+            return err;
+        };
+    }
+
+    var optimizer = try ModelOptimizer.init(testing.allocator, &pricing, .{ .enable_auto_routing = false });
+    defer optimizer.deinit();
+    const model = try optimizer.selectModel("anything");
+    try testing.expectEqualStrings("claude-sonnet-5-5", model);
+    try testing.expect(pricing.rates(model) != null);
 }
 
 test "ModelOptimizerConfig validation" {
@@ -414,7 +442,7 @@ test "ModelOptimizer selectModel" {
     try testing.expect(
         std.mem.eql(u8, model1, "gpt-4o-mini") or
             std.mem.eql(u8, model1, "gpt-4o") or
-            std.mem.eql(u8, model1, "claude-sonnet-4"),
+            std.mem.eql(u8, model1, "claude-sonnet-5-5"),
     );
 
     // Complex query should route to advanced. It needs the heuristic's
@@ -424,7 +452,7 @@ test "ModelOptimizer selectModel" {
     );
     try testing.expect(
         std.mem.eql(u8, model2, "o1") or
-            std.mem.eql(u8, model2, "claude-opus-4") or
+            std.mem.eql(u8, model2, "claude-opus-5-5") or
             std.mem.eql(u8, model2, "o3"),
     );
 
@@ -445,8 +473,14 @@ test "ModelOptimizer getFallbackModel" {
     const fallback1 = optimizer.getFallbackModel("o3");
     try testing.expectEqualStrings("o1", fallback1);
 
-    const fallback2 = optimizer.getFallbackModel("claude-opus-4");
-    try testing.expectEqualStrings("claude-sonnet-4", fallback2);
+    const fallback2 = optimizer.getFallbackModel("claude-opus-5-5");
+    try testing.expectEqualStrings("claude-sonnet-5-5", fallback2);
+
+    try testing.expectEqualStrings("claude-opus-5-5", optimizer.getFallbackModel("o1"));
+    try testing.expectEqualStrings("gpt-4o", optimizer.getFallbackModel("claude-sonnet-5-5"));
+    // The retired IDs still fall back, to current models.
+    try testing.expectEqualStrings("claude-sonnet-5-5", optimizer.getFallbackModel("claude-opus-4"));
+    try testing.expectEqualStrings("gpt-4o", optimizer.getFallbackModel("claude-sonnet-4"));
 }
 
 test "ModelOptimizerMetrics avgComplexity" {

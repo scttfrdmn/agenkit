@@ -12,7 +12,7 @@
 ///     allocator,
 ///     access_key_id,
 ///     secret_access_key,
-///     "anthropic.claude-3-sonnet-20240229-v1:0",
+///     "us.anthropic.claude-sonnet-5-5",
 ///     "us-east-1"
 /// );
 /// defer llm_impl.deinit();
@@ -45,13 +45,18 @@ pub const BedrockLLM = struct {
     model_id: []const u8,
     region: []const u8,
 
+    /// The model used when `init` is given an empty model ID (#1149): the US
+    /// cross-region inference profile for Claude Sonnet 5.5.
+    pub const default_model = "us.anthropic.claude-sonnet-5-5";
+
     /// Initialize Bedrock adapter
     ///
     /// Parameters:
     ///   - allocator: Memory allocator
     ///   - access_key_id: AWS access key ID (or use AWS_ACCESS_KEY_ID env var)
     ///   - secret_access_key: AWS secret access key (or use AWS_SECRET_ACCESS_KEY env var)
-    ///   - model_id: Bedrock model identifier (e.g., "anthropic.claude-3-sonnet-20240229-v1:0")
+    ///   - model_id: Bedrock model or inference-profile ID (e.g.,
+    ///     "us.anthropic.claude-sonnet-5-5"); empty selects `default_model`
     ///   - region: AWS region (e.g., "us-east-1", or use AWS_REGION env var)
     ///
     /// Returns:
@@ -93,7 +98,7 @@ pub const BedrockLLM = struct {
         const model_copy = if (model_id.len > 0)
             try allocator.dupe(u8, model_id)
         else
-            try allocator.dupe(u8, "anthropic.claude-3-sonnet-20240229-v1:0");
+            try allocator.dupe(u8, default_model);
 
         // Region
         const region_copy = if (region.len > 0)

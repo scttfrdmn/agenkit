@@ -12,7 +12,7 @@
 ///   defer tracker.deinit();
 ///
 ///   const cost = try tracker.recordCost(
-///       "session-1", "assistant", "claude-sonnet-4",
+///       "session-1", "assistant", "claude-sonnet-5-5",
 ///       1000, 500, 0, null
 ///   );
 ///   defer cost.destroy();
@@ -213,7 +213,7 @@ pub const InMemoryStorage = struct {
 ///   defer tracker.deinit();
 ///
 ///   const cost = try tracker.recordCost(
-///       "user-123", "assistant", "claude-sonnet-4",
+///       "user-123", "assistant", "claude-sonnet-5-5",
 ///       1000, 500, 0, null
 ///   );
 ///   defer cost.destroy();
@@ -280,7 +280,7 @@ pub const CostTracker = struct {
     ///
     /// Example:
     ///   const cost = try tracker.recordCost(
-    ///       "session-1", "assistant", "claude-sonnet-4",
+    ///       "session-1", "assistant", "claude-sonnet-5-5",
     ///       1000, 500, 0, null
     ///   );
     ///   defer cost.destroy();

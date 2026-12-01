@@ -430,12 +430,33 @@ func CalculateSampleSize(baselineMean, minimumDetectableEffect, alpha, power flo
 
 // Helper functions
 
+// zeroVarianceMeanTolerance is how far apart two arms' means must be, when neither
+// arm varies, to count as a difference rather than summation rounding. It matches
+// TypeScript's tTest, the reference for this case (#835).
+const zeroVarianceMeanTolerance = 1e-4
+
+// zeroVariancePValue is the t-test p-value when the standard error is 0.
+//
+// A zero standard error means neither arm varies. It does not mean the arms agree:
+// [0 0 0] against [1 1 1] is perfect separation, the t-statistic diverges, and the
+// limiting p-value is 0. Only equal means are "no difference" (p = 1). Returning 1.0
+// for both reported the most decisive possible result as inconclusive, while
+// Mann-Whitney on the same samples called it significant.
+func zeroVariancePValue(mean1, mean2 float64) float64 {
+	if math.Abs(mean1-mean2) > zeroVarianceMeanTolerance {
+		return 0.0
+	}
+	return 1.0
+}
+
 // tTest performs independent samples t-test (simplified).
 func tTest(sample1, sample2 []float64) float64 {
 	n1 := float64(len(sample1))
 	n2 := float64(len(sample2))
 
-	if n1 == 0 || n2 == 0 {
+	// One sample per arm has no variance estimate (stat.Variance is NaN), so nothing
+	// can be concluded either way. TypeScript and Zig guard n < 2 the same way.
+	if n1 < 2 || n2 < 2 {
 		return 1.0
 	}
 
@@ -449,7 +470,7 @@ func tTest(sample1, sample2 []float64) float64 {
 	se := math.Sqrt(var1/n1 + var2/n2)
 
 	if se == 0 {
-		return 1.0 // No difference
+		return zeroVariancePValue(mean1, mean2)
 	}
 
 	// T-statistic

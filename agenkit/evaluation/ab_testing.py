@@ -39,6 +39,41 @@ from typing import Any
 
 from scipy import stats
 
+# How far apart two arms' means must be, when neither arm varies, to count as a
+# difference rather than summation rounding. Matches TypeScript's tTest, the
+# reference for this case (#835).
+_ZERO_VARIANCE_MEAN_TOLERANCE = 1e-4
+
+
+def _t_test_p_value(sample1: list[float], sample2: list[float]) -> float:
+    """
+    Two-sided p-value of an independent-samples t-test.
+
+    When neither arm varies the standard error is 0. That is not the same as "no
+    difference": ``[0, 0, 0]`` against ``[1, 1, 1]`` is perfect separation, whose
+    limiting p-value is 0, and only equal means are no difference (p = 1). scipy gets
+    the first right but returns NaN for the second, which reads as neither significant
+    nor not, so this answers the zero-variance case directly.
+
+    Args:
+        sample1: Control samples
+        sample2: Treatment samples
+
+    Returns:
+        p-value in [0, 1]
+    """
+    if len(sample1) < 2 or len(sample2) < 2:
+        # No variance estimate, so nothing can be concluded either way. scipy returns
+        # NaN here; TypeScript, Go, Rust, C++ and Zig all report 1.0.
+        return 1.0
+
+    if statistics.variance(sample1) == 0 and statistics.variance(sample2) == 0:
+        mean_diff = abs(statistics.fmean(sample1) - statistics.fmean(sample2))
+        return 0.0 if mean_diff > _ZERO_VARIANCE_MEAN_TOLERANCE else 1.0
+
+    _, p_value = stats.ttest_ind(sample1, sample2)
+    return float(p_value)
+
 
 class SignificanceLevel(Enum):
     """Statistical significance levels."""
@@ -295,7 +330,7 @@ class ABTest:
 
         if self.test_type == StatisticalTestType.T_TEST:
             # Independent samples t-test
-            statistic, p_value = stats.ttest_ind(control_samples, treatment_samples)
+            p_value = _t_test_p_value(control_samples, treatment_samples)
 
             # Cohen's d effect size
             pooled_std = ((self.control.std**2 + self.treatment.std**2) / 2) ** 0.5
@@ -326,7 +361,7 @@ class ABTest:
 
         else:
             # Default to t-test
-            statistic, p_value = stats.ttest_ind(control_samples, treatment_samples)
+            p_value = _t_test_p_value(control_samples, treatment_samples)
             effect_size = 0.0
             ci = (0.0, 0.0)
 

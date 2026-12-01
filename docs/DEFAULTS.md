@@ -356,11 +356,15 @@ a fragment, matched case-insensitively. Go and Rust now delegate to
   `TestCase::validate` directly. `quality` keeps going through the `Metric` on both paths
   — collapsing a multi-dimensional quality score to the validator's `0.0`/`1.0` would
   report something other than a quality score.
-- **The t-test reports perfect separation as `p = 1.0`.** When one arm scores every case
-  and the other scores none, both variances are zero, so Welch's standard error is zero
-  and the `se < 1e-10` guard in C++, Go and Rust returns `1.0` — "no difference" for the
-  maximum-effect case. Mann-Whitney, chi-square and bootstrap all handle it correctly.
-  Pre-existing and tracked separately in #835.
+- **A zero standard error is not "no difference".** When neither arm varies (one arm
+  scores every case and the other none, say), the t-test's standard error is zero. All six
+  `ABTest`s now answer that case the way TypeScript's `tTest` always did: `p = 0.0` if the
+  means differ by more than `1e-4` (perfect separation; the t-statistic diverges) and
+  `p = 1.0` if they do not. C++, Go, Rust and Zig used to return `1.0` for both, reporting
+  the maximum-effect case as inconclusive while Mann-Whitney, chi-square and bootstrap
+  called it significant; Python's scipy returned `NaN` for equal means. Fewer than two
+  samples in an arm is `p = 1.0` everywhere — there is no variance estimate to conclude
+  anything from. Fixed in #835.
 
 ## Related Documentation
 

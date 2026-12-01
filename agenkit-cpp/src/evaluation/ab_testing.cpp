@@ -347,7 +347,11 @@ size_t ABTest::calculate_sample_size(
 }
 
 double ABTest::t_test(const std::vector<double>& sample1, const std::vector<double>& sample2) {
-    if (sample1.empty() || sample2.empty()) {
+    // One sample per arm has no variance estimate, so nothing can be concluded either
+    // way. calculate_variance divides by n, not n - 1, so without this guard n = 1
+    // would reach the zero-variance branch below and report [0] vs [1] as perfect
+    // separation. TypeScript, Go and Zig guard n < 2 the same way.
+    if (sample1.size() < 2 || sample2.size() < 2) {
         return 1.0;
     }
 
@@ -363,7 +367,14 @@ double ABTest::t_test(const std::vector<double>& sample1, const std::vector<doub
     // Calculate t-statistic
     double se = std::sqrt(var1 / n1 + var2 / n2);
     if (se < 1e-10) {
-        return 1.0;  // No difference
+        // Neither arm varies. That is not the same as "no difference": [0 0 0] vs
+        // [1 1 1] is perfect separation, the t-statistic diverges, and the limiting
+        // p-value is 0. Only equal means are no difference (p = 1). Returning 1.0 for
+        // both reported the most decisive result as inconclusive while Mann-Whitney,
+        // chi-square and bootstrap on the same samples called it significant (#835).
+        // The tolerance matches TypeScript's tTest, the reference for this case.
+        constexpr double kZeroVarianceMeanTolerance = 1e-4;
+        return std::abs(mean1 - mean2) > kZeroVarianceMeanTolerance ? 0.0 : 1.0;
     }
 
     double t = (mean1 - mean2) / se;

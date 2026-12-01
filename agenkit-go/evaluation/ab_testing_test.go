@@ -225,3 +225,60 @@ func TestABTestRecordsActualResponse(t *testing.T) {
 		t.Errorf("actual on error = %q, want empty", got)
 	}
 }
+
+// TestTTestZeroVarianceSeparatesEqualFromDifferentMeans pins #835. When neither arm
+// varies the standard error is 0, and tTest returned 1.0 ("no difference") whatever
+// the means were, so an always-right arm against an always-wrong one, the most
+// decisive result possible, read as inconclusive. Zero variance with equal means is
+// genuinely no difference (1.0); with different means it is perfect separation, whose
+// limiting p-value is 0.0. TypeScript's tTest already did this and is the reference.
+func TestTTestZeroVarianceSeparatesEqualFromDifferentMeans(t *testing.T) {
+	for _, tc := range []struct {
+		name             string
+		sample1, sample2 []float64
+		wantP            float64
+	}{
+		{"equal means", []float64{1, 1, 1}, []float64{1, 1, 1, 1}, 1.0},
+		{"equal means after rounding", []float64{0.1, 0.1, 0.1}, []float64{0.1, 0.1}, 1.0},
+		{"different means", []float64{0, 0, 0}, []float64{1, 1, 1}, 0.0},
+		{"different means, reversed", []float64{0.75, 0.75}, []float64{0.25, 0.25, 0.25}, 0.0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := tTest(tc.sample1, tc.sample2); got != tc.wantP {
+				t.Errorf("tTest(%v, %v) = %v, want %v", tc.sample1, tc.sample2, got, tc.wantP)
+			}
+		})
+	}
+}
+
+// TestTTestSingleSampleIsInconclusive guards the n < 2 check that the zero-variance
+// rule depends on: one sample per arm has no variance estimate, so [0] against [1]
+// must not be read as perfect separation.
+func TestTTestSingleSampleIsInconclusive(t *testing.T) {
+	if got := tTest([]float64{0}, []float64{1}); got != 1.0 {
+		t.Errorf("tTest([0], [1]) = %v, want 1.0", got)
+	}
+}
+
+// TestABTestAlwaysRightBeatsAlwaysWrongUnderTTest is #835's reproduction end to end:
+// the default test type must name the winner Mann-Whitney already names.
+func TestABTestAlwaysRightBeatsAlwaysWrongUnderTTest(t *testing.T) {
+	cases := make([]map[string]interface{}, 20)
+	for i := range cases {
+		cases[i] = map[string]interface{}{"input": "What is 6 x 7?", "expected": "42"}
+	}
+
+	ab := newTest(&cannedAgent{reply: "the answer is 7"}, &cannedAgent{reply: "the answer is 42"})
+	results, err := ab.Run(cases, 0, false)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+
+	got := results["accuracy"]
+	if got.PValue != 0.0 {
+		t.Errorf("p = %v, want 0.0 for perfect separation", got.PValue)
+	}
+	if got.Winner() != ab.Treatment.Name {
+		t.Errorf("winner = %q, want %q", got.Winner(), ab.Treatment.Name)
+	}
+}

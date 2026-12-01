@@ -484,11 +484,8 @@ TEST(ABTestTest, ConfidenceIntervalContainsZeroWhenNoEffect) {
 // The headline case from #829: a correct agent answering in prose must score, and must
 // beat a wrong one. Under the old code both arms scored 0.0.
 TEST(ABTestTest, ScoresACorrectButVerboseAgentAboveAWrongOne) {
-    // Mann-Whitney rather than the t-test deliberately. With every case scoring 1.0 in
-    // one arm and 0.0 in the other, both variances are zero, so Welch's standard error
-    // is zero and t_test()'s `se < 1e-10` guard returns p = 1.0 — the maximum-effect
-    // case reported as no effect. That guard is a separate pre-existing bug (#835),
-    // shared with Go and Rust, and this test must not depend on it either way.
+    // Mann-Whitney keeps this test about scoring rather than about the t-test's
+    // zero-variance branch, which has its own tests below (#835).
     ABTest test(StatisticalTestType::MANN_WHITNEY, SignificanceLevel::P_0_05);
 
     std::shared_ptr<Agent> correct(new CorrectButVerboseAgent());
@@ -506,6 +503,55 @@ TEST(ABTestTest, ScoresACorrectButVerboseAgentAboveAWrongOne) {
     EXPECT_DOUBLE_EQ(result.control.mean, 0.0);
     EXPECT_EQ(result.winner, "treatment");
     EXPECT_TRUE(result.is_significant);
+}
+
+// #835. An always-right arm against an always-wrong one has zero variance in both, so
+// Welch's standard error is 0. t_test() used to return p = 1.0 for any se < 1e-10, so
+// the default test type reported the most decisive result possible as inconclusive
+// while Mann-Whitney, chi-square and bootstrap all called it significant. Different
+// means with zero variance is perfect separation: the limiting p-value is 0.
+TEST(ABTestTest, TTestZeroVarianceDifferentMeansIsSignificant) {
+    ABTest test(StatisticalTestType::T_TEST, SignificanceLevel::P_0_05);
+
+    std::shared_ptr<Agent> correct(new CorrectButVerboseAgent());
+    std::shared_ptr<Agent> wrong(new AlwaysWrongAgent());
+
+    auto result = test.run(wrong, correct, make_test_cases(20), "accuracy").get();
+
+    ASSERT_DOUBLE_EQ(result.control.std_dev, 0.0);
+    ASSERT_DOUBLE_EQ(result.treatment.std_dev, 0.0);
+    EXPECT_EQ(result.p_value, 0.0);
+    EXPECT_TRUE(result.is_significant);
+    EXPECT_EQ(result.winner, "treatment");
+}
+
+// The other half of #835: zero variance with equal means really is no difference.
+TEST(ABTestTest, TTestZeroVarianceEqualMeansIsNoDifference) {
+    ABTest test(StatisticalTestType::T_TEST, SignificanceLevel::P_0_05);
+
+    std::shared_ptr<Agent> correct(new CorrectButVerboseAgent());
+
+    auto result = test.run(correct, correct, make_test_cases(20), "accuracy").get();
+
+    ASSERT_DOUBLE_EQ(result.control.std_dev, 0.0);
+    EXPECT_EQ(result.p_value, 1.0);
+    EXPECT_FALSE(result.is_significant);
+    EXPECT_EQ(result.winner, "inconclusive");
+}
+
+// One sample per arm has no variance estimate. calculate_variance divides by n, so
+// without an n < 2 guard a single case would reach the zero-variance branch and
+// report [0] vs [1] as perfect separation.
+TEST(ABTestTest, TTestSingleCaseIsInconclusive) {
+    ABTest test(StatisticalTestType::T_TEST, SignificanceLevel::P_0_05);
+
+    std::shared_ptr<Agent> correct(new CorrectButVerboseAgent());
+    std::shared_ptr<Agent> wrong(new AlwaysWrongAgent());
+
+    auto result = test.run(wrong, correct, make_test_cases(1), "accuracy").get();
+
+    EXPECT_EQ(result.p_value, 1.0);
+    EXPECT_EQ(result.winner, "inconclusive");
 }
 
 // Scoring must agree with what AccuracyMetric would report for the same interaction —

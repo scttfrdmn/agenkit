@@ -416,19 +416,27 @@ impl ABTest {
         // Welch's t-test (unequal variances)
         let se = ((var1 / n1) + (var2 / n2)).sqrt();
 
-        // A degenerate sample has no t-statistic to speak of. Two ordinary cases reach
-        // here: both arms scoring identically (`se == 0.0` — and since accuracy samples
-        // are 0.0/1.0, ties are common, not exotic), and a single test case per arm
-        // (`statrs` returns NaN variance for n = 1, so `se` is NaN). Either way the
-        // Welch-Satterthwaite `df` comes out NaN, `StudentsT::new` rejects it, and the
-        // whole run used to fail with "Degrees of freedom are NaN". Report "no
-        // detectable difference" instead, matching the `se == 0` and `n == 0` guards
-        // Go's `tTest` already has.
+        // A degenerate sample has no t-statistic to speak of, and the Welch-Satterthwaite
+        // `df` comes out NaN, which `StudentsT::new` rejects — the whole run used to fail
+        // with "Degrees of freedom are NaN". Two ordinary cases reach here, and they
+        // need different answers.
         //
-        // `!se.is_finite()` covers the n = 1 case via that NaN variance, so there is no
-        // separate `n < 2` check — adding one would be unreachable.
-        if se == 0.0 || !se.is_finite() {
+        // A single test case per arm (or none): `statrs` returns NaN variance for
+        // n < 2, so `se` is NaN. There is no variance estimate, so nothing can be
+        // concluded either way — "no detectable difference", as TypeScript, Go and
+        // Zig's `n < 2` guards report.
+        if !se.is_finite() {
             return Ok(1.0);
+        }
+
+        // Neither arm varies (`se == 0.0`; accuracy samples are 0.0/1.0, so this is
+        // common, not exotic). That is not "no difference": an always-right arm against
+        // an always-wrong one is perfect separation, the t-statistic diverges, and the
+        // limiting p-value is 0. Only equal means are no difference. This returned 1.0
+        // for both, reporting the most decisive result as inconclusive while
+        // Mann-Whitney on the same samples called it significant (#835).
+        if se == 0.0 {
+            return Ok(zero_variance_p_value(mean1, mean2));
         }
 
         let t_stat = (mean1 - mean2) / se;
@@ -613,6 +621,21 @@ impl ABTest {
         let upper_idx = (n_resamples as f64 * (1.0 - alpha / 2.0)) as usize;
 
         Ok((diffs[lower_idx], diffs[upper_idx]))
+    }
+}
+
+/// How far apart two arms' means must be, when neither arm varies, to count as a
+/// difference rather than summation rounding. Matches TypeScript's `tTest`, the
+/// reference for this case (#835).
+const ZERO_VARIANCE_MEAN_TOLERANCE: f64 = 1e-4;
+
+/// The t-test p-value when the standard error is exactly zero: `0.0` (perfect
+/// separation) if the means differ, `1.0` (no difference) if they are equal.
+fn zero_variance_p_value(mean1: f64, mean2: f64) -> f64 {
+    if (mean1 - mean2).abs() > ZERO_VARIANCE_MEAN_TOLERANCE {
+        0.0
+    } else {
+        1.0
     }
 }
 
@@ -860,6 +883,49 @@ mod tests {
         assert_eq!(result.treatment.mean, 0.0);
         assert_eq!(result.p_value, 1.0, "n=1 cannot establish significance");
         assert_eq!(result.winner, "inconclusive");
+    }
+
+    #[test]
+    fn test_t_test_zero_variance_equal_means_is_no_difference() {
+        // #835: zero variance with equal means really is no difference. The second
+        // pair is there for summation rounding: a mean of three 0.1s need not be
+        // exactly 0.1, and that must not read as a difference.
+        let ab = ab_test();
+        assert_eq!(ab.t_test(&[1.0, 1.0, 1.0], &[1.0, 1.0]).unwrap(), 1.0);
+        assert_eq!(ab.t_test(&[0.1, 0.1, 0.1], &[0.1, 0.1]).unwrap(), 1.0);
+    }
+
+    #[test]
+    fn test_t_test_zero_variance_different_means_is_perfect_separation() {
+        // #835: `se == 0` was answered with p = 1.0 ("no difference") whatever the
+        // means were. Different means with no variance is perfect separation; the
+        // t-statistic diverges and the limiting p-value is 0.
+        let ab = ab_test();
+        assert_eq!(ab.t_test(&[0.0, 0.0, 0.0], &[1.0, 1.0, 1.0]).unwrap(), 0.0);
+        assert_eq!(ab.t_test(&[0.75, 0.75], &[0.25, 0.25, 0.25]).unwrap(), 0.0);
+    }
+
+    #[tokio::test]
+    async fn test_always_right_beats_always_wrong_under_the_default_t_test() {
+        // #835's reproduction end to end: twenty cases, one arm always right and one
+        // always wrong. The t-test is the default test type, and it reported this as
+        // p = 1.0, winner "inconclusive".
+        let cases: Vec<TestCase> = (0..20)
+            .map(|_| TestCase::new("What is 6 x 7?", "42"))
+            .collect();
+        let wrong: Arc<dyn Agent> = Arc::new(CannedAgent("the answer is 7"));
+        let right: Arc<dyn Agent> = Arc::new(CannedAgent("the answer is 42"));
+
+        let result = ab_test()
+            .run(wrong, right, &cases, "accuracy")
+            .await
+            .unwrap();
+
+        assert_eq!(result.control.mean, 0.0);
+        assert_eq!(result.treatment.mean, 1.0);
+        assert_eq!(result.p_value, 0.0, "perfect separation");
+        assert!(result.is_significant);
+        assert_eq!(result.winner, "treatment");
     }
 
     #[tokio::test]

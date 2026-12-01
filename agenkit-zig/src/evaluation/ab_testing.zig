@@ -257,7 +257,7 @@ pub const ABTest = struct {
         const n2 = @as(f64, @floatFromInt(treatment.sample_size));
 
         const se = @sqrt(var1 / n1 + var2 / n2);
-        if (se == 0.0) return 1.0;
+        if (se == 0.0) return zeroVariancePValue(control.mean, treatment.mean);
 
         const t = mean_diff / se;
 
@@ -291,11 +291,19 @@ pub const ABTest = struct {
         _ = self;
         const mean_diff = treatment.mean - control.mean;
 
+        // ABVariant reports std_dev = 0 for a single sample, so without this guard
+        // n = 1 would reach the zero-variance branch below and report [0] vs [1] as
+        // perfect separation. Same guard as tTest.
+        if (control.sample_size < 2 or treatment.sample_size < 2) {
+            return 1.0; // Not enough samples
+        }
+
         // Simplified bootstrap: use normal approximation
         const pooled_std = @sqrt((control.std_dev * control.std_dev +
             treatment.std_dev * treatment.std_dev) / 2.0);
 
-        if (pooled_std == 0.0) return 1.0;
+        // The same z-statistic as tTest, so the same zero-variance answer (#835).
+        if (pooled_std == 0.0) return zeroVariancePValue(control.mean, treatment.mean);
 
         const z = @abs(mean_diff) / pooled_std;
         return 2.0 * (1.0 - normalCDF(z));
@@ -344,6 +352,21 @@ pub const ABTest = struct {
         self.allocator.destroy(self);
     }
 };
+
+/// How far apart two arms' means must be, when neither arm varies, to count as a
+/// difference rather than summation rounding. Matches TypeScript's `tTest`, the
+/// reference for this case (#835).
+const zero_variance_mean_tolerance: f64 = 1e-4;
+
+/// The p-value when the standard error is zero, i.e. neither arm varies.
+///
+/// That is not the same as "no difference": [0 0 0] against [1 1 1] is perfect
+/// separation, the test statistic diverges, and the limiting p-value is 0. Only equal
+/// means are no difference (p = 1). Returning 1.0 for both reported the most decisive
+/// result possible as inconclusive (#835).
+fn zeroVariancePValue(mean1: f64, mean2: f64) f64 {
+    return if (@abs(mean1 - mean2) > zero_variance_mean_tolerance) 0.0 else 1.0;
+}
 
 /// Normal CDF approximation
 fn normalCDF(z: f64) f64 {
@@ -405,4 +428,49 @@ test "normalCDF approximation" {
 
     const cdf_2 = normalCDF(2.0);
     try std.testing.expectApproxEqAbs(@as(f64, 0.977), cdf_2, 0.01);
+}
+
+/// Runs `test_type` over two sample sets and returns the p-value.
+fn pValueOf(test_type: StatisticalTestType, control: []const f64, treatment: []const f64) !f64 {
+    const ab_test = try ABTest.init(std.testing.allocator, test_type, .p_0_05);
+    defer ab_test.deinit();
+
+    var result = try ab_test.run(control, treatment);
+    defer result.deinit();
+
+    return result.p_value;
+}
+
+test "t-test zero variance with equal means is no difference" {
+    // #835: the half of the zero-variance case where 1.0 was already right.
+    try std.testing.expectEqual(@as(f64, 1.0), try pValueOf(.t_test, &.{ 1.0, 1.0, 1.0 }, &.{ 1.0, 1.0 }));
+    try std.testing.expectEqual(@as(f64, 1.0), try pValueOf(.t_test, &.{ 0.5, 0.5 }, &.{ 0.5, 0.5, 0.5, 0.5 }));
+}
+
+test "t-test zero variance with different means is perfect separation" {
+    // #835: `se == 0` returned 1.0 whatever the means were, so an always-right arm
+    // against an always-wrong one, the most decisive result possible, read as
+    // inconclusive. The limiting p-value of perfect separation is 0.
+    try std.testing.expectEqual(@as(f64, 0.0), try pValueOf(.t_test, &.{ 0.0, 0.0, 0.0 }, &.{ 1.0, 1.0, 1.0 }));
+    try std.testing.expectEqual(@as(f64, 0.0), try pValueOf(.t_test, &.{ 0.75, 0.75 }, &.{ 0.25, 0.25, 0.25 }));
+
+    const ab_test = try ABTest.init(std.testing.allocator, .t_test, .p_0_05);
+    defer ab_test.deinit();
+    var result = try ab_test.run(&.{ 0.0, 0.0, 0.0 }, &.{ 1.0, 1.0, 1.0 });
+    defer result.deinit();
+    try std.testing.expect(result.is_significant);
+    try std.testing.expectEqualStrings("treatment", result.winner);
+}
+
+test "bootstrap zero variance separates equal from different means" {
+    // Same z-statistic as the t-test here, so the same zero-variance answer.
+    try std.testing.expectEqual(@as(f64, 1.0), try pValueOf(.bootstrap, &.{ 1.0, 1.0, 1.0 }, &.{ 1.0, 1.0 }));
+    try std.testing.expectEqual(@as(f64, 0.0), try pValueOf(.bootstrap, &.{ 0.0, 0.0, 0.0 }, &.{ 1.0, 1.0, 1.0 }));
+}
+
+test "a single sample per arm is inconclusive" {
+    // ABVariant reports std_dev = 0 for n = 1; that must not be read as perfect
+    // separation.
+    try std.testing.expectEqual(@as(f64, 1.0), try pValueOf(.t_test, &.{0.0}, &.{1.0}));
+    try std.testing.expectEqual(@as(f64, 1.0), try pValueOf(.bootstrap, &.{0.0}, &.{1.0}));
 }

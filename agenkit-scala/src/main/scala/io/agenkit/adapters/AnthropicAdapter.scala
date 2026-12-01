@@ -16,7 +16,7 @@ import scala.concurrent.{ExecutionContext, Future}
   */
 class AnthropicAdapter(
   apiKey: String,
-  model: String = "claude-opus-4-6",
+  model: String = "claude-sonnet-5-5",
   baseUrl: String = "https://api.anthropic.com",
   maxTokens: Int = 4096,
   anthropicVersion: String = "2023-06-01"

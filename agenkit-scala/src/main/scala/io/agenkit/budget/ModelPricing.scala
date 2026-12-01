@@ -74,6 +74,13 @@ final case class UsageCost(input: Double, output: Double, cacheRead: Double, cac
   * than global ones. Call [[setRates]] with the exact ID you use when the list
   * price is not what you pay.
   *
+  * Local inference is free: a response from one of the
+  * [[ModelPricing.FreeSystems]], or with a model ID starting with one of the
+  * [[ModelPricing.FreeModelPrefixes]], costs $0 and is never an unknown model
+  * (#1148). See [[ModelPricing.isFree]]. Explicit rates (set with [[setRates]],
+  * or an `initial` entry that differs from the built-in table) take precedence
+  * over this rule, and it takes precedence over the built-in table.
+  *
   * {{{
   * val table = PricingTable()
   * table.setRates("us.anthropic.claude-sonnet-5", ModelRates(2.20, 11.00))
@@ -84,14 +91,26 @@ final class PricingTable(initial: Map[String, ModelRates] = ModelPricing.default
   private val logger = LoggerFactory.getLogger(classOf[PricingTable])
   private val table  = AtomicReference(initial)
 
+  /** The rates the user configured, which win over the free rule: every
+    * [[setRates]] call, and each `initial` entry that is not a built-in row.
+    */
+  private val explicit = AtomicReference(
+    initial.filter { case (id, r) => !ModelPricing.defaultRates.get(id).contains(r) }
+  )
+
   /** The rates for `model`, or `None` when it has no known price. Matching is
     * exact first, then by [[ModelPricing.normalizeModelId]].
     */
-  def rates(model: String): Option[ModelRates] =
-    val t = table.get()
-    def known(id: String): Option[ModelRates] =
-      if id == ModelPricing.DefaultKey then None else t.get(id)
-    known(model).orElse(known(ModelPricing.normalizeModelId(model)))
+  def rates(model: String): Option[ModelRates] = PricingTable.lookup(table.get(), model)
+
+  /** The rates a response from `model`, served by `system`, is charged at. In
+    * order of precedence: explicit rates; $0 for a free response
+    * ([[ModelPricing.isFree]]); the built-in table. `None` for an unknown model.
+    */
+  private[budget] def responseRates(model: String, system: Option[String] = None): Option[ModelRates] =
+    PricingTable.lookup(explicit.get(), model)
+      .orElse(Option.when(ModelPricing.isFree(model, system))(ModelPricing.FreeRates))
+      .orElse(rates(model))
 
   /** The fallback rates used for unknown models under
     * [[UnknownModelPolicy.DefaultPrice]].
@@ -122,15 +141,18 @@ final class PricingTable(initial: Map[String, ModelRates] = ModelPricing.default
     */
   def setRates(model: String, rates: ModelRates): Unit =
     table.updateAndGet(_.updated(model, rates))
+    explicit.updateAndGet(_.updated(model, rates))
     ()
 
-  /** Cost of `usage` for `model`. Unknown models use [[defaultRates]] and log a
-    * warning; `BudgetLimiter` applies its [[UnknownModelPolicy]] instead.
+  /** Cost of `usage` for `model`. A free model ID ([[ModelPricing.isFree]])
+    * costs $0 unless it has explicit rates; unknown models use
+    * [[defaultRates]] and log a warning. `BudgetLimiter` applies its
+    * [[UnknownModelPolicy]] instead.
     */
   def cost(model: String, usage: TokenUsage): UsageCost = ratesOrDefault(model).cost(usage)
 
-  /** Input-plus-output cost in dollars. Unknown models use [[defaultRates]] and
-    * log a warning.
+  /** Input-plus-output cost in dollars. A free model ID costs $0; unknown
+    * models use [[defaultRates]] and log a warning.
     */
   def estimateCost(model: String, inputTokens: Long, outputTokens: Long): Double =
     cost(model, TokenUsage(inputTokens, outputTokens, inputTokens + outputTokens, 0L, 0L)).total
@@ -139,18 +161,61 @@ final class PricingTable(initial: Map[String, ModelRates] = ModelPricing.default
   def models: List[String] =
     table.get().keys.filterNot(_ == ModelPricing.DefaultKey).toList.sorted
 
-  /** The rates for `model`, or [[defaultRates]] with a logged warning. */
+  /** [[responseRates]] for `model` with no system, else [[defaultRates]] with a
+    * logged warning.
+    */
   private[budget] def ratesOrDefault(model: String): ModelRates =
-    rates(model).getOrElse {
+    responseRates(model).getOrElse {
       logger.warn(s"Unknown model '$model', using default pricing")
       defaultRates
     }
+
+object PricingTable:
+  /** Matches `model` exactly, then by [[ModelPricing.normalizeModelId]];
+    * `"default"` is never a model.
+    */
+  private[budget] def lookup(t: Map[String, ModelRates], model: String): Option[ModelRates] =
+    def known(id: String): Option[ModelRates] =
+      if id == ModelPricing.DefaultKey then None else t.get(id)
+    known(model).orElse(known(ModelPricing.normalizeModelId(model)))
 
 object ModelPricing:
   /** The table key of the fallback rates for unknown models. */
   val DefaultKey = "default"
 
   private[budget] val FallbackRates = ModelRates(0.01, 0.01)
+
+  /** The response metadata key naming the provider that served it
+    * (OpenTelemetry `gen_ai.system`), spelled as Python's
+    * `METADATA_KEY_GEN_AI_SYSTEM` and Go's `agenkit.MetadataKeyGenAISystem`.
+    */
+  val GenAiSystemMetadataKey = "gen_ai_system"
+
+  /** Providers whose responses cost nothing (local inference), in lower case.
+    * Matched ignoring case against a response's [[GenAiSystemMetadataKey]]
+    * metadata.
+    */
+  val FreeSystems: Set[String] = Set("ollama", "ollama_chat")
+
+  /** Model ID prefixes that LiteLLM routes to a free provider (`ollama/llama2`),
+    * in lower case. Matched ignoring case.
+    */
+  val FreeModelPrefixes: List[String] = List("ollama/", "ollama_chat/")
+
+  /** The all-zero rates of a free response. */
+  private[budget] val FreeRates = ModelRates(0.0, 0.0, cacheRead = Some(0.0), cacheWrite = Some(0.0))
+
+  /** True when a response costs nothing: its `system` (the
+    * [[GenAiSystemMetadataKey]] metadata) is one of the [[FreeSystems]], or
+    * `model` starts with one of the [[FreeModelPrefixes]], both ignoring case.
+    * Explicit rates for the model (`PricingTable.setRates`) still take precedence.
+    */
+  def isFree(model: String, system: Option[String] = None): Boolean =
+    system.exists(s => FreeSystems.contains(s.trim.toLowerCase(java.util.Locale.ROOT))) ||
+      Option(model).exists { m =>
+        val id = m.trim.toLowerCase(java.util.Locale.ROOT)
+        FreeModelPrefixes.exists(id.startsWith)
+      }
 
   /** Rates for a Claude model with an explicit cache price list, in the column
     * order of Anthropic's price page: input, output, 5m cache write, cache read.
@@ -169,6 +234,7 @@ object ModelPricing:
     */
   val defaultRates: Map[String, ModelRates] = Map(
     // OpenAI
+    "gpt-6-luna"    -> ModelRates(0.10, 0.50, cacheRead = Some(0.01)),
     "gpt-4o"        -> ModelRates(5.00, 15.00),
     "gpt-4o-mini"   -> ModelRates(0.15, 0.60),
     "gpt-3.5-turbo" -> ModelRates(0.50, 1.50),
@@ -199,6 +265,9 @@ object ModelPricing:
     "claude-haiku-5-5"  -> haiku55,
     "claude-haiku-4-5"  -> claude(1.00, 5.00, 1.25, 0.10),
     "claude-haiku-3"    -> ModelRates(0.25, 1.25),
+
+    // Google: the rates from 2027-01-01 (0.75/3.75 until then), so a hard cap never under-counts.
+    "gemini-3.6-flash" -> ModelRates(1.50, 7.50, cacheRead = Some(0.15)),
 
     // Generic fallback, used only for unknown models (see UnknownModelPolicy)
     DefaultKey -> FallbackRates

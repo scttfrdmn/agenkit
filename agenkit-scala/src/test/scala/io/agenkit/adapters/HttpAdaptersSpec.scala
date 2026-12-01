@@ -84,7 +84,7 @@ class HttpAdaptersSpec extends AnyFunSuite with Matchers:
     withStub("/v1/messages", resp): (baseUrl, _) =>
       val adapter = AnthropicAdapter(apiKey = "k", baseUrl = baseUrl)
       val out     = Await.result(adapter.complete(List(Message.user("hello"))), 10.seconds)
-      out.metadata("model") shouldBe "claude-opus-4-6"
+      out.metadata("model") shouldBe "claude-sonnet-5-5"
       TokenUsage.fromMessage(out) shouldBe None
 
   test("OpenAiAdapter reports model and usage metadata"):

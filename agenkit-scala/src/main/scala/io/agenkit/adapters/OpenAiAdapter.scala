@@ -14,7 +14,7 @@ import scala.concurrent.{ExecutionContext, Future}
   */
 class OpenAiAdapter(
   apiKey: String,
-  model: String = "gpt-4o",
+  model: String = "gpt-6-luna",
   baseUrl: String = "https://api.openai.com/v1"
 ) extends LlmClient:
 

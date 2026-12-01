@@ -76,10 +76,11 @@ export function costOfUsage(rates: ModelRates, usage: Usage): UsageCost {
   return { ...cost, total: cost.input + cost.output + cost.cacheRead + cost.cacheWrite };
 }
 
-// Trailing snapshot date (claude-sonnet-4-20250514) and Bedrock model version
-// (-v1:0, -v2).
+// Trailing snapshot date (claude-sonnet-4-20250514), Bedrock model version
+// (-v1:0, -v2) and OpenAI dated snapshot (gpt-4o-2024-08-06).
 const DATE_SUFFIX = /-\d{8}$/;
 const VERSION_SUFFIX = /-v\d+(:\d+)?$/;
+const OPENAI_DATE_SUFFIX = /-\d{4}-\d{2}-\d{2}$/;
 const ANTHROPIC_PREFIX = 'anthropic.';
 
 /**
@@ -89,13 +90,16 @@ const ANTHROPIC_PREFIX = 'anthropic.';
  * Strips, in order: an ARN prefix (keeping the part after the last `/`), a
  * Vertex `@version` suffix, anything up to and including a Bedrock
  * `anthropic.` provider prefix (which also removes geo prefixes such as `us.`,
- * `eu.`, `apac.` and `global.`), a Bedrock version suffix such as `-v1:0`, and
- * a trailing 8-digit snapshot date. Mirrors Go's `budget.NormalizeModelID`.
+ * `eu.`, `apac.` and `global.`), a Bedrock version suffix such as `-v1:0`, a
+ * trailing 8-digit snapshot date, and a trailing OpenAI `-YYYY-MM-DD` snapshot
+ * date (the OpenAI adapters report the dated served ID). Mirrors Go's
+ * `budget.NormalizeModelID`, plus the OpenAI date rule.
  *
  * Example:
  *   normalizeModelId('us.anthropic.claude-sonnet-5');              // 'claude-sonnet-5'
  *   normalizeModelId('anthropic.claude-sonnet-4-5-20250929-v1:0'); // 'claude-sonnet-4-5'
  *   normalizeModelId('claude-opus-4-5@20251101');                  // 'claude-opus-4-5'
+ *   normalizeModelId('gpt-4o-2024-08-06');                         // 'gpt-4o'
  */
 export function normalizeModelId(id: string): string {
   let out = id.trim();
@@ -113,7 +117,7 @@ export function normalizeModelId(id: string): string {
   if (marker >= 0) {
     out = out.slice(marker + ANTHROPIC_PREFIX.length);
   }
-  return out.replace(VERSION_SUFFIX, '').replace(DATE_SUFFIX, '');
+  return out.replace(VERSION_SUFFIX, '').replace(DATE_SUFFIX, '').replace(OPENAI_DATE_SUFFIX, '');
 }
 
 /** Rates for a Claude model with an explicit cache price list. */

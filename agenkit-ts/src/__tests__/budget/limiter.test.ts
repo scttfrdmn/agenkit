@@ -369,6 +369,22 @@ const ADAPTER_SHAPES: ShapeCase[] = [
     want: 12.5,
   },
   {
+    // The API reports the dated snapshot it served, not the requested alias.
+    adapter: 'adapters/openai.ts (dated served ID gpt-4o-2024-08-06)',
+    make: () => {
+      const a = new OpenAIAdapter({ apiKey: 'test-key', model: 'gpt-4o' });
+      setClient(a, {
+        chat: {
+          completions: {
+            create: vi.fn().mockResolvedValue(openaiResponse('gpt-4o-2024-08-06')),
+          },
+        },
+      });
+      return a;
+    },
+    want: 12.5,
+  },
+  {
     adapter: 'llm/openai.ts (flat input_tokens/output_tokens)',
     make: () => {
       const a = new OpenAIAgent({ apiKey: 'test-key' });

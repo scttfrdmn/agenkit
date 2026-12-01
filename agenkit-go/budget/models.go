@@ -117,6 +117,7 @@ func NewModelPricing() *ModelPricing {
 	return &ModelPricing{
 		pricing: map[string]ModelRates{
 			// OpenAI
+			"gpt-6-luna":    {Input: 0.10, Output: 0.50, CacheRead: 0.01},
 			"gpt-4o":        {Input: 2.50, Output: 10.00},
 			"gpt-4-turbo":   {Input: 10.00, Output: 30.00},
 			"gpt-3.5-turbo": {Input: 0.50, Output: 1.50},
@@ -151,6 +152,8 @@ func NewModelPricing() *ModelPricing {
 			"claude-haiku-3":    {Input: 0.25, Output: 1.25},
 
 			// Google
+			// gemini-3.6-flash: 2027-01-01 rate (0.75/3.75 through 2026-12-31), so a hard cap never under-counts.
+			"gemini-3.6-flash":     {Input: 1.50, Output: 7.50, CacheRead: 0.15},
 			"gemini-2.0-flash-exp": {Input: 0.00, Output: 0.00}, // Free tier
 			"gemini-pro":           {Input: 0.50, Output: 1.50},
 
@@ -158,6 +161,37 @@ func NewModelPricing() *ModelPricing {
 			"default": {Input: 0.01, Output: 0.01},
 		},
 	}
+}
+
+// freeSystems lists the gen_ai systems (agenkit.MetadataKeyGenAISystem, as the
+// LLM adapters stamp it on response metadata) whose calls cost nothing: local
+// inference. Matching is case-insensitive. A response from one of them is
+// recorded at $0 and never fails with UnknownModelError, so a hard cap does not
+// reject a local model for having no price (#1148). Its tokens are still
+// recorded.
+var freeSystems = []string{"ollama"}
+
+// freeModelPrefixes lists the LiteLLM routing prefixes that send a call to a
+// free system, as in "ollama/llama2". Matching is case-insensitive.
+var freeModelPrefixes = []string{"ollama/", "ollama_chat/"}
+
+// isFree reports whether a response costs nothing: system is in freeSystems,
+// or one of models starts with a freeModelPrefixes entry.
+func isFree(system string, models ...string) bool {
+	for _, s := range freeSystems {
+		if strings.EqualFold(system, s) {
+			return true
+		}
+	}
+	for _, m := range models {
+		m = strings.ToLower(strings.TrimSpace(m))
+		for _, p := range freeModelPrefixes {
+			if strings.HasPrefix(m, p) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 var (

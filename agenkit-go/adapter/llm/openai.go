@@ -17,7 +17,7 @@ import (
 //
 // Example:
 //
-//	llm := NewOpenAILLM("sk-...", "gpt-4o")
+//	llm := NewOpenAILLM("sk-...", "gpt-6-luna")
 //	messages := []*agenkit.Message{
 //	    agenkit.NewMessage("user", "Hello!"),
 //	}
@@ -57,15 +57,15 @@ type OpenAILLM struct {
 //
 // Parameters:
 //   - apiKey: OpenAI API key. If empty, will use OPENAI_API_KEY env var
-//   - model: Model identifier (e.g., "gpt-4o", "gpt-4o-mini")
+//   - model: Model identifier (e.g., "gpt-6-luna")
 //
 // Example:
 //
-//	llm := NewOpenAILLM("sk-...", "gpt-4o")
+//	llm := NewOpenAILLM("sk-...", "gpt-6-luna")
 func NewOpenAILLM(apiKey, model string) *OpenAILLM {
 	client := openai.NewClient(apiKey)
 	if model == "" {
-		model = "gpt-4o"
+		model = "gpt-6-luna"
 	}
 	return &OpenAILLM{
 		client: client,
@@ -170,7 +170,7 @@ func (o *OpenAILLM) Complete(ctx context.Context, messages []*agenkit.Message, o
 	response.Metadata["id"] = resp.ID
 
 	// GenAI semconv promotion (#782). resp.Model is the model OpenAI actually
-	// served, which can differ from the requested alias (e.g. "gpt-4o"
+	// served, which can differ from the requested alias (e.g. "gpt-6-luna"
 	// resolving to a dated snapshot) — both request and response model are
 	// recorded, even when equal, per docs/OTEL_CONVENTION.md.
 	response.Metadata[agenkit.MetadataKeyGenAISystem] = "openai"
@@ -331,7 +331,7 @@ func (o *OpenAILLM) convertMessages(messages []*agenkit.Message) []openai.ChatCo
 //
 // Example:
 //
-//	llm := NewOpenAILLM("sk-...", "gpt-4o")
+//	llm := NewOpenAILLM("sk-...", "gpt-6-luna")
 //	client := llm.Unwrap().(*openai.Client)
 //	// Use OpenAI-specific features
 //	resp, err := client.CreateChatCompletion(...)

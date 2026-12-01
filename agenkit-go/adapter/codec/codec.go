@@ -59,6 +59,97 @@ func EncodeMessage(msg *agenkit.Message) MessageData {
 	}
 }
 
+// MessageDataFromMap converts a JSON-decoded message object, such as an
+// envelope's payload["message"], to MessageData, checking each field's type
+// instead of asserting it.
+//
+// Fields:
+//   - role, content: required strings. Go's wire form carries content as a
+//     string (see EncodeMessage), so structured content (an array or object)
+//     is rejected rather than silently flattened.
+//   - metadata: optional. A JSON object (map[string]interface{}) or the
+//     map[string]string the gRPC transport produces. Absent or null becomes an
+//     empty map.
+//   - timestamp: optional string. Absent or null becomes "", which
+//     DecodeMessage replaces with the current time.
+//
+// Any other type for a field is an error, so a missing or malformed field in
+// client- or server-supplied JSON is reported instead of panicking.
+func MessageDataFromMap(m map[string]interface{}) (MessageData, error) {
+	role, err := requiredString(m, "role")
+	if err != nil {
+		return MessageData{}, err
+	}
+	content, err := requiredString(m, "content")
+	if err != nil {
+		return MessageData{}, err
+	}
+
+	data := MessageData{Role: role, Content: content}
+
+	switch metadata := m["metadata"].(type) {
+	case nil:
+		data.Metadata = make(map[string]interface{})
+	case map[string]interface{}:
+		if metadata == nil {
+			metadata = make(map[string]interface{})
+		}
+		data.Metadata = metadata
+	case map[string]string:
+		data.Metadata = make(map[string]interface{}, len(metadata))
+		for k, v := range metadata {
+			data.Metadata[k] = v
+		}
+	default:
+		return MessageData{}, fmt.Errorf("field %q must be an object, got %s", "metadata", jsonTypeName(metadata))
+	}
+
+	switch timestamp := m["timestamp"].(type) {
+	case nil:
+	case string:
+		data.Timestamp = timestamp
+	default:
+		return MessageData{}, fmt.Errorf("field %q must be a string, got %s", "timestamp", jsonTypeName(timestamp))
+	}
+
+	return data, nil
+}
+
+// requiredString returns m[key] if it is a string, or an error naming the
+// field if it is absent, null, or another type.
+func requiredString(m map[string]interface{}, key string) (string, error) {
+	v, ok := m[key]
+	if !ok || v == nil {
+		return "", fmt.Errorf("missing required field %q", key)
+	}
+	s, ok := v.(string)
+	if !ok {
+		return "", fmt.Errorf("field %q must be a string, got %s", key, jsonTypeName(v))
+	}
+	return s, nil
+}
+
+// jsonTypeName names v's JSON type for error messages, falling back to the Go
+// type for values that did not come from encoding/json.
+func jsonTypeName(v interface{}) string {
+	switch v.(type) {
+	case nil:
+		return "null"
+	case bool:
+		return "boolean"
+	case float64, json.Number:
+		return "number"
+	case string:
+		return "string"
+	case []interface{}:
+		return "array"
+	case map[string]interface{}:
+		return "object"
+	default:
+		return fmt.Sprintf("%T", v)
+	}
+}
+
 // DecodeMessage converts serialized message data to a Message.
 func DecodeMessage(data MessageData) (*agenkit.Message, error) {
 	timestamp, err := time.Parse(time.RFC3339Nano, data.Timestamp)

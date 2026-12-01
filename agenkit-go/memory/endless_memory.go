@@ -2,7 +2,9 @@ package memory
 
 import (
 	"context"
+	"fmt"
 
+	"github.com/scttfrdmn/agenkit/agenkit-go/adapter/codec"
 	"github.com/scttfrdmn/agenkit/agenkit-go/agenkit"
 )
 
@@ -83,15 +85,19 @@ func (e *EndlessMemory) messageToMap(message agenkit.Message) map[string]interfa
 	}
 }
 
-// mapToMessage converts a map from endless to Message.
-func (e *EndlessMemory) mapToMessage(data map[string]interface{}) agenkit.Message {
-	role, _ := data["role"].(string)
-	content, _ := data["content"].(string)
+// mapToMessage converts a map from endless to Message. A map missing role or
+// content, or holding a field of the wrong type, is an error rather than a
+// message with empty fields (#1175).
+func (e *EndlessMemory) mapToMessage(data map[string]interface{}) (agenkit.Message, error) {
+	msgData, err := codec.MessageDataFromMap(data)
+	if err != nil {
+		return agenkit.Message{}, err
+	}
 
 	return agenkit.Message{
-		Role:    role,
-		Content: content,
-	}
+		Role:    msgData.Role,
+		Content: msgData.Content,
+	}, nil
 }
 
 // Store saves a message in endless compressed context.
@@ -140,8 +146,12 @@ func (e *EndlessMemory) Retrieve(ctx context.Context, sessionID string, opts Ret
 
 	// Convert to Messages
 	messages := make([]agenkit.Message, 0, len(results))
-	for _, data := range results {
-		messages = append(messages, e.mapToMessage(data))
+	for i, data := range results {
+		message, err := e.mapToMessage(data)
+		if err != nil {
+			return nil, fmt.Errorf("malformed message %d from endless: %w", i, err)
+		}
+		messages = append(messages, message)
 	}
 
 	return messages, nil

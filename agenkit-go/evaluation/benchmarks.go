@@ -525,20 +525,23 @@ func (s *BenchmarkSuite) GenerateAllTestCases() ([]map[string]interface{}, error
 
 		// Convert to map format and tag with benchmark name
 		for _, testCase := range cases {
+			// Add benchmark metadata. Check the typed map, not the interface
+			// stored in caseMap: a nil map[string]interface{} boxed in an
+			// interface is non-nil, so the old caseMap["metadata"] == nil check
+			// missed it and the writes below panicked on a nil map (#1175).
+			metadata := testCase.Metadata
+			if metadata == nil {
+				metadata = make(map[string]interface{})
+			}
+			metadata["benchmark_name"] = benchmark.Name()
+			metadata["suite_name"] = s.suiteName
+
 			caseMap := map[string]interface{}{
 				"input":    testCase.Input,
 				"expected": testCase.Expected,
-				"metadata": testCase.Metadata,
+				"metadata": metadata,
 				"tags":     testCase.Tags,
 			}
-
-			// Add benchmark metadata
-			if caseMap["metadata"] == nil {
-				caseMap["metadata"] = make(map[string]interface{})
-			}
-			metadata := caseMap["metadata"].(map[string]interface{})
-			metadata["benchmark_name"] = benchmark.Name()
-			metadata["suite_name"] = s.suiteName
 
 			allCases = append(allCases, caseMap)
 		}

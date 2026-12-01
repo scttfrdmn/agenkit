@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/scttfrdmn/agenkit/agenkit-go/adapter/codec"
 	"github.com/scttfrdmn/agenkit/agenkit-go/agenkit"
 )
 
@@ -51,13 +52,36 @@ func InteractionRecordFromDict(data map[string]interface{}) (*InteractionRecord,
 		return nil, err
 	}
 
+	// A corrupt or truncated record must return an error, not panic (#1175).
+	interactionID, ok := data["interaction_id"].(string)
+	if !ok {
+		return nil, fmt.Errorf("missing or invalid interaction_id")
+	}
+	sessionID, ok := data["session_id"].(string)
+	if !ok {
+		return nil, fmt.Errorf("missing or invalid session_id")
+	}
+	inputMessage, ok := data["input_message"].(map[string]interface{})
+	if !ok {
+		return nil, fmt.Errorf("missing or invalid input_message")
+	}
+	outputMessage, ok := data["output_message"].(map[string]interface{})
+	if !ok {
+		return nil, fmt.Errorf("missing or invalid output_message")
+	}
+	// encoding/json decodes every JSON number into float64.
+	latencyMs, ok := data["latency_ms"].(float64)
+	if !ok {
+		return nil, fmt.Errorf("missing or invalid latency_ms")
+	}
+
 	return &InteractionRecord{
-		InteractionID: data["interaction_id"].(string),
-		SessionID:     data["session_id"].(string),
-		InputMessage:  data["input_message"].(map[string]interface{}),
-		OutputMessage: data["output_message"].(map[string]interface{}),
+		InteractionID: interactionID,
+		SessionID:     sessionID,
+		InputMessage:  inputMessage,
+		OutputMessage: outputMessage,
 		Timestamp:     timestamp,
-		LatencyMs:     data["latency_ms"].(float64),
+		LatencyMs:     latencyMs,
 		Metadata:      getMapOrEmpty(data, "metadata"),
 	}, nil
 }
@@ -153,9 +177,18 @@ func SessionRecordingFromDict(data map[string]interface{}) (*SessionRecording, e
 		}
 	}
 
+	sessionID, ok := data["session_id"].(string)
+	if !ok {
+		return nil, fmt.Errorf("missing or invalid session_id")
+	}
+	agentName, ok := data["agent_name"].(string)
+	if !ok {
+		return nil, fmt.Errorf("missing or invalid agent_name")
+	}
+
 	return &SessionRecording{
-		SessionID:    data["session_id"].(string),
-		AgentName:    data["agent_name"].(string),
+		SessionID:    sessionID,
+		AgentName:    agentName,
 		StartTime:    startTime,
 		EndTime:      endTime,
 		Interactions: interactions,
@@ -646,12 +679,17 @@ func (r *SessionReplay) Replay(recording *SessionRecording, agent agenkit.Agent,
 		"error_count":         0,
 	}
 
-	for _, interaction := range recording.Interactions {
-		// Reconstruct input message
+	for i, interaction := range recording.Interactions {
+		// Reconstruct input message. A recorded message missing role or
+		// content is an error, not a panic (#1175).
+		msgData, err := codec.MessageDataFromMap(interaction.InputMessage)
+		if err != nil {
+			return nil, fmt.Errorf("interaction %d: invalid input message: %w", i, err)
+		}
 		inputMsg := &agenkit.Message{
-			Role:     interaction.InputMessage["role"].(string),
-			Content:  interaction.InputMessage["content"].(string),
-			Metadata: getMapOrEmpty(interaction.InputMessage, "metadata"),
+			Role:     msgData.Role,
+			Content:  msgData.Content,
+			Metadata: msgData.Metadata,
 		}
 
 		// Replay through agent

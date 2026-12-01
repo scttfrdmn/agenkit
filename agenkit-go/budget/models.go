@@ -165,6 +165,8 @@ var (
 	dateSuffix = regexp.MustCompile(`-\d{8}$`)
 	// versionSuffix matches a trailing Bedrock model version: -v1:0, -v2.
 	versionSuffix = regexp.MustCompile(`-v\d+(:\d+)?$`)
+	// isoDateSuffix matches a trailing OpenAI snapshot date: gpt-4o-2024-08-06.
+	isoDateSuffix = regexp.MustCompile(`-\d{4}-\d{2}-\d{2}$`)
 )
 
 // NormalizeModelID reduces a provider-specific model ID to the base model
@@ -172,13 +174,15 @@ var (
 // part after the last "/"), a Vertex "@version" suffix, anything up to and
 // including a Bedrock "anthropic." provider prefix (which also removes geo
 // prefixes such as "us.", "eu.", "apac." and "global."), a Bedrock version
-// suffix such as "-v1:0", and a trailing 8-digit snapshot date.
+// suffix such as "-v1:0", and a trailing snapshot date, either 8 digits
+// (claude-sonnet-4-20250514) or OpenAI's YYYY-MM-DD (gpt-4o-2024-08-06).
 //
 // Examples:
 //
 //	us.anthropic.claude-sonnet-5                      -> claude-sonnet-5
 //	anthropic.claude-sonnet-4-5-20250929-v1:0         -> claude-sonnet-4-5
 //	claude-opus-4-5@20251101                          -> claude-opus-4-5
+//	gpt-4o-2024-08-06                                 -> gpt-4o
 //	arn:aws:bedrock:us-east-1:1:inference-profile/global.anthropic.claude-opus-5-5
 //	                                                  -> claude-opus-5-5
 func NormalizeModelID(id string) string {
@@ -196,6 +200,7 @@ func NormalizeModelID(id string) string {
 	}
 	id = versionSuffix.ReplaceAllString(id, "")
 	id = dateSuffix.ReplaceAllString(id, "")
+	id = isoDateSuffix.ReplaceAllString(id, "")
 	return id
 }
 

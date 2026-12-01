@@ -18,6 +18,8 @@ logger = logging.getLogger(__name__)
 # (-v1:0, -v2).
 _DATE_SUFFIX = re.compile(r"-\d{8}$")
 _VERSION_SUFFIX = re.compile(r"-v\d+(:\d+)?$")
+# Trailing OpenAI snapshot date: gpt-4o-2024-08-06.
+_ISO_DATE_SUFFIX = re.compile(r"-\d{4}-\d{2}-\d{2}$")
 
 
 def normalize_model_id(model_id: str) -> str:
@@ -28,7 +30,9 @@ def normalize_model_id(model_id: str) -> str:
     Vertex ``@version`` suffix, anything up to and including a Bedrock
     ``anthropic.`` provider prefix (which also removes geo prefixes such as
     ``us.``, ``eu.``, ``apac.`` and ``global.``), a Bedrock version suffix such
-    as ``-v1:0``, and a trailing 8-digit snapshot date. Mirrors Go's
+    as ``-v1:0``, and a trailing snapshot date, either 8 digits
+    (``claude-sonnet-4-20250514``) or OpenAI's ``YYYY-MM-DD``
+    (``gpt-4o-2024-08-06``). Mirrors Go's
     ``budget.NormalizeModelID``.
 
     Example:
@@ -45,7 +49,8 @@ def normalize_model_id(model_id: str) -> str:
     if marker >= 0:
         model_id = model_id[marker + len("anthropic.") :]
     model_id = _VERSION_SUFFIX.sub("", model_id)
-    return _DATE_SUFFIX.sub("", model_id)
+    model_id = _DATE_SUFFIX.sub("", model_id)
+    return _ISO_DATE_SUFFIX.sub("", model_id)
 
 
 @dataclass(frozen=True)

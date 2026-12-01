@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Go (v0.92.4) and Python (v0.92.5) regression: a hard-cap
+  `BudgetLimiter` raised `UnknownModelError` on every OpenAI response**
+  (#1131). The OpenAI, OpenAI-compatible and LiteLLM adapters report the
+  served model ID, which is dated (`gpt-4o-2024-08-06`). The model-ID
+  normalizer stripped only 8-digit dates, so that ID had no price, and the
+  `"error"` policy rejected it. Python's `action` defaults to `"error"`, so
+  any Python limiter wrapping an OpenAI agent was affected. Before v0.92.4
+  these responses were silently priced at $0.01 per million tokens.
+  `NormalizeModelID`/`normalize_model_id` now also strip a trailing
+  `-YYYY-MM-DD`.
+
 ## [v0.92.5] - 2026-11-30
 
 Patch release: Python budget enforcement fix, the Python half of #1131 and

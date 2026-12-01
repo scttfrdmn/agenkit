@@ -23,6 +23,8 @@ func TestNormalizeModelID(t *testing.T) {
 		"arn:aws:bedrock:us-east-1:123456789012:inference-profile/global.anthropic.claude-opus-5-5": "claude-opus-5-5",
 		"meta.llama3-1-70b-instruct-v1:0": "meta.llama3-1-70b-instruct",
 		"gpt-4o":                          "gpt-4o",
+		"gpt-4o-2024-08-06":               "gpt-4o",
+		"o3-2025-04-16":                   "o3",
 	}
 	for in, want := range cases {
 		if got := NormalizeModelID(in); got != want {

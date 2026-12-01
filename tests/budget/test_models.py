@@ -208,6 +208,8 @@ def test_realistic_30_hour_scenario():
             "claude-opus-5-5",
         ),
         ("meta.llama3-1-70b-instruct-v1:0", "meta.llama3-1-70b-instruct"),
+        ("gpt-4o-2024-08-06", "gpt-4o"),
+        ("o3-2025-04-16", "o3"),
     ],
 )
 def test_normalize_model_id(model_id, expected):

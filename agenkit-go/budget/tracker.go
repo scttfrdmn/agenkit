@@ -5,6 +5,8 @@ import (
 	"sort"
 	"sync"
 	"time"
+
+	"github.com/scttfrdmn/agenkit/agenkit-go/agenkit"
 )
 
 // Cost represents a single cost record.
@@ -16,9 +18,13 @@ import (
 //   - InputTokens: Number of input tokens
 //   - OutputTokens: Number of output tokens
 //   - ThinkingTokens: Number of thinking/reasoning tokens (o3, Claude 4 extended)
+//   - CacheReadTokens: Prompt tokens served from a provider prompt cache
+//   - CacheCreationTokens: Prompt tokens written to a provider prompt cache
 //   - InputCost: Cost for input tokens ($)
 //   - OutputCost: Cost for output tokens ($)
 //   - ThinkingCost: Cost for thinking tokens ($)
+//   - CacheReadCost: Cost for cache read tokens ($)
+//   - CacheCreationCost: Cost for cache write tokens ($)
 //   - TotalCost: Total cost ($)
 //   - Timestamp: When cost was recorded
 //   - Metadata: Additional metadata
@@ -35,23 +41,32 @@ type Cost struct {
 	TotalCost      float64
 	Timestamp      time.Time
 	Metadata       map[string]interface{}
+
+	CacheReadTokens     int
+	CacheCreationTokens int
+	CacheReadCost       float64
+	CacheCreationCost   float64
 }
 
 // ToMap converts Cost to a map for serialization.
 func (c *Cost) ToMap() map[string]interface{} {
 	return map[string]interface{}{
-		"session_id":      c.SessionID,
-		"agent_name":      c.AgentName,
-		"model":           c.Model,
-		"input_tokens":    c.InputTokens,
-		"output_tokens":   c.OutputTokens,
-		"thinking_tokens": c.ThinkingTokens,
-		"input_cost":      c.InputCost,
-		"output_cost":     c.OutputCost,
-		"thinking_cost":   c.ThinkingCost,
-		"total_cost":      c.TotalCost,
-		"timestamp":       c.Timestamp.Format(time.RFC3339),
-		"metadata":        c.Metadata,
+		"session_id":            c.SessionID,
+		"agent_name":            c.AgentName,
+		"model":                 c.Model,
+		"input_tokens":          c.InputTokens,
+		"output_tokens":         c.OutputTokens,
+		"thinking_tokens":       c.ThinkingTokens,
+		"input_cost":            c.InputCost,
+		"output_cost":           c.OutputCost,
+		"thinking_cost":         c.ThinkingCost,
+		"cache_read_tokens":     c.CacheReadTokens,
+		"cache_creation_tokens": c.CacheCreationTokens,
+		"cache_read_cost":       c.CacheReadCost,
+		"cache_creation_cost":   c.CacheCreationCost,
+		"total_cost":            c.TotalCost,
+		"timestamp":             c.Timestamp.Format(time.RFC3339),
+		"metadata":              c.Metadata,
 	}
 }
 
@@ -158,6 +173,70 @@ func NewCostTracker(storage Storage) *CostTracker {
 		storage:      storage,
 		modelPricing: NewModelPricing(),
 	}
+}
+
+// Pricing returns the tracker's model pricing, so callers can price models
+// that are not in the default table:
+//
+//	tracker.Pricing().SetRates("us.anthropic.claude-sonnet-5", budget.ModelRates{Input: 2.20, Output: 11.00})
+func (t *CostTracker) Pricing() *ModelPricing {
+	return t.modelPricing
+}
+
+// RecordUsage records the cost of one response's token usage, including
+// prompt-cache reads and writes. Unknown models use the "default" rates, as
+// RecordCost does; BudgetLimiter applies its UnknownModelPolicy instead.
+//
+// Example:
+//
+//	usage, _ := agenkit.UsageFromMessage(response)
+//	cost, err := tracker.RecordUsage(ctx, "session-1", "assistant",
+//	    "us.anthropic.claude-sonnet-5", usage, nil)
+func (t *CostTracker) RecordUsage(
+	ctx context.Context,
+	sessionID, agentName, model string,
+	usage agenkit.Usage,
+	metadata map[string]interface{},
+) (*Cost, error) {
+	rates, ok := t.modelPricing.Rates(model)
+	if !ok {
+		rates = t.modelPricing.DefaultRates()
+	}
+	return t.recordUsageAt(ctx, sessionID, agentName, model, usage, rates, metadata)
+}
+
+// recordUsageAt records usage priced at the given rates.
+func (t *CostTracker) recordUsageAt(
+	ctx context.Context,
+	sessionID, agentName, model string,
+	usage agenkit.Usage,
+	rates ModelRates,
+	metadata map[string]interface{},
+) (*Cost, error) {
+	c := rates.cost(usage)
+	if metadata == nil {
+		metadata = make(map[string]interface{})
+	}
+	cost := &Cost{
+		SessionID:           sessionID,
+		AgentName:           agentName,
+		Model:               model,
+		InputTokens:         usage.PromptTokens,
+		OutputTokens:        usage.CompletionTokens,
+		CacheReadTokens:     usage.CacheReadTokens,
+		CacheCreationTokens: usage.CacheCreationTokens,
+		InputCost:           c.input,
+		OutputCost:          c.output,
+		CacheReadCost:       c.cacheRead,
+		CacheCreationCost:   c.cacheWrite,
+		TotalCost:           c.total(),
+		Timestamp:           time.Now().UTC(),
+		Metadata:            metadata,
+	}
+	if err := t.storage.Store(ctx, cost); err != nil {
+		return nil, err
+	}
+	return cost, nil
 }
 
 // RecordCost records a cost event.

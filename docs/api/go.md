@@ -275,29 +275,40 @@ Wraps any agent with automatic checkpoint save/restore on each `Process` call.
 
 **Package:** `github.com/scttfrdmn/agenkit-go/budget`
 
-### `TokenBudget`
+### `BudgetLimiter`
 
 ```go
-type TokenBudget struct {
-    MaxInputTokens  int
-    MaxOutputTokens int
-    MaxTotalTokens  int
+type BudgetLimiterConfig struct {
+    SessionBudget, AgentBudget, GlobalBudget *float64 // dollars; nil = unlimited
+    Action        string        // "error", "warning", "switch_model"
+    ModelSwitcher ModelSwitcher // required for "switch_model"
+    AgentName     string
+    // "error", "default_price" or "max_known_price"; empty means "error"
+    // when Action is "error", else "default_price".
+    UnknownModelPolicy string
 }
 
-func NewTokenBudget(cfg TokenBudget) *BudgetLimiter
-func (b *BudgetLimiter) Wrap(agent Agent) Agent
-func (b *BudgetLimiter) Remaining() TokenBudget
+func NewBudgetLimiter(tracker *CostTracker, cfg *BudgetLimiterConfig) (*BudgetLimiter, error)
+func (l *BudgetLimiter) Wrap(agent agenkit.Agent) agenkit.Agent
+func (l *BudgetLimiter) GetRemainingBudget(ctx context.Context, sessionID, agentName string) (map[string]*float64, error)
 ```
 
-### `CostTracker`
+The wrapped agent checks budgets before each call and records the response's cost afterwards. Usage is read with `agenkit.UsageFromMessage`, so every adapter's usage shape is priced, including prompt-cache reads and writes. A response from a model with no known price is handled by `UnknownModelPolicy`. Under a hard cap the default is `"error"`: the usage is recorded at the highest known rates and the call returns `*UnknownModelError`. `BudgetWarning` logs at thresholds and never fails a call.
+
+### `CostTracker` and `ModelPricing`
 
 ```go
-func NewCostTracker(pricing PricingTable) *CostTracker
+func NewCostTracker(storage Storage) *CostTracker // nil = MemoryStorage
+func (t *CostTracker) RecordUsage(ctx context.Context, sessionID, agentName, model string, u agenkit.Usage, metadata map[string]interface{}) (*Cost, error)
+func (t *CostTracker) Pricing() *ModelPricing
+func (t *CostTracker) GetSessionCost / GetAgentCost / GetGlobalCost(...)
 
-func (c *CostTracker) Record(inputTokens, outputTokens int, model string)
-func (c *CostTracker) Total() float64
-func (c *CostTracker) Reset()
+func NormalizeModelID(id string) string // us.anthropic.claude-sonnet-5 -> claude-sonnet-5
+func (p *ModelPricing) Rates(model string) (ModelRates, bool)
+func (p *ModelPricing) SetRates(model string, r ModelRates)
 ```
+
+Claude prices are Anthropic's first-party list prices. Bedrock inference-profile, dated and Vertex `@` IDs resolve to their base model, and an exact ID set with `SetRates` takes precedence. Use `SetRates` with the exact Bedrock ID or application inference profile ARN you call when you pay a different price; regional Bedrock endpoints cost about 10% more than global ones.
 
 `MemoryStorage` stores tracker state in-process. A deprecated alias `InMemoryStorage` remains for backward compatibility.
 

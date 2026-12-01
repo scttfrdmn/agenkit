@@ -6,7 +6,7 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>io.agenkit</groupId>
   <artifactId>agenkit</artifactId>
-  <version>0.92.3</version>
+  <version>0.92.5</version>
   <packaging>jar</packaging>
   <name>Agenkit</name>
   <description>Minimal, composable interfaces for AI agents — Java</description>
@@ -47,7 +47,7 @@
     <dependency>
       <groupId>org.mockito</groupId>
       <artifactId>mockito-core</artifactId>
-      <version>5.24.0</version>
+      <version>5.25.0</version>
       <scope>test</scope>
     </dependency>
     <dependency>

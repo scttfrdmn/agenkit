@@ -14,7 +14,7 @@
 /// ```zig
 /// const openai = @import("adapter/openai.zig");
 ///
-/// var llm_impl = try openai.OpenAILLM.init(allocator, api_key, "gpt-6-luna");
+/// var llm_impl = try openai.OpenAILLM.init(allocator, api_key, "gpt-4o");
 /// defer llm_impl.deinit();
 /// const llm = llm_impl.asLLM();
 ///
@@ -117,7 +117,7 @@ pub const LLM = struct {
     /// Model returns the model identifier for this LLM instance
     ///
     /// Returns:
-    ///   Model name/identifier (e.g., "claude-sonnet-5-5", "gpt-6-luna")
+    ///   Model name/identifier (e.g., "claude-sonnet-5-5", "gpt-4o")
     pub fn model(self: LLM) []const u8 {
         return self.vtable.model(self.ptr);
     }

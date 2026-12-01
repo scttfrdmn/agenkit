@@ -1312,9 +1312,9 @@ test "BudgetLimiter every adapter's default model is priced or free" {
     const cases = [_]struct { adapter: []const u8, model: []const u8, system: ?[]const u8, want_model: []const u8, want: f64 }{
         .{ .adapter = "anthropic", .model = anthropic.asLLM().model(), .system = null, .want_model = "claude-sonnet-5-5", .want = 2.00 + 10.00 },
         .{ .adapter = "bedrock", .model = bedrock.asLLM().model(), .system = null, .want_model = "us.anthropic.claude-sonnet-5-5", .want = 2.00 + 10.00 },
-        .{ .adapter = "openai", .model = openai.asLLM().model(), .system = null, .want_model = "gpt-6-luna", .want = 0.10 + 0.50 },
+        .{ .adapter = "openai", .model = openai.asLLM().model(), .system = null, .want_model = "gpt-4o", .want = 2.50 + 10.00 },
         .{ .adapter = "gemini", .model = gemini.asLLM().model(), .system = null, .want_model = "gemini-3.6-flash", .want = 1.50 + 7.50 },
-        .{ .adapter = "litellm", .model = litellm.asLLM().model(), .system = litellm.genAiSystem(), .want_model = "gpt-6-luna", .want = 0.10 + 0.50 },
+        .{ .adapter = "litellm", .model = litellm.asLLM().model(), .system = litellm.genAiSystem(), .want_model = "gpt-4o", .want = 2.50 + 10.00 },
         .{ .adapter = "ollama", .model = ollama.asLLM().model(), .system = OllamaLLM.gen_ai_system, .want_model = "llama2", .want = 0.0 },
     };
 
